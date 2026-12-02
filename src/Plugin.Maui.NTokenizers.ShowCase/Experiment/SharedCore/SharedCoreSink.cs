@@ -3,6 +3,11 @@ using Plugin.Maui.NTokenizers.Internal;
 
 namespace Plugin.Maui.NTokenizers.ShowCase.Experiment.SharedCore;
 
+// The POC layout model (internal) — aliased: Microsoft.Maui.Graphics has its own
+// LayoutLine/TextSegment types.
+using LayoutLine = Plugin.Maui.NTokenizers.Internal.LayoutLine;
+using TextSegment = Plugin.Maui.NTokenizers.Internal.TextSegment;
+
 /// <summary>
 /// DE-RISKING EXPERIMENT (blockquote is the first block) — the geometry sink of the
 /// shared-core hypothesis. A faithful port of the console renderer's <c>MarkdownStream</c>
@@ -17,8 +22,8 @@ namespace Plugin.Maui.NTokenizers.ShowCase.Experiment.SharedCore;
 /// free — a child context never messages the parent.
 ///
 /// Not production code: quote frames only (item/marker frames come with the list block);
-/// token-boundary wrap (a part wider than the full line overflows unsplit, as in the
-/// console — the POC's per-character SplitWord is not ported here).
+/// word-level wrap (a word wider than the full line overflows unsplit — the POC's
+/// per-character SplitWord is not ported here).
 /// </summary>
 internal sealed class SharedCoreSink
 {
@@ -60,6 +65,20 @@ internal sealed class SharedCoreSink
     /// parameter of the pass: a resize is a new layout pass, not a mutation.
     /// </summary>
     public void SetWidth(float width) => _width = MathF.Max(1f, width);
+
+    /// <summary>
+    /// Clears all state (frames, lines, cursor) so a new layout pass can replay the write
+    /// stream from the top. A resize or a remeasure is a new pass, not a mutation.
+    /// </summary>
+    public void Reset()
+    {
+        _frames.Clear();
+        _lines.Clear();
+        _cursorX = 0;
+        _cursorY = 0;
+        _lineStarted = false;
+        _lineHasContent = false;
+    }
 
     // -- The left side (frame stack) ---------------------------------------------------
 
@@ -174,10 +193,14 @@ internal sealed class SharedCoreSink
     // -- Content --------------------------------------------------------------------------
 
     /// <summary>
-    /// Writes text, console-faithful: the text is split on '\n'; each terminated part is a
-    /// line; a part that no longer fits the available width starts a fresh line
-    /// (token-boundary wrap — a part wider than the whole line overflows unsplit, exactly
-    /// as in the console).
+    /// Writes text: the text is split on '\n'; each terminated part is a line, laid out
+    /// word by word (greedy, the POC LayoutEngine's policy). A word that no longer fits
+    /// starts a fresh line (rebuilding the left side); a line never starts with a space;
+    /// a word wider than the whole line overflows unsplit.
+    ///
+    /// The console instead writes the part as is and relies on the terminal to reflow an
+    /// overflowing line — a canvas does not reflow, so the geometry backend must wrap on
+    /// its own (the first real difference the experiment has found between the backends).
     /// </summary>
     public void Write(string text, FontStyleType fontStyle, int weight, Color color)
     {
@@ -194,28 +217,7 @@ internal sealed class SharedCoreSink
 
             if (part.Length > 0)
             {
-                StartLine();
-                float w = _measure(part, fontStyle, weight);
-
-                // Wrap: if this part would overflow and the line already carries content,
-                // start a fresh line (rebuilding the left side) first.
-                if (_lineHasContent && _cursorX + w > _width - PrefixWidth)
-                {
-                    EndLine();
-                    StartLine();
-                }
-
-                _lines[^1].Segments.Add(new TextSegment
-                {
-                    Text = part,
-                    X = _cursorX,
-                    Width = w,
-                    FontStyle = fontStyle,
-                    Weight = weight,
-                    Color = color,
-                });
-                _cursorX += w;
-                _lineHasContent = true;
+                WritePart(part, fontStyle, weight, color);
             }
             else if (terminated)
             {
@@ -228,6 +230,70 @@ internal sealed class SharedCoreSink
             {
                 EndLine();
             }
+        }
+    }
+
+    /// <summary>Lays out one '\n'-free part into the line(s), word by word.</summary>
+    private void WritePart(string part, FontStyleType fontStyle, int weight, Color color)
+    {
+        StartLine();
+
+        int start = 0;
+        int len = part.Length;
+        while (start < len)
+        {
+            // A line never starts with a space: a token may start with the space that
+            // separates it from the previous token (e.g. ' text.' after 'example').
+            // On the console that space is invisible at the line start; on screen it
+            // would shift the word, so it is dropped while the line is still empty.
+            if (!_lineHasContent)
+            {
+                while (start < len && part[start] == ' ')
+                {
+                    start++;
+                }
+                if (start >= len)
+                {
+                    break;
+                }
+            }
+
+            // The next word: a run of non-space characters, keeping the trailing space
+            // so its width is measured with the text (a standalone space measures as 0
+            // in Win2D; the measure callback compensates).
+            int wordStart = start;
+            while (start < len && part[start] != ' ')
+            {
+                start++;
+            }
+            if (start < len)
+            {
+                start++; // the trailing space travels with the word
+            }
+
+            string word = part[wordStart..start];
+            float w = _measure(word, fontStyle, weight);
+
+            // Wrap: if this word would overflow and the line already carries content,
+            // start a fresh line (rebuilding the left side) first. A word wider than
+            // the whole line overflows unsplit.
+            if (_lineHasContent && _cursorX + w > _width - PrefixWidth)
+            {
+                EndLine();
+                StartLine();
+            }
+
+            _lines[^1].Segments.Add(new TextSegment
+            {
+                Text = word,
+                X = _cursorX,
+                Width = w,
+                FontStyle = fontStyle,
+                Weight = weight,
+                Color = color,
+            });
+            _cursorX += w;
+            _lineHasContent = true;
         }
     }
 }
