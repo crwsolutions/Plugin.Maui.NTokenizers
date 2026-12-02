@@ -24,4 +24,10 @@
 		<PackageReference Include="NTokenizers" Version="9.0.0" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<!-- The ShowCase hosts the SharedCore de-risking experiment, which reuses the
+		     internal layout model (LayoutLine/TextSegment) and the MarkdownRenderer. -->
+		<InternalsVisibleTo Include="Plugin.Maui.NTokenizers.ShowCase" />
+	</ItemGroup>
+
 </Project>
