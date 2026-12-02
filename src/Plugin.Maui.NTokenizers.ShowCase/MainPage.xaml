@@ -3,7 +3,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:Plugin.Maui.NTokenizers.ShowCase"
              xmlns:md="clr-namespace:Plugin.Maui.NTokenizers"
-             xmlns:exp="clr-namespace:Plugin.Maui.NTokenizers.ShowCase.Experiment.SharedCore"
              x:Class="Plugin.Maui.NTokenizers.ShowCase.MainPage"
              x:DataType="local:MainPage"
              Background="White">
@@ -27,32 +26,11 @@
                        VerticalOptions="Center" />
             </HorizontalStackLayout>
         </Grid>
-        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8">
-            <Grid Grid.Column="0" RowDefinitions="Auto,*">
-                <Label Grid.Row="0"
-                       Text="POC — \n-driven LayoutEngine"
-                       FontSize="12"
-                       HorizontalOptions="Start"
-                       Margin="0,0,0,4" />
-                <ScrollView Grid.Row="1"
-                            x:Name="PocScroll">
-                    <md:MarkdownGraphicsView x:Name="PocView"
-                                             VerticalOptions="Start" />
-                </ScrollView>
-            </Grid>
-            <Grid Grid.Column="1" RowDefinitions="Auto,*">
-                <Label Grid.Row="0"
-                       Text="SharedCore — block/frame core (blockquote first)"
-                       FontSize="12"
-                       HorizontalOptions="Start"
-                       Margin="0,0,0,4" />
-                <ScrollView Grid.Row="1"
-                            x:Name="CoreScroll">
-                    <exp:SharedCoreMarkdownView x:Name="CoreView"
-                                                VerticalOptions="Start" />
-                </ScrollView>
-            </Grid>
-        </Grid>
+        <ScrollView Grid.Row="1"
+                    x:Name="ContentScroll">
+            <md:MarkdownGraphicsView x:Name="Markdown"
+                                     VerticalOptions="Start" />
+        </ScrollView>
         <Label Grid.Row="2"
                x:Name="ScrollHint"
                Text=""

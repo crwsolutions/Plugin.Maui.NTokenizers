@@ -1,14 +1,14 @@
 using Microsoft.Maui.Dispatching;
 using Microsoft.Maui.Graphics;
 
-namespace Plugin.Maui.NTokenizers.ShowCase.Experiment.SharedCore;
+namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 
 /// <summary>
 /// The MAUI backend of <see cref="ISharedCoreWriter"/>: the parse thread appends write
 /// operations under a lock; at most one main-thread drain is scheduled per batch (the
-/// coalesced-notify pattern of the POC's TokenPipeline), so the tokenizer throttles itself
-/// to the UI thread exactly like the console throttles to the ANSI cursor. The drained
-/// operations are applied forward-only into the <see cref="SharedCoreSink"/> by the view.
+/// coalesced-notify pattern), so the tokenizer throttles itself to the UI thread exactly
+/// like the console throttles to the ANSI cursor. The drained operations are applied
+/// forward-only into the <see cref="SharedCoreSink"/> by the view.
 /// </summary>
 internal sealed class SharedCoreOpQueue : ISharedCoreWriter
 {
@@ -51,7 +51,7 @@ internal sealed class SharedCoreOpQueue : ISharedCoreWriter
         ScheduleNotify();
     }
 
-    /// <summary>Schedules at most one main-thread drain per batch (POC TokenPipeline pattern).</summary>
+    /// <summary>Schedules at most one main-thread drain per batch (coalesced notify).</summary>
     private void ScheduleNotify()
     {
         lock (gate)

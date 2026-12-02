@@ -1,13 +1,13 @@
 using NTokenizers.Markdown;
 using NTokenizers.Markdown.Metadata;
 
-namespace Plugin.Maui.NTokenizers.ShowCase.Experiment.SharedCore;
+namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 
 /// <summary>
 /// The kind of block a <see cref="SharedCoreContext"/> owns. It determines the left-side
 /// frame the context pushes when it opens (and pops when it completes). Ported from the
-/// console renderer's <c>BlockKind</c> — the blockquote is the first block of the
-/// de-risking experiment; the other kinds (code, list item) join additively.
+/// console renderer's <c>BlockKind</c>; the quote is the first block, the other kinds
+/// (code, list item) join additively.
 /// </summary>
 internal enum SharedCoreBlockKind
 {
@@ -26,7 +26,7 @@ internal enum SharedCoreBlockKind
 /// The sub-document's tokens are dispatched to the child context, so the frame stack
 /// always reflects the active nesting and a child never messages the parent.
 ///
-/// Line-break policy (the console's, not the POC's): every block ends its content with
+/// Line-break policy (the console's): every block ends its content with
 /// exactly one line break (<see cref="ISharedCoreWriter.FinishLine"/>), and a block that
 /// follows a closed paragraph is preceded by exactly one blank line (the pending block
 /// break). The '\n' Text tokens that separate blocks are block separation, not content:
@@ -34,8 +34,8 @@ internal enum SharedCoreBlockKind
 /// (it does at a blockquote's true end), the uniform separation still holds — the blank
 /// line comes from the pending break, deterministically.
 ///
-/// Not production code: only paragraphs and blockquotes are handled; later blocks
-/// (heading, list, code, table) are skipped in the default case.
+/// Currently handled: paragraphs and blockquotes; the other blocks (heading, list, code,
+/// table) are skipped in the default case until they join the core.
 /// </summary>
 internal sealed class SharedCoreContext
 {
@@ -139,7 +139,7 @@ internal sealed class SharedCoreContext
                 break;
 
             default:
-                // Later blocks of the experiment (heading, list, code, table) join here.
+                // Later blocks of the core (heading, list, code, table) join here.
                 break;
         }
     }

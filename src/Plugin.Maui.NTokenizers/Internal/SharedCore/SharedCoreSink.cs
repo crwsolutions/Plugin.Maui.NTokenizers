@@ -1,29 +1,26 @@
 using Microsoft.Maui.Graphics;
 using Plugin.Maui.NTokenizers.Internal;
 
-namespace Plugin.Maui.NTokenizers.ShowCase.Experiment.SharedCore;
+namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 
-// The POC layout model (internal) — aliased: Microsoft.Maui.Graphics has its own
+// The internal layout model — aliased: Microsoft.Maui.Graphics has its own
 // LayoutLine/TextSegment types.
 using LayoutLine = Plugin.Maui.NTokenizers.Internal.LayoutLine;
 using TextSegment = Plugin.Maui.NTokenizers.Internal.TextSegment;
 
 /// <summary>
-/// DE-RISKING EXPERIMENT (blockquote is the first block) — the geometry sink of the
-/// shared-core hypothesis. A faithful port of the console renderer's <c>MarkdownStream</c>
-/// (NTokenizers.Extensions.Spectre.Console, Writers/MarkdownStream.cs): a forward-only
-/// line writer with a stack of left-side frames. The console backend (the ANSI cursor) is
-/// replaced by geometry: it emits <see cref="LayoutLine"/> objects — the same model the
-/// POC's LayoutEngine produces and the POC's MarkdownRenderer paints — so the existing
-/// renderer is reused unchanged.
+/// The geometry sink of the shared core: a faithful port of the console renderer's
+/// <c>MarkdownStream</c> (NTokenizers.Extensions.Spectre.Console, Writers/MarkdownStream.cs):
+/// a forward-only line writer with a stack of left-side frames. The console backend (the
+/// ANSI cursor) is replaced by geometry: it emits <see cref="LayoutLine"/> objects — the
+/// model the <see cref="MarkdownRenderer"/> paints.
 ///
 /// The frame stack is the shared left side: every line a block writes is born with the
 /// composed prefix of all active frames, so nested decoration (the blockquote bar) is
 /// free — a child context never messages the parent.
 ///
-/// Not production code: quote frames only (item/marker frames come with the list block);
-/// word-level wrap (a word wider than the full line overflows unsplit — the POC's
-/// per-character SplitWord is not ported here).
+/// Quote frames for now (item/marker frames come with the list block); a word wider than
+/// the full line overflows unsplit.
 /// </summary>
 internal sealed class SharedCoreSink
 {
@@ -194,13 +191,13 @@ internal sealed class SharedCoreSink
 
     /// <summary>
     /// Writes text: the text is split on '\n'; each terminated part is a line, laid out
-    /// word by word (greedy, the POC LayoutEngine's policy). A word that no longer fits
-    /// starts a fresh line (rebuilding the left side); a line never starts with a space;
-    /// a word wider than the whole line overflows unsplit.
+    /// word by word (greedy). A word that no longer fits starts a fresh line (rebuilding
+    /// the left side); a line never starts with a space; a word wider than the whole line
+    /// overflows unsplit.
     ///
     /// The console instead writes the part as is and relies on the terminal to reflow an
     /// overflowing line — a canvas does not reflow, so the geometry backend must wrap on
-    /// its own (the first real difference the experiment has found between the backends).
+    /// its own (the first real difference between the backends).
     /// </summary>
     public void Write(string text, FontStyleType fontStyle, int weight, Color color)
     {

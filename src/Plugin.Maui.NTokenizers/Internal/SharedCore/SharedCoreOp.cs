@@ -1,6 +1,6 @@
 using Microsoft.Maui.Graphics;
 
-namespace Plugin.Maui.NTokenizers.ShowCase.Experiment.SharedCore;
+namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 
 /// <summary>
 /// One operation of the shared-core write stream — the forward-only output the block

@@ -5,6 +5,7 @@ using Microsoft.Maui.Dispatching;
 using Microsoft.Maui.Graphics;
 using NTokenizers.Markdown;
 using Plugin.Maui.NTokenizers.Internal;
+using Plugin.Maui.NTokenizers.Internal.SharedCore;
 
 namespace Plugin.Maui.NTokenizers;
 
@@ -13,31 +14,44 @@ using GFont = Microsoft.Maui.Graphics.Font;
 /// <summary>
 /// Streaming Markdown control for .NET MAUI. Renders Markdown tokens as they stream
 /// in, as in an AI chat interface. The control grows vertically with its content
-/// (<see cref="HeightRequest"/> tracks <see cref="ContentHeight"/>); scrolling is
+/// (<c>HeightRequest</c> tracks <see cref="ContentHeight"/>); scrolling is
 /// delegated to a parent <c>ScrollView</c>. During streaming, the parent can watch
 /// <see cref="ContentHeightChanged"/> to auto-scroll to the bottom (sticky bottom).
+///
+/// Layout runs on the shared core: the parse thread feeds the full <c>NTokenizers</c>
+/// token stream (with metadata) through per-level block contexts, and the contexts write
+/// a forward-only stream of write operations that the main thread replays into the
+/// frame-stack geometry sink; the sink emits the line geometry the MarkdownRenderer
+/// paints. A resize or the first canvas-backed measurement is a new layout pass over the
+/// full write stream.
 /// </summary>
 public class MarkdownGraphicsView : GraphicsView
 {
-    private readonly MarkdownDocumentModel model = new();
+    private MarkdownStyle style = new();
+    private readonly MarkdownRenderer renderer;
     private readonly IDispatcher dispatcher;
     private readonly MarkdownDrawable drawable;
 
+    // The full write stream of the current parse (main thread): replayed on resize and
+    // on the first canvas-backed remeasure.
+    private readonly List<SharedCoreWriteOp> ops = new();
+
+    // The space advance per (style, weight), derived once from the canvas
+    // (Win2D strips trailing whitespace from measurements).
+    private readonly Dictionary<(FontStyleType Style, int Weight), float> spaceAdvances = new();
+
     private CancellationTokenSource? parseCts;
+    private Stream? stream;
     private float viewWidth;
     private bool canvasReady;
-
-    private readonly LayoutEngine layout;
-    private readonly MarkdownRenderer renderer;
-    private MarkdownStyle style = new();
-
-    private Stream? stream;
+    private SharedCoreSink sink;
+    private readonly SharedCoreOpQueue queue;
 
     /// <summary>Raised on the main thread whenever the content height changes.</summary>
     public event Action? ContentHeightChanged;
 
     /// <summary>The total content height in DIPs.</summary>
-    public double ContentHeight => layout.ContentHeight;
+    public double ContentHeight => sink.ContentHeight;
 
     /// <summary>
     /// The Markdown content stream. Setting a new stream cancels the previous parse,
@@ -51,10 +65,10 @@ public class MarkdownGraphicsView : GraphicsView
             parseCts?.Cancel();
             parseCts?.Dispose();
             parseCts = null;
-            model.Clear();
-            layout.Clear();
+            queue.Clear();
+            ops.Clear();
             stream = value;
-            UpdateHeight();
+            Rebuild();
             if (value is not null)
             {
                 StartParse(value);
@@ -79,19 +93,19 @@ public class MarkdownGraphicsView : GraphicsView
         set
         {
             style = value;
-            layout.Relayout(viewWidth);
-            UpdateHeight();
+            Rebuild();
             Invalidate();
         }
     }
 
     public MarkdownGraphicsView()
     {
-        layout = new LayoutEngine(style, MeasureString);
         renderer = new MarkdownRenderer(style);
+        sink = new SharedCoreSink(style, MeasureWidth);
         drawable = new MarkdownDrawable(this);
         Drawable = drawable;
         dispatcher = Dispatcher;
+        queue = new SharedCoreOpQueue(dispatcher, DrainAndApply);
 
         Background = new SolidColorBrush(Colors.White);
 
@@ -101,8 +115,8 @@ public class MarkdownGraphicsView : GraphicsView
             viewWidth = (float)Width;
             if (Math.Abs(viewWidth - oldWidth) > 0.001f)
             {
-                layout.Relayout(viewWidth);
-                UpdateHeight();
+                // A resize is a new layout pass: replay the full write stream.
+                Rebuild();
             }
             Invalidate();
         };
@@ -112,112 +126,125 @@ public class MarkdownGraphicsView : GraphicsView
     {
         parseCts = new CancellationTokenSource();
         var token = parseCts.Token;
-        var pipeline = new TokenPipeline(model, dispatcher, DrainAndApply);
-        pipeline.RunAsync(stream, token);
+        // The root context dispatches the root-level tokens; blockquote sub-documents
+        // recurse into child contexts (the frame stack is per-parse, never shared).
+        var root = new SharedCoreContext(queue, style, SharedCoreBlockKind.None);
+        _ = Task.Run(() =>
+        {
+            var tokenizer = MarkdownTokenizer.Create();
+            tokenizer.ParseAsync(stream, Encoding.UTF8, token, root.WriteTokenAsync);
+        }, token);
     }
 
     private void DrainAndApply()
     {
-        var batch = model.Drain();
-        if (batch.Count > 0)
+        var batch = queue.Drain();
+        if (batch.Count == 0)
         {
-            layout.ApplyTokens(batch, viewWidth, canvasReady);
-            WriteTokenProbe(batch); // TEMPORARY diagnostic, remove later
+            return;
         }
-        WriteLinesProbe(); // TEMPORARY diagnostic, remove later
+
+        // Forward-only: the new ops continue the sink exactly where the last batch left
+        // it — the console's property, kept for the geometry backend.
+        ops.AddRange(batch);
+        foreach (var op in batch)
+        {
+            Apply(op);
+        }
         UpdateHeight();
         Invalidate();
     }
 
-    private static readonly object ProbeGate = new();
-
-    /// <summary>TEMPORARY: appends drained tokens (type, depth, value) to a temp file. Remove.</summary>
-    private void WriteTokenProbe(List<(MarkdownToken Token, int QuoteDepth)> batch)
+    private void Apply(SharedCoreWriteOp op)
     {
-        try
+        switch (op.Op)
         {
-            var sb = new System.Text.StringBuilder();
-            foreach (var (token, depth) in batch)
-            {
-                string value = token.Value ?? "";
-                value = value.Replace("\n", "\\n");
-                if (value.Length > 40)
-                {
-                    value = value[..40] + "…";
-                }
-                sb.AppendLine($"d{depth} {token.TokenType} '{value}'");
-            }
-            lock (ProbeGate)
-            {
-                System.IO.File.AppendAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ntokenizers_tokens_probe.txt"), sb.ToString());
-            }
-        }
-        catch
-        {
-            // ignore
+            case SharedCoreOp.PushQuote:
+                sink.PushQuoteFrame();
+                break;
+            case SharedCoreOp.PopQuote:
+                sink.PopQuoteFrame();
+                break;
+            case SharedCoreOp.Write:
+                sink.Write(op.Text, op.FontStyle, op.Weight, op.Color);
+                break;
+            case SharedCoreOp.BlankLine:
+                sink.BlankLine();
+                break;
+            case SharedCoreOp.EnsureNewLine:
+                sink.EnsureNewLine();
+                break;
+            case SharedCoreOp.FinishLine:
+                sink.FinishLine();
+                break;
         }
     }
 
-    /// <summary>TEMPORARY: overwrites a temp file with the current layout lines. Remove.</summary>
-    private void WriteLinesProbe()
+    /// <summary>Replays the full write stream into a clean sink (reset, resize, remeasure).</summary>
+    private void Rebuild()
     {
-        try
+        sink.Reset();
+        sink.SetWidth(viewWidth);
+        foreach (var op in ops)
         {
-            var sb = new System.Text.StringBuilder();
-            foreach (var line in layout.Lines)
-            {
-                string first = line.Segments.Count > 0 ? line.Segments[0].Text : "<empty>";
-                if (first.Length > 40)
-                {
-                    first = first[..40] + "…";
-                }
-                sb.AppendLine($"Y={line.Y:F1} H={line.Height:F1} d={line.BlockquoteDepth} x={line.ContentX:F1} '{first.Replace("\n", "\\n")}'");
-            }
-            lock (ProbeGate)
-            {
-                System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ntokenizers_lines_probe.txt"), sb.ToString());
-            }
+            Apply(op);
         }
-        catch
-        {
-            // ignore
-        }
+        UpdateHeight();
     }
 
     private void UpdateHeight()
     {
         // Grow the view to fit its content so the parent ScrollView can scroll it.
-        // Add the renderer's top padding so the scrollable range covers the
-        // full drawn extent.
-        HeightRequest = Math.Max(layout.ContentHeight + Internal.MarkdownRenderer.TopPadding, 1);
+        // Add the renderer's top padding so the scrollable range covers the full drawn
+        // extent.
+        HeightRequest = Math.Max(sink.ContentHeight + MarkdownRenderer.TopPadding, 1);
         ContentHeightChanged?.Invoke();
     }
 
-    private SizeF MeasureString(string text, double size, FontStyleType styleType, int weight)
+    // Measures a text run for the sink. Win2D (DWrite) strips trailing whitespace from
+    // text measurements, so the real space advance is added back, derived from a
+    // difference measurement that is immune to stripping.
+    private float MeasureWidth(string text, FontStyleType fontStyle, int weight)
     {
         var canvas = drawable.Canvas;
         if (canvas is not null && text.Length > 0)
         {
-            var font = new GFont(style.FontFamily, weight, styleType);
-            float width = canvas.GetStringSize(text, font, (float)size).Width;
-            if (text[^1] == ' ')
+            var font = new GFont(style.FontFamily, weight, fontStyle);
+            float size = (float)style.TextSize;
+            float width = canvas.GetStringSize(text, font, size).Width;
+
+            int trailing = 0;
+            for (int i = text.Length - 1; i >= 0 && text[i] == ' '; i--)
             {
-                // The layout embeds the word's trailing space in the measured
-                // string, but Win2D (DWrite) strips trailing whitespace from
-                // text measurements, so that space would measure as 0 and all
-                // words would touch. Add the real space advance back, derived
-                // from a difference measurement that is immune to stripping.
-                float space = canvas.GetStringSize("a a", font, (float)size).Width
-                            - canvas.GetStringSize("aa", font, (float)size).Width;
-                width += space;
+                trailing++;
             }
-            return new SizeF(width, (float)size);
+
+            if (trailing > 0)
+            {
+                width += trailing * SpaceAdvance(fontStyle, weight, font, size);
+            }
+
+            return width;
         }
-        // Fallback before the first paint: uniform per-character estimate.
-        // Remeasure() replaces every cached width with the real canvas
-        // measurement once the draw canvas is available.
+
+        // Fallback before the first paint: uniform per-character estimate. The first
+        // canvas-backed rebuild (canvasReady in Draw) replaces every width.
         const float avgAdvance = 0.56f;
-        return new SizeF(text.Length * avgAdvance * (float)size, (float)size);
+        return text.Length * avgAdvance * (float)style.TextSize;
+    }
+
+    private float SpaceAdvance(FontStyleType fontStyle, int weight, GFont font, float size)
+    {
+        var key = (fontStyle, weight);
+        if (!spaceAdvances.TryGetValue(key, out float advance))
+        {
+            var canvas = drawable.Canvas;
+            advance = canvas is not null
+                ? canvas.GetStringSize("a a", font, size).Width - canvas.GetStringSize("aa", font, size).Width
+                : 0.25f * size;
+            spaceAdvances[key] = advance;
+        }
+        return advance;
     }
 
     private sealed class MarkdownDrawable : IDrawable
@@ -236,12 +263,15 @@ public class MarkdownGraphicsView : GraphicsView
             Canvas = canvas;
             if (!view.canvasReady)
             {
+                // The first layout pass used the per-character fallback: rebuild with the
+                // real canvas measurements.
                 view.canvasReady = true;
-                view.layout.Remeasure();
+                view.spaceAdvances.Clear();
+                view.Rebuild();
                 view.UpdateHeight();
             }
             // Always render from the top — the parent ScrollView handles the offset.
-            view.renderer.Paint(canvas, view.layout.Lines, view.viewWidth, (float)view.Height, 0);
+            view.renderer.Paint(canvas, view.sink.Lines, view.viewWidth, (float)view.Height, 0);
         }
     }
 }
