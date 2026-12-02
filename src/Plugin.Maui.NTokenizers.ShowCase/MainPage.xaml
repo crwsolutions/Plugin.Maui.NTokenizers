@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:Plugin.Maui.NTokenizers.ShowCase"
+             xmlns:md="clr-namespace:Plugin.Maui.NTokenizers"
+             x:Class="Plugin.Maui.NTokenizers.ShowCase.MainPage"
+             x:DataType="local:MainPage"
+             Background="White">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="8">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+            <Button Grid.Column="0" BorderColor="Black" Background="Blue"
+                    Text="Restart stream"
+                    Clicked="OnRestartClicked"
+                    HorizontalOptions="Start" />
+            <HorizontalStackLayout Grid.Column="1"
+                                   VerticalOptions="Center"
+                                   Spacing="6">
+                <ActivityIndicator x:Name="StreamIndicator"
+                                    IsRunning="True"
+                                    Color="Gray"
+                                    VerticalOptions="Center" />
+                <Label x:Name="StreamLabel"
+                       Text="Streaming…"
+                       FontSize="12"
+                       HorizontalOptions="End"
+                       VerticalOptions="Center" />
+            </HorizontalStackLayout>
+        </Grid>
+        <ScrollView Grid.Row="1"
+                    x:Name="ContentScroll">
+            <md:MarkdownGraphicsView x:Name="Markdown"
+                                     VerticalOptions="Start" />
+        </ScrollView>
+        <Label Grid.Row="2"
+               x:Name="ScrollHint"
+               Text=""
+               FontSize="11"
+               HorizontalOptions="End"
+               Margin="0,4,0,0" />
+    </Grid>
+</ContentPage>

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "maui-devflow": {
+      "command": "maui",
+      "args": ["devflow", "mcp"]
+    },
+     "microsoft-learn": {
+      "url": "https://learn.microsoft.com/api/mcp",
+      "type": "http"
+    }
+  }
+}
