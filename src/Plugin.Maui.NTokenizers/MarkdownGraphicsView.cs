@@ -308,10 +308,11 @@ public class MarkdownGraphicsView : GraphicsView
 
     /// <summary>
     /// Resolves a font name for the canvas: an app-registered alias is mapped through
-    /// MAUI's font registrar to its resource, and on Windows that resource is converted
-    /// to Win2D's file-URI-and-family syntax (see <see cref="WindowsFontLoader"/>).
-    /// Returns null when the name is empty or the handler is not attached yet.
-    /// Unregistered names are passed through so the platform can apply its normal fallback.
+    /// MAUI's font registrar to its resource, and on Windows that resource is registered
+    /// in the process font table and converted to the font's true DirectWrite family
+    /// name (see <see cref="WindowsFontLoader"/>). Returns null when the name is empty
+    /// or the handler is not attached yet. Unregistered names are passed through so the
+    /// platform can apply its normal fallback.
     /// </summary>
     private string? ResolveFontName(string name)
     {

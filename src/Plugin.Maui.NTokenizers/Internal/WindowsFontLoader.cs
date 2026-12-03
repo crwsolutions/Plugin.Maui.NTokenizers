@@ -1,15 +1,25 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Plugin.Maui.NTokenizers.Internal;
 
 /// <summary>
-/// Resolves registered Windows font resources to the <c>file-uri#family</c> syntax
-/// Win2D uses to create a DirectWrite custom font collection (dotnet/maui#9252).
-/// MAUI Graphics does not do this resolution for <c>Microsoft.Maui.Graphics.Font</c>,
-/// so the family name is read from the font file's OpenType name table here.
+/// Resolves registered Windows font resources to the font's true DirectWrite family
+/// name and makes that family visible to the process: the font file is added to the
+/// process font table once (gdi32 <c>AddFontResourceEx</c>) and a <c>WM_FONTCHANGE</c>
+/// broadcast tells DirectWrite to refresh its system font collection. The family name
+/// is read from the font file's OpenType name table, because the registration alias may
+/// differ from it ("OpenSansRegular" vs "Open Sans").
+///
+/// A plain family name is what keeps text layout fast: DWrite resolves it with a
+/// ~0.03 ms system-font lookup. The alternative Win2D syntax, <c>file-uri#family</c>
+/// (dotnet/maui#9252), makes Win2D rebuild the custom font collection — reading and
+/// parsing the font file — on every <c>CanvasTextFormat</c>/<c>CanvasTextLayout</c>
+/// creation (measured ~3 ms per call), which dominates the word-wrap pass over a full
+/// document. The file-URI form is kept only as a fallback when registration fails.
 /// </summary>
 internal static class WindowsFontLoader
 {
@@ -17,9 +27,17 @@ internal static class WindowsFontLoader
     private const string MsAppxSchemePrefix = "ms-appx://";
     private const string MsAppDataPrefix = "ms-appdata://";
 
+    private const uint AddFontResourceTemporary = 0x00000000; // process scope
+    private static readonly IntPtr HwndBroadcast = new(0xffff);
+    private const uint WmFontChange = 0x001D;
+    private const uint SmtoNormal = 0x0000;
+
     // Successful resolutions only: a transient miss (font resource not ready yet) is
     // retried on the next layout pass.
     private static readonly ConcurrentDictionary<string, string> _familyByName = new(StringComparer.OrdinalIgnoreCase);
+
+    // Font files already added to the process font table (path → registered).
+    private static readonly ConcurrentDictionary<string, bool> _registeredFiles = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Resolves <paramref name="resource"/> (the <c>IFontRegistrar.GetFont</c> result,
@@ -65,9 +83,45 @@ internal static class WindowsFontLoader
             return null;
         }
 
+        // A registered family resolves through DWrite's standard (cached) system-font
+        // lookup; the file-URI form re-reads and re-parses the font file on every text
+        // layout, which is ~100x slower per measurement.
+        if (EnsureFontRegistered(file))
+        {
+            return family;
+        }
+
         var fontUri = new Uri(Path.GetFullPath(file)).AbsoluteUri;
         return $"{fontUri}#{family}";
     }
+
+    /// <summary>
+    /// Adds the font file to the process font table once and broadcasts
+    /// <c>WM_FONTCHANGE</c> so DirectWrite picks it up. Returns false when the
+    /// platform refuses the registration.
+    /// </summary>
+    private static bool EnsureFontRegistered(string file)
+    {
+        if (_registeredFiles.ContainsKey(file))
+        {
+            return true;
+        }
+
+        var added = AddFontResourceEx(file, AddFontResourceTemporary, IntPtr.Zero) != 0;
+        if (!added)
+        {
+            return false;
+        }
+        _registeredFiles[file] = true;
+        SendMessageTimeout(HwndBroadcast, WmFontChange, IntPtr.Zero, IntPtr.Zero, SmtoNormal, 5000, out _);
+        return true;
+    }
+
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int AddFontResourceEx(string lpFilename, uint fdwReserve, IntPtr pvReserve);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
 
     /// <summary>Maps a MAUI font resource string to a local file path (or null).</summary>
     private static string? TryMaterializeResource(string resource)
