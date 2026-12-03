@@ -9,17 +9,23 @@ namespace Plugin.Maui.NTokenizers.Internal;
 /// <summary>
 /// Resolves registered Windows font resources to the font's true DirectWrite family
 /// name and makes that family visible to the process: the font file is added to the
-/// process font table once (gdi32 <c>AddFontResourceEx</c>) and a <c>WM_FONTCHANGE</c>
-/// broadcast tells DirectWrite to refresh its system font collection. The family name
+/// process font table (gdi32 <c>AddFontResourceEx</c>, process scope). The family name
 /// is read from the font file's OpenType name table, because the registration alias may
 /// differ from it ("OpenSansRegular" vs "Open Sans").
 ///
-/// A plain family name is what keeps text layout fast: DWrite resolves it with a
+/// The fonts must be in the table before DirectWrite builds its (cached) system font
+/// collection, which happens on the app's first text layout: call
+/// <see cref="MarkdownFontLoader.PreloadFonts"/> at startup, before the first canvas
+/// draw. No <c>WM_FONTCHANGE</c> broadcast is sent after registering — a synchronous
+/// session-wide broadcast from the UI thread hangs the app while any window in the
+/// session does not answer it.
+///
+/// A registered family name is what keeps text layout fast: DWrite resolves it with a
 /// ~0.03 ms system-font lookup. The alternative Win2D syntax, <c>file-uri#family</c>
 /// (dotnet/maui#9252), makes Win2D rebuild the custom font collection — reading and
 /// parsing the font file — on every <c>CanvasTextFormat</c>/<c>CanvasTextLayout</c>
 /// creation (measured ~3 ms per call), which dominates the word-wrap pass over a full
-/// document. The file-URI form is kept only as a fallback when registration fails.
+/// document. The file-URI form is kept only as a fallback when registration is refused.
 /// </summary>
 internal static class WindowsFontLoader
 {
@@ -28,9 +34,6 @@ internal static class WindowsFontLoader
     private const string MsAppDataPrefix = "ms-appdata://";
 
     private const uint AddFontResourceTemporary = 0x00000000; // process scope
-    private static readonly IntPtr HwndBroadcast = new(0xffff);
-    private const uint WmFontChange = 0x001D;
-    private const uint SmtoNormal = 0x0000;
 
     // Successful resolutions only: a transient miss (font resource not ready yet) is
     // retried on the next layout pass.
@@ -96,9 +99,12 @@ internal static class WindowsFontLoader
     }
 
     /// <summary>
-    /// Adds the font file to the process font table once and broadcasts
-    /// <c>WM_FONTCHANGE</c> so DirectWrite picks it up. Returns false when the
-    /// platform refuses the registration.
+    /// Adds the font file to the process font table once. Returns false when the
+    /// platform refuses the registration. No <c>WM_FONTCHANGE</c> broadcast is sent:
+    /// the fonts are preloaded before DirectWrite's first use (see
+    /// <see cref="MarkdownFontLoader"/>), and a synchronous session-wide broadcast
+    /// from the UI thread hangs the app while any window in the session does not
+    /// answer it.
     /// </summary>
     private static bool EnsureFontRegistered(string file)
     {
@@ -107,21 +113,17 @@ internal static class WindowsFontLoader
             return true;
         }
 
-        var added = AddFontResourceEx(file, AddFontResourceTemporary, IntPtr.Zero) != 0;
-        if (!added)
+        if (AddFontResourceEx(file, AddFontResourceTemporary, IntPtr.Zero) == 0)
         {
             return false;
         }
+
         _registeredFiles[file] = true;
-        SendMessageTimeout(HwndBroadcast, WmFontChange, IntPtr.Zero, IntPtr.Zero, SmtoNormal, 5000, out _);
         return true;
     }
 
     [DllImport("gdi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern int AddFontResourceEx(string lpFilename, uint fdwReserve, IntPtr pvReserve);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern uint SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
 
     /// <summary>Maps a MAUI font resource string to a local file path (or null).</summary>
     private static string? TryMaterializeResource(string resource)

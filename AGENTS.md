@@ -52,10 +52,14 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   has its own `LayoutLine`/`TextSegment` types — alias the internal ones.
 - `MarkdownGraphicsView.cs` — the public control: owns the parse `CancellationTokenSource`,
   the full write stream (`ops`), and the layout passes. `Font`/`MonospaceFont` (string,
-  empty = system default) resolve through `IFontRegistrar.GetFont(name)` to the
-  `ms-appx://` font-file source the canvas font understands (not the raw alias, which
-  DWrite cannot see); an unregistered name passes through and the platform falls back
-  silently. A font change is a new layout pass plus an instant scroll of the parent
+  empty = system default) resolve through `IFontRegistrar.GetFont(name)`; on Windows the
+  resource is added to the process font table and resolved to the font's true DirectWrite
+  family name (`Internal/WindowsFontLoader` — never broadcast `WM_FONTCHANGE` for it: a
+  synchronous session-wide broadcast from the UI thread hangs the app while any window in
+  the session does not answer). Call the public `MarkdownFontLoader.PreloadFonts` at
+  startup, before the first canvas draw: DWrite caches its system font collection on
+  first use. An unregistered name passes through and the platform falls back silently.
+  A font change is a new layout pass plus an instant scroll of the parent
   `ScrollView` to the top.
 
 ### Layout invariants (the console model — do not break)

@@ -1,5 +1,6 @@
 using Microsoft.Maui.Hosting;
 using Microsoft.Extensions.Logging;
+using Plugin.Maui.NTokenizers;
 using Plugin.Maui.NTokenizers.ShowCase.ViewModels;
 
 #if WINDOWS
@@ -45,6 +46,17 @@ public static class MauiProgram
 #endif
         var mauiApp = builder.Build();
         s_services = mauiApp.Services;
+
+        // Windows: add the app's fonts to the process font table before the first
+        // canvas draw, so DirectWrite's (cached) system font collection already
+        // contains them. No-op on other platforms.
+        MarkdownFontLoader.PreloadFonts(
+            mauiApp.Services.GetRequiredService<IFontRegistrar>(),
+            "OpenSansRegular",
+            "OpenSansSemibold",
+            "Fira Code",
+            "Fredoka");
+
         return mauiApp;
     }
 
