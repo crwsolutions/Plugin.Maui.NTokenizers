@@ -20,6 +20,8 @@ public static class MauiProgram
         builder.UseMauiApp<App>();
         builder.ConfigureFonts(fonts =>
         {
+            fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
+            fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
             fonts.AddFont("FiraCode-Regular.ttf", "Fira Code");
             fonts.AddFont("Fredoka-Regular.ttf", "Fredoka");
         });
