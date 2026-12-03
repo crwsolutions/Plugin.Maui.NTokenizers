@@ -7,7 +7,7 @@ This file is the architecture map for agents working in this repo.
 ## Repository layout
 
 - `src/Plugin.Maui.NTokenizers` — the control library (`net11.0`).
-- `src/Plugin.Maui.NTokenizers.ShowCase` — demo app (`net11.0-windows`): streams
+- `src/Plugin.Maui.NTokenizers.ShowCase` — demo app (`net11.0-android;net11.0-ios` + `net11.0-windows` on a Windows build machine): streams
   `example_text.md` (repo root, embedded resource) through a `ChunkedStream`
   (`StreamingSimulator`) to simulate AI streaming. Registers Fira Code / JetBrains Mono
   through `ConfigureFonts` and exercises the view's `Font`/`MonospaceFont` properties
@@ -149,8 +149,11 @@ Adding a new block (the additive pattern the experiment proved with blockquote):
 
 ## Build and verify
 
-- Build: `dotnet build src/Plugin.Maui.NTokenizers.ShowCase/Plugin.Maui.NTokenizers.ShowCase.csproj -c Debug`
-  (stop a running ShowCase first — it locks the build output).
+- Build: `dotnet build src/Plugin.Maui.NTokenizers.ShowCase/Plugin.Maui.NTokenizers.ShowCase.csproj -c Debug -f net11.0-windows10.0.19041.0`
+  (stop a running ShowCase first — it locks the build output). The ShowCase also
+  multi-targets `net11.0-android` and `net11.0-ios` (buildable on this machine, but
+  only the Windows TFM runs locally); the `Microsoft.Maui.DevFlow.Agent` package is
+  Windows-TFM-only. iOS packaging/signing still requires macOS.
 - The ShowCase is a GUI app: launch it manually, never block on it.
 - A green build is **not** verification — verify live with the `maui-devflow` MCP
   (`maui_tree` to get fresh element IDs — they go stale after every relaunch,

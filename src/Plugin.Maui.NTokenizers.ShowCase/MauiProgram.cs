@@ -1,7 +1,10 @@
 using Microsoft.Maui.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Maui.DevFlow.Agent;
 using Plugin.Maui.NTokenizers.ShowCase.ViewModels;
+
+#if WINDOWS
+using Microsoft.Maui.DevFlow.Agent;
+#endif
 
 namespace Plugin.Maui.NTokenizers.ShowCase;
 
@@ -36,7 +39,9 @@ public static class MauiProgram
         builder.Services.AddTransient<StylingViewModel>();
 #if DEBUG
         builder.Logging.AddDebug();
+#if WINDOWS
         builder.AddMauiDevFlowAgent();
+#endif
 #endif
         var mauiApp = builder.Build();
         s_services = mauiApp.Services;
@@ -50,11 +55,11 @@ public static class MauiProgram
     }
 
     /// <summary>
-    /// Non-Windows entry point (Android/iOS/MacCatalyst). Windows uses the
-    /// WinUI App entry point (Platforms\Windows\App.xaml.cs) instead.
+    /// Android entry point. iOS has its own entry point
+    /// (Platforms\iOS\Program.cs); Windows uses the WinUI App entry point
+    /// (Platforms\Windows\App.xaml.cs) instead.
     /// </summary>
-#if !WINDOWS
-    [System.Runtime.CompilerServices.RuntimeCompatibility]
+#if ANDROID
     static void Main(string[] args)
     {
         CreateMauiApp();

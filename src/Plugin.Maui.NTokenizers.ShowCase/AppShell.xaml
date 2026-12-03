@@ -4,8 +4,8 @@
        x:Class="Plugin.Maui.NTokenizers.ShowCase.AppShell"
        xmlns:pages="clr-namespace:Plugin.Maui.NTokenizers.ShowCase.Pages"
        Title="NTokenizers ShowCase"
-       Shell.FlyoutBehavior="Locked"
-        NavBarIsVisible="False"
+       
+        NavBarIsVisible="True"
         FlyoutWidth="150"
        >
 
