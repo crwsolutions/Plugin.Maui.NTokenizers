@@ -5,22 +5,53 @@ namespace Plugin.Maui.NTokenizers.ShowCase;
 
 /// <summary>
 /// Feeds the embedded <c>example_text.md</c> resource into a <see cref="ChunkedStream"/>
-/// in small chunks (2-8 characters every ~30 ms), simulating an AI token stream.
+/// in small chunks (2-8 characters), simulating an AI token stream. When
+/// <see cref="IsThrottled"/> is set, each chunk is preceded by a ~30 ms delay.
+/// <see cref="Cancel"/> stops the pump and closes the stream mid-run; the
+/// Markdown control sees EOF and keeps the partial document already rendered.
 /// </summary>
-public sealed class StreamingSimulator : IDisposable
+public sealed class StreamingSimulator
 {
-    private readonly Task pumpTask;
+    private Task? pumpTask;
+    private readonly CancellationTokenSource pumpCts = new();
 
     public ChunkedStream Stream { get; }
 
-    /// <summary>Raised on the thread pool when the simulated stream is fully emitted.</summary>
-    public event Action? Completed;
+    private volatile bool throttled = true;
+
+    /// <summary>Whether the pump awaits a ~30 ms delay before each chunk (default true).</summary>
+    public bool IsThrottled
+    {
+        get => throttled;
+        set => throttled = value;
+    }
+
+    /// <summary>The full Markdown document as a string.</summary>
+    public static string ExampleText { get; } = ReadExampleText();
 
     public StreamingSimulator()
     {
         Stream = new ChunkedStream();
-        pumpTask = Task.Run(() => PumpAsync(Stream, CancellationToken.None))
-            .ContinueWith(_ => Completed?.Invoke());
+    }
+
+    /// <summary>Start the chunk pump (throttled mode only).</summary>
+    public void StartPump()
+    {
+        if (pumpTask is not null)
+        {
+            return;
+        }
+        pumpTask = Task.Run(() => PumpAsync(Stream, pumpCts.Token));
+    }
+
+    /// <summary>
+    /// Stops the pump and closes the stream; the control sees EOF at the point of
+    /// cancellation and keeps the partial document already rendered.
+    /// </summary>
+    public void Cancel()
+    {
+        pumpCts.Cancel();
+        Stream.Complete();
     }
 
     private static string ReadExampleText()
@@ -32,42 +63,30 @@ public sealed class StreamingSimulator : IDisposable
         return reader.ReadToEnd();
     }
 
-    private static async Task PumpAsync(ChunkedStream target, CancellationToken token)
+    private async Task PumpAsync(ChunkedStream target, CancellationToken token)
     {
-        string text = ReadExampleText();
         int i = 0;
         var rng = Random.Shared;
+        int totalLength = ExampleText.Length;
 
-        while (i < text.Length)
+        while (i < totalLength && !token.IsCancellationRequested)
         {
-            await Task.Delay(30, token);
-            if (token.IsCancellationRequested)
+            if (throttled)
             {
-                return;
+                await Task.Delay(30, token);
             }
 
             int chunkSize = rng.Next(2, 9);
-            int end = Math.Min(text.Length, i + chunkSize);
+            int end = Math.Min(totalLength, i + chunkSize);
             int count = end - i;
             var buffer = new char[count];
-            text.CopyTo(i, buffer, 0, count);
+            ExampleText.CopyTo(i, buffer, 0, count);
             target.Append(Encoding.UTF8.GetBytes(buffer));
             i = end;
         }
 
+        // Normal completion and both cancellation paths close the stream so the
+        // control sees EOF and keeps the (possibly partial) document it has.
         target.Complete();
-    }
-
-    public void Dispose()
-    {
-        Stream.Complete();
-        try
-        {
-            pumpTask.Wait(TimeSpan.FromSeconds(2));
-        }
-        catch
-        {
-            // Best effort: the stream is already completed and the pump will stop at its next tick.
-        }
     }
 }

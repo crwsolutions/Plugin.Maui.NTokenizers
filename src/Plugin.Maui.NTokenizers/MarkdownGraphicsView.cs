@@ -41,7 +41,6 @@ public class MarkdownGraphicsView : GraphicsView
     private readonly Dictionary<(FontStyleType Style, int Weight), float> spaceAdvances = new();
 
     private CancellationTokenSource? parseCts;
-    private Stream? stream;
     private float viewWidth;
     private bool canvasReady;
     private SharedCoreSink sink;
@@ -53,37 +52,63 @@ public class MarkdownGraphicsView : GraphicsView
     /// <summary>The total content height in DIPs.</summary>
     public double ContentHeight => sink.ContentHeight;
 
+    public static readonly BindableProperty StreamProperty =
+        BindableProperty.Create(
+            nameof(Stream),
+            typeof(Stream),
+            typeof(MarkdownGraphicsView),
+            null,
+            BindingMode.TwoWay,
+            propertyChanged: (obj, _, newValue) =>
+                ((MarkdownGraphicsView)obj).OnStreamChanged((Stream?)newValue));
+
     /// <summary>
-    /// The Markdown content stream. Setting a new stream cancels the previous parse,
-    /// clears the document, and starts a new parse on a background task.
+    /// The Markdown content as a <see cref="Stream"/>. Setting a new stream cancels
+    /// the previous parse, clears the document, and starts a new parse on a background
+    /// task. Use <see cref="Text"/> for binding to a <c>string</c> from a ViewModel.
     /// </summary>
     public Stream? Stream
     {
-        get => stream;
-        set
-        {
-            parseCts?.Cancel();
-            parseCts?.Dispose();
-            parseCts = null;
-            queue.Clear();
-            ops.Clear();
-            stream = value;
-            Rebuild();
-            if (value is not null)
-            {
-                StartParse(value);
-            }
-            Invalidate();
-        }
+        get => (Stream?)GetValue(StreamProperty);
+        set => SetValue(StreamProperty, value);
     }
 
+    public static readonly BindableProperty TextProperty =
+        BindableProperty.Create(
+            nameof(Text),
+            typeof(string),
+            typeof(MarkdownGraphicsView),
+            null,
+            propertyChanged: (obj, _, newValue) =>
+                ((MarkdownGraphicsView)obj).OnTextChanged((string?)newValue));
+
     /// <summary>
-    /// Convenience: UTF-8 <see cref="MemoryStream"/> wrapping the text.
+    /// The Markdown content as a <c>string</c>. Bindable — set it from a ViewModel
+    /// to update the rendered document. Cancels any in-flight parse and starts a new
+    /// one on the main thread. Setting this also updates the underlying <see cref="Stream"/>.
     /// </summary>
     public string? Text
     {
-        get => stream is MemoryStream ms ? Encoding.UTF8.GetString(ms.ToArray()) : null;
-        set => Stream = value is null ? null : new MemoryStream(Encoding.UTF8.GetBytes(value));
+        get => (string?)GetValue(TextProperty);
+        set => SetValue(TextProperty, value);
+    }
+
+    public static readonly BindableProperty IsStreamingProperty =
+        BindableProperty.Create(
+            nameof(IsStreaming),
+            typeof(bool),
+            typeof(MarkdownGraphicsView),
+            false,
+            BindingMode.OneWayToSource);
+
+    /// <summary>
+    /// Whether a parse is currently in progress. Set by the control — bind it
+    /// (<c>OneWayToSource</c>) to drive an activity indicator from a ViewModel.
+    /// </summary>
+    public bool IsStreaming
+    {
+        get => (bool)GetValue(IsStreamingProperty);
+        set => SetValue(IsStreamingProperty, value);
     }
 
     /// <summary>Typographic style (POC: fixed light colors).</summary>
@@ -107,6 +132,11 @@ public class MarkdownGraphicsView : GraphicsView
         dispatcher = Dispatcher;
         queue = new SharedCoreOpQueue(dispatcher, DrainAndApply);
 
+        // Start with a reasonable default height so the Win2D rendering surface is
+        // created at a size that can hold content. The surface is only resized when
+        // the platform handler observes a size change; setting HeightRequest before
+        // the first paint ensures the surface is created at a useful size.
+        HeightRequest = 400;
         Background = new SolidColorBrush(Colors.White);
 
         SizeChanged += (s, e) =>
@@ -122,10 +152,42 @@ public class MarkdownGraphicsView : GraphicsView
         };
     }
 
+    private void OnTextChanged(string? newText)
+    {
+        if (newText is null)
+        {
+            Stream = null;
+        }
+        else
+        {
+            Stream = new MemoryStream(Encoding.UTF8.GetBytes(newText));
+        }
+    }
+
+    private void OnStreamChanged(Stream? newStream)
+    {
+        parseCts?.Cancel();
+        parseCts?.Dispose();
+        parseCts = null;
+        queue.Clear();
+        ops.Clear();
+        Rebuild();
+        if (newStream is not null)
+        {
+            StartParse(newStream);
+        }
+        else
+        {
+            SetValue(IsStreamingProperty, false);
+        }
+        Invalidate();
+    }
+
     private void StartParse(Stream stream)
     {
         parseCts = new CancellationTokenSource();
         var token = parseCts.Token;
+        SetValue(IsStreamingProperty, true);
         // The root context dispatches the root-level tokens; blockquote sub-documents
         // recurse into child contexts (the frame stack is per-parse, never shared).
         var root = new SharedCoreContext(queue, style, SharedCoreBlockKind.None);
@@ -133,6 +195,13 @@ public class MarkdownGraphicsView : GraphicsView
         {
             var tokenizer = MarkdownTokenizer.Create();
             tokenizer.ParseAsync(stream, Encoding.UTF8, token, root.WriteTokenAsync);
+            dispatcher.Dispatch(() =>
+            {
+                if (!token.IsCancellationRequested)
+                {
+                    SetValue(IsStreamingProperty, false);
+                }
+            });
         }, token);
     }
 
@@ -196,8 +265,14 @@ public class MarkdownGraphicsView : GraphicsView
     {
         // Grow the view to fit its content so the parent ScrollView can scroll it.
         // Add the renderer's top padding so the scrollable range covers the full drawn
-        // extent.
-        HeightRequest = Math.Max(sink.ContentHeight + MarkdownRenderer.TopPadding, 1);
+        // extent. The minimum is 400 (matching the initial HeightRequest) so the Win2D
+        // rendering surface is never created at a near-zero size that would clip all
+        // content.
+        double newHeight = Math.Max(sink.ContentHeight + MarkdownRenderer.TopPadding, 400);
+        if (Math.Abs(newHeight - HeightRequest) > 0.5)
+        {
+            HeightRequest = newHeight;
+        }
         ContentHeightChanged?.Invoke();
     }
 
@@ -270,6 +345,7 @@ public class MarkdownGraphicsView : GraphicsView
                 view.Rebuild();
                 view.UpdateHeight();
             }
+
             // Always render from the top — the parent ScrollView handles the offset.
             view.renderer.Paint(canvas, view.sink.Lines, view.viewWidth, (float)view.Height, 0);
         }

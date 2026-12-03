@@ -9,6 +9,7 @@ public partial class App : Application
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        return new Window(new MainPage());
+        var viewModel = MauiProgram.Resolve<MainViewModel>() ?? new MainViewModel();
+        return new AppWindow(new MainPage(viewModel));
     }
 }
