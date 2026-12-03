@@ -1,6 +1,7 @@
 using Microsoft.Maui.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.DevFlow.Agent;
+using Plugin.Maui.NTokenizers.ShowCase.ViewModels;
 
 namespace Plugin.Maui.NTokenizers.ShowCase;
 
@@ -20,9 +21,17 @@ public static class MauiProgram
         builder.ConfigureFonts(fonts =>
         {
             fonts.AddFont("FiraCode-Regular.ttf", "Fira Code");
-            fonts.AddFont("JetBrainsMono-Regular.ttf", "JetBrains Mono");
+            fonts.AddFont("Fredoka-Regular.ttf", "Fredoka");
         });
-        builder.Services.AddTransient<MainViewModel>();
+
+        // Register window and shell
+        builder.Services.AddSingleton<AppShell>();
+        builder.Services.AddSingleton<AppWindow>();
+
+        // Register viewmodels
+        builder.Services.AddTransient<HomeViewModel>();
+        builder.Services.AddTransient<StreamingViewModel>();
+        builder.Services.AddTransient<StylingViewModel>();
 #if DEBUG
         builder.Logging.AddDebug();
         builder.AddMauiDevFlowAgent();

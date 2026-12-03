@@ -1,4 +1,4 @@
-﻿<ResourceDictionary 
+<ResourceDictionary 
     >
 
     <Style TargetType="ActivityIndicator">
@@ -378,7 +378,6 @@
     -->
 
     <Style TargetType="Page" ApplyToDerivedTypes="True">
-        <Setter Property="Padding" Value="0"/>
         <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource OffBlack}}" />
     </Style>
 

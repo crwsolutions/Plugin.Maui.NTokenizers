@@ -1,3 +1,7 @@
+using Microsoft.Maui.Controls;
+using Plugin.Maui.NTokenizers.ShowCase.Pages;
+using Plugin.Maui.NTokenizers.ShowCase.ViewModels;
+
 namespace Plugin.Maui.NTokenizers.ShowCase;
 
 public partial class App : Application
@@ -9,7 +13,7 @@ public partial class App : Application
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        var viewModel = MauiProgram.Resolve<MainViewModel>() ?? new MainViewModel();
-        return new AppWindow(new MainPage(viewModel));
+        return IPlatformApplication.Current!.Services.GetService<AppWindow>()
+            ?? throw new InvalidOperationException("AppWindow not found in services");
     }
 }

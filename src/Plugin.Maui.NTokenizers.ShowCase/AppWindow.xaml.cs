@@ -4,14 +4,15 @@ namespace Plugin.Maui.NTokenizers.ShowCase;
 
 public partial class AppWindow : Window
 {
-    public AppWindow(MainPage page)
+    public AppWindow(AppShell shell)
     {
         InitializeComponent();
-        Page = page;
+        Page = shell;
 
-        // A compact, centered window makes the full UI fit in one screenshot.
-        var desiredWidth = 900.0;
-        var desiredHeight = 600.0;
+        // A window wide enough for the flyout plus the markdown content, and tall enough
+        // for a meaningful document; centered on the display.
+        var desiredWidth = 1100.0;
+        var desiredHeight = 700.0;
 
         var mainDisplay = DeviceDisplay.Current.MainDisplayInfo;
         Width = Math.Min(mainDisplay.Width, desiredWidth);
