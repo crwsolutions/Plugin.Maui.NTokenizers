@@ -42,8 +42,9 @@ public class MarkdownGraphicsView : GraphicsView
     private readonly SharedCoreSink _sink;
     private readonly SharedCoreOpQueue _queue;
 
-    // Resolved font family strings (the canvas understands family sources, not raw
-    // aliases). Lazily resolved through MAUI's font registrar once the handler is attached.
+    // Resolved font family strings. Lazily resolved through MAUI's font registrar
+    // once the handler is attached; on Windows the resource URI is bridged to the
+    // font's true DirectWrite family name (WindowsFontLoader).
     private string _proportionalFamily = string.Empty;
     private string _monospaceFamily = DefaultMonospaceFamily;
     private bool _proportionalFamilyResolved;
@@ -306,9 +307,11 @@ public class MarkdownGraphicsView : GraphicsView
     }
 
     /// <summary>
-    /// Resolves an app-registered font alias through MAUI's font registrar. Returns null
-    /// when the name is empty or the handler is not attached yet. Unregistered names are
-    /// passed through so the platform can apply its normal fallback.
+    /// Resolves a font name for the canvas: an app-registered alias is mapped through
+    /// MAUI's font registrar to its resource, and on Windows that resource is converted
+    /// to Win2D's file-URI-and-family syntax (see <see cref="WindowsFontLoader"/>).
+    /// Returns null when the name is empty or the handler is not attached yet.
+    /// Unregistered names are passed through so the platform can apply its normal fallback.
     /// </summary>
     private string? ResolveFontName(string name)
     {
@@ -322,7 +325,8 @@ public class MarkdownGraphicsView : GraphicsView
             return null;
         }
 
-        return fontRegistrar.GetFont(name) ?? name;
+        var resource = fontRegistrar.GetFont(name);
+        return WindowsFontLoader.Resolve(resource, name) ?? resource ?? name;
     }
 
     private void OnStreamChanged(Stream? newStream)
