@@ -6,7 +6,7 @@ namespace Plugin.Maui.NTokenizers.ShowCase;
 
 public static class MauiProgram
 {
-    private static IServiceProvider? services;
+    private static IServiceProvider? s_services;
 
     /// <summary>
     /// Cross-platform app entry point. The Windows App (Platforms\Windows\App.xaml.cs)
@@ -28,14 +28,14 @@ public static class MauiProgram
         builder.AddMauiDevFlowAgent();
 #endif
         var mauiApp = builder.Build();
-        services = mauiApp.Services;
+        s_services = mauiApp.Services;
         return mauiApp;
     }
 
     /// <summary>Resolve a service from the built app's service provider.</summary>
     public static T? Resolve<T>() where T : class
     {
-        return services?.GetService<T>();
+        return s_services?.GetService<T>();
     }
 
     /// <summary>

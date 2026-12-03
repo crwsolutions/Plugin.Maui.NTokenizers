@@ -1,9 +1,4 @@
 using System.Text;
-using Microsoft.Maui;
-using Microsoft.Maui.Controls;
-using Microsoft.Maui.Devices;
-using Microsoft.Maui.Dispatching;
-using Microsoft.Maui.Graphics;
 using NTokenizers.Markdown;
 using Plugin.Maui.NTokenizers.Internal;
 using Plugin.Maui.NTokenizers.Internal.SharedCore;
@@ -28,37 +23,37 @@ using GFont = Microsoft.Maui.Graphics.Font;
 /// </summary>
 public class MarkdownGraphicsView : GraphicsView
 {
-    private MarkdownStyle style = new();
-    private readonly MarkdownRenderer renderer;
-    private readonly IDispatcher dispatcher;
-    private readonly MarkdownDrawable drawable;
+    private MarkdownStyle _style = new();
+    private readonly MarkdownRenderer _renderer;
+    private readonly IDispatcher _dispatcher;
+    private readonly MarkdownDrawable _drawable;
 
     // The full write stream of the current parse (main thread): replayed on resize and
     // on the first canvas-backed remeasure.
-    private readonly List<SharedCoreWriteOp> ops = new();
+    private readonly List<SharedCoreWriteOp> _ops = [];
 
     // The space advance per (family kind, style, weight), derived once from the canvas
     // (Win2D strips trailing whitespace from measurements).
-    private readonly Dictionary<(bool Monospace, FontStyleType Style, int Weight), float> spaceAdvances = new();
+    private readonly Dictionary<(bool Monospace, FontStyleType Style, int Weight), float> _spaceAdvances = [];
 
-    private CancellationTokenSource? parseCts;
-    private float viewWidth;
-    private bool canvasReady;
-    private SharedCoreSink sink;
-    private readonly SharedCoreOpQueue queue;
+    private CancellationTokenSource? _parseCts;
+    private float _viewWidth;
+    private bool _canvasReady;
+    private readonly SharedCoreSink _sink;
+    private readonly SharedCoreOpQueue _queue;
 
     // Resolved font family strings (the canvas understands family sources, not raw
     // aliases). Lazily resolved through MAUI's font registrar once the handler is attached.
-    private string proportionalFamily = string.Empty;
-    private string monospaceFamily = DefaultMonospaceFamily;
-    private bool proportionalFamilyResolved;
-    private bool monospaceFamilyResolved;
+    private string _proportionalFamily = string.Empty;
+    private string _monospaceFamily = DefaultMonospaceFamily;
+    private bool _proportionalFamilyResolved;
+    private bool _monospaceFamilyResolved;
 
     /// <summary>Raised on the main thread whenever the content height changes.</summary>
     public event Action? ContentHeightChanged;
 
     /// <summary>The total content height in DIPs.</summary>
-    public double ContentHeight => sink.ContentHeight;
+    public double ContentHeight => _sink.ContentHeight;
 
     public static readonly BindableProperty StreamProperty =
         BindableProperty.Create(
@@ -166,15 +161,15 @@ public class MarkdownGraphicsView : GraphicsView
     /// <summary>Typographic style (POC: fixed light colors).</summary>
     public new MarkdownStyle Style
     {
-        get => style;
+        get => _style;
         set
         {
-            style = value;
+            _style = value;
             // The style's FontFamily participates in family resolution and its metrics
             // change the layout: both caches go with it.
-            proportionalFamilyResolved = false;
-            monospaceFamilyResolved = false;
-            spaceAdvances.Clear();
+            _proportionalFamilyResolved = false;
+            _monospaceFamilyResolved = false;
+            _spaceAdvances.Clear();
             Rebuild();
             Invalidate();
         }
@@ -182,12 +177,12 @@ public class MarkdownGraphicsView : GraphicsView
 
     public MarkdownGraphicsView()
     {
-        renderer = new MarkdownRenderer(style, ResolveFamily);
-        sink = new SharedCoreSink(style, MeasureWidth);
-        drawable = new MarkdownDrawable(this);
-        Drawable = drawable;
-        dispatcher = Dispatcher;
-        queue = new SharedCoreOpQueue(dispatcher, DrainAndApply);
+        _renderer = new MarkdownRenderer(_style, ResolveFamily);
+        _sink = new SharedCoreSink(_style, MeasureWidth);
+        _drawable = new MarkdownDrawable(this);
+        Drawable = _drawable;
+        _dispatcher = Dispatcher;
+        _queue = new SharedCoreOpQueue(_dispatcher, DrainAndApply);
 
         // Start with a reasonable default height so the Win2D rendering surface is
         // created at a size that can hold content. The surface is only resized when
@@ -198,9 +193,9 @@ public class MarkdownGraphicsView : GraphicsView
 
         SizeChanged += (s, e) =>
         {
-            float oldWidth = viewWidth;
-            viewWidth = (float)Width;
-            if (Math.Abs(viewWidth - oldWidth) > 0.001f)
+            var oldWidth = _viewWidth;
+            _viewWidth = (float)Width;
+            if (Math.Abs(_viewWidth - oldWidth) > 0.001f)
             {
                 // A resize is a new layout pass: replay the full write stream.
                 Rebuild();
@@ -229,9 +224,9 @@ public class MarkdownGraphicsView : GraphicsView
     /// </summary>
     private void OnFontChanged()
     {
-        proportionalFamilyResolved = false;
-        monospaceFamilyResolved = false;
-        spaceAdvances.Clear();
+        _proportionalFamilyResolved = false;
+        _monospaceFamilyResolved = false;
+        _spaceAdvances.Clear();
         Rebuild();
         Invalidate();
         ScrollToTop();
@@ -257,7 +252,7 @@ public class MarkdownGraphicsView : GraphicsView
     {
         get
         {
-            DevicePlatform platform = DeviceInfo.Platform;
+            var platform = DeviceInfo.Platform;
             if (platform == DevicePlatform.Android)
             {
                 return "monospace";
@@ -284,30 +279,30 @@ public class MarkdownGraphicsView : GraphicsView
     {
         if (monospace)
         {
-            if (!monospaceFamilyResolved)
+            if (!_monospaceFamilyResolved)
             {
-                string? resolved = ResolveFontName(MonospaceFont);
+                var resolved = ResolveFontName(MonospaceFont);
                 if (resolved is null)
                 {
                     return DefaultMonospaceFamily; // not resolvable yet: retry next time
                 }
-                monospaceFamily = resolved;
-                monospaceFamilyResolved = true;
+                _monospaceFamily = resolved;
+                _monospaceFamilyResolved = true;
             }
-            return monospaceFamily;
+            return _monospaceFamily;
         }
 
-        if (!proportionalFamilyResolved)
+        if (!_proportionalFamilyResolved)
         {
-            string? resolved = ResolveFontName(Font) ?? ResolveFontName(style.FontFamily);
+            var resolved = ResolveFontName(Font) ?? ResolveFontName(_style.FontFamily);
             if (resolved is null)
             {
                 return string.Empty; // system default; not resolvable yet: retry
             }
-            proportionalFamily = resolved;
-            proportionalFamilyResolved = true;
+            _proportionalFamily = resolved;
+            _proportionalFamilyResolved = true;
         }
-        return proportionalFamily;
+        return _proportionalFamily;
     }
 
     /// <summary>
@@ -322,8 +317,7 @@ public class MarkdownGraphicsView : GraphicsView
             return null;
         }
 
-        var fontRegistrar = Handler?.MauiContext?.Services.GetService(typeof(IFontRegistrar)) as IFontRegistrar;
-        if (fontRegistrar is null)
+        if (Handler?.MauiContext?.Services.GetService(typeof(IFontRegistrar)) is not IFontRegistrar fontRegistrar)
         {
             return null;
         }
@@ -333,11 +327,11 @@ public class MarkdownGraphicsView : GraphicsView
 
     private void OnStreamChanged(Stream? newStream)
     {
-        parseCts?.Cancel();
-        parseCts?.Dispose();
-        parseCts = null;
-        queue.Clear();
-        ops.Clear();
+        _parseCts?.Cancel();
+        _parseCts?.Dispose();
+        _parseCts = null;
+        _queue.Clear();
+        _ops.Clear();
         Rebuild();
         if (newStream is not null)
         {
@@ -352,17 +346,17 @@ public class MarkdownGraphicsView : GraphicsView
 
     private void StartParse(Stream stream)
     {
-        parseCts = new CancellationTokenSource();
-        var token = parseCts.Token;
+        _parseCts = new CancellationTokenSource();
+        var token = _parseCts.Token;
         SetValue(IsStreamingProperty, true);
         // The root context dispatches the root-level tokens; blockquote sub-documents
         // recurse into child contexts (the frame stack is per-parse, never shared).
-        var root = new SharedCoreContext(queue, style, SharedCoreBlockKind.None);
+        var root = new SharedCoreContext(_queue, _style, SharedCoreBlockKind.None);
         _ = Task.Run(() =>
         {
             var tokenizer = MarkdownTokenizer.Create();
             tokenizer.ParseAsync(stream, Encoding.UTF8, token, root.WriteTokenAsync);
-            dispatcher.Dispatch(() =>
+            _dispatcher.Dispatch(() =>
             {
                 if (!token.IsCancellationRequested)
                 {
@@ -374,7 +368,7 @@ public class MarkdownGraphicsView : GraphicsView
 
     private void DrainAndApply()
     {
-        var batch = queue.Drain();
+        var batch = _queue.Drain();
         if (batch.Count == 0)
         {
             return;
@@ -382,7 +376,7 @@ public class MarkdownGraphicsView : GraphicsView
 
         // Forward-only: the new ops continue the sink exactly where the last batch left
         // it — the console's property, kept for the geometry backend.
-        ops.AddRange(batch);
+        _ops.AddRange(batch);
         foreach (var op in batch)
         {
             Apply(op);
@@ -396,22 +390,22 @@ public class MarkdownGraphicsView : GraphicsView
         switch (op.Op)
         {
             case SharedCoreOp.PushQuote:
-                sink.PushQuoteFrame();
+                _sink.PushQuoteFrame();
                 break;
             case SharedCoreOp.PopQuote:
-                sink.PopQuoteFrame();
+                _sink.PopQuoteFrame();
                 break;
             case SharedCoreOp.Write:
-                sink.Write(op.Text, op.FontStyle, op.Weight, op.Color, op.Monospace);
+                _sink.Write(op.Text, op.FontStyle, op.Weight, op.Color, op.Monospace);
                 break;
             case SharedCoreOp.BlankLine:
-                sink.BlankLine();
+                _sink.BlankLine();
                 break;
             case SharedCoreOp.EnsureNewLine:
-                sink.EnsureNewLine();
+                _sink.EnsureNewLine();
                 break;
             case SharedCoreOp.FinishLine:
-                sink.FinishLine();
+                _sink.FinishLine();
                 break;
         }
     }
@@ -419,9 +413,9 @@ public class MarkdownGraphicsView : GraphicsView
     /// <summary>Replays the full write stream into a clean sink (reset, resize, remeasure).</summary>
     private void Rebuild()
     {
-        sink.Reset();
-        sink.SetWidth(viewWidth);
-        foreach (var op in ops)
+        _sink.Reset();
+        _sink.SetWidth(_viewWidth);
+        foreach (var op in _ops)
         {
             Apply(op);
         }
@@ -435,7 +429,7 @@ public class MarkdownGraphicsView : GraphicsView
         // extent. The minimum is 400 (matching the initial HeightRequest) so the Win2D
         // rendering surface is never created at a near-zero size that would clip all
         // content.
-        double newHeight = Math.Max(sink.ContentHeight + MarkdownRenderer.TopPadding, 400);
+        double newHeight = Math.Max(_sink.ContentHeight + MarkdownRenderer.TopPadding, 400);
         if (Math.Abs(newHeight - HeightRequest) > 0.5)
         {
             HeightRequest = newHeight;
@@ -448,15 +442,15 @@ public class MarkdownGraphicsView : GraphicsView
     // difference measurement that is immune to stripping.
     private float MeasureWidth(string text, FontStyleType fontStyle, int weight, bool monospace)
     {
-        var canvas = drawable.Canvas;
+        var canvas = _drawable.Canvas;
         if (canvas is not null && text.Length > 0)
         {
             var font = new GFont(ResolveFamily(monospace), weight, fontStyle);
-            float size = (float)style.TextSize;
-            float width = canvas.GetStringSize(text, font, size).Width;
+            var size = (float)_style.TextSize;
+            var width = canvas.GetStringSize(text, font, size).Width;
 
-            int trailing = 0;
-            for (int i = text.Length - 1; i >= 0 && text[i] == ' '; i--)
+            var trailing = 0;
+            for (var i = text.Length - 1; i >= 0 && text[i] == ' '; i--)
             {
                 trailing++;
             }
@@ -472,30 +466,30 @@ public class MarkdownGraphicsView : GraphicsView
         // Fallback before the first paint: uniform per-character estimate. The first
         // canvas-backed rebuild (canvasReady in Draw) replaces every width.
         const float avgAdvance = 0.56f;
-        return text.Length * avgAdvance * (float)style.TextSize;
+        return text.Length * avgAdvance * (float)_style.TextSize;
     }
 
     private float SpaceAdvance(bool monospace, FontStyleType fontStyle, int weight, GFont font, float size)
     {
         var key = (monospace, fontStyle, weight);
-        if (!spaceAdvances.TryGetValue(key, out float advance))
+        if (!_spaceAdvances.TryGetValue(key, out var advance))
         {
-            var canvas = drawable.Canvas;
+            var canvas = _drawable.Canvas;
             advance = canvas is not null
                 ? canvas.GetStringSize("a a", font, size).Width - canvas.GetStringSize("aa", font, size).Width
                 : 0.25f * size;
-            spaceAdvances[key] = advance;
+            _spaceAdvances[key] = advance;
         }
         return advance;
     }
 
     private sealed class MarkdownDrawable : IDrawable
     {
-        private readonly MarkdownGraphicsView view;
+        private readonly MarkdownGraphicsView _view;
 
         public MarkdownDrawable(MarkdownGraphicsView view)
         {
-            this.view = view;
+            _view = view;
         }
 
         public ICanvas? Canvas { get; private set; }
@@ -503,18 +497,18 @@ public class MarkdownGraphicsView : GraphicsView
         public void Draw(ICanvas canvas, RectF dirtyRect)
         {
             Canvas = canvas;
-            if (!view.canvasReady)
+            if (!_view._canvasReady)
             {
                 // The first layout pass used the per-character fallback: rebuild with the
                 // real canvas measurements.
-                view.canvasReady = true;
-                view.spaceAdvances.Clear();
-                view.Rebuild();
-                view.UpdateHeight();
+                _view._canvasReady = true;
+                _view._spaceAdvances.Clear();
+                _view.Rebuild();
+                _view.UpdateHeight();
             }
 
             // Always render from the top — the parent ScrollView handles the offset.
-            view.renderer.Paint(canvas, view.sink.Lines, view.viewWidth, (float)view.Height, 0);
+            _view._renderer.Paint(canvas, _view._sink.Lines, _view._viewWidth, (float)_view.Height, 0);
         }
     }
 }

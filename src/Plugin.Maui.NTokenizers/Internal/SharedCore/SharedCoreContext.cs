@@ -79,7 +79,7 @@ internal sealed class SharedCoreContext
         // this, the document's trailing newline would emit a blank line at the end.
         if (pendingBlockBreak)
         {
-            bool rootSeparatorWhitespace = kind == SharedCoreBlockKind.None &&
+            var rootSeparatorWhitespace = kind == SharedCoreBlockKind.None &&
                 token.TokenType == MarkdownTokenType.Text &&
                 !inParagraph &&
                 string.IsNullOrWhiteSpace(token.Value);

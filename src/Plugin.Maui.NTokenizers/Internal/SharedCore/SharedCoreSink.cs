@@ -105,7 +105,7 @@ internal sealed class SharedCoreSink
     {
         get
         {
-            int depth = 0;
+            var depth = 0;
             foreach (var f in _frames)
             {
                 depth += f.QuoteLevels;
@@ -207,10 +207,10 @@ internal sealed class SharedCoreSink
         }
 
         var parts = text.Split('\n');
-        for (int i = 0; i < parts.Length; i++)
+        for (var i = 0; i < parts.Length; i++)
         {
-            string part = parts[i].Replace("\r", "");
-            bool terminated = i < parts.Length - 1;
+            var part = parts[i].Replace("\r", "");
+            var terminated = i < parts.Length - 1;
 
             if (part.Length > 0)
             {
@@ -235,8 +235,8 @@ internal sealed class SharedCoreSink
     {
         StartLine();
 
-        int start = 0;
-        int len = part.Length;
+        var start = 0;
+        var len = part.Length;
         while (start < len)
         {
             // A line never starts with a space: a token may start with the space that
@@ -258,7 +258,7 @@ internal sealed class SharedCoreSink
             // The next word: a run of non-space characters, keeping the trailing space
             // so its width is measured with the text (a standalone space measures as 0
             // in Win2D; the measure callback compensates).
-            int wordStart = start;
+            var wordStart = start;
             while (start < len && part[start] != ' ')
             {
                 start++;
@@ -268,8 +268,8 @@ internal sealed class SharedCoreSink
                 start++; // the trailing space travels with the word
             }
 
-            string word = part[wordStart..start];
-            float w = _measure(word, fontStyle, weight, monospace);
+            var word = part[wordStart..start];
+            var w = _measure(word, fontStyle, weight, monospace);
 
             // Wrap: if this word would overflow and the line already carries content,
             // start a fresh line (rebuilding the left side) first. A word wider than

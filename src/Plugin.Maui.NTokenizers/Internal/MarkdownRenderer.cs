@@ -31,12 +31,12 @@ internal sealed class MarkdownRenderer
         canvas.FillColor = Colors.White;
         canvas.FillRectangle(0, 0, viewWidth, viewHeight);
 
-        float top = scrollOffset - viewHeight;
-        float bottom = scrollOffset + viewHeight * 2;
+        var top = scrollOffset - viewHeight;
+        var bottom = scrollOffset + viewHeight * 2;
 
         DrawBlockquoteBars(canvas, lines, scrollOffset, top, bottom);
 
-        float lineHeight = (float)(style.TextSize + style.LineSpacing);
+        var lineHeight = (float)(style.TextSize + style.LineSpacing);
 
         foreach (var line in lines)
         {
@@ -45,11 +45,11 @@ internal sealed class MarkdownRenderer
                 continue;
             }
 
-            float y = line.Y + TopPadding - scrollOffset;
+            var y = line.Y + TopPadding - scrollOffset;
 
             foreach (var seg in line.Segments)
             {
-                float x = line.ContentX + seg.X;
+                var x = line.ContentX + seg.X;
                 canvas.FontColor = seg.Color;
                 canvas.FontSize = (float)style.TextSize;
                 canvas.Font = new GFont(resolveFamily(seg.Monospace), seg.Weight, seg.FontStyle);
@@ -60,7 +60,7 @@ internal sealed class MarkdownRenderer
             }
         }
 
-        float maxOffset = MathF.Max(0, ContentHeight(lines) - viewHeight);
+        var maxOffset = MathF.Max(0, ContentHeight(lines) - viewHeight);
         if (scrollOffset < maxOffset - 8)
         {
             PaintJumpToBottom(canvas, viewWidth, viewHeight);
@@ -80,7 +80,7 @@ internal sealed class MarkdownRenderer
             return;
         }
 
-        int maxDepth = 0;
+        var maxDepth = 0;
         foreach (var line in lines)
         {
             if (line.BlockquoteDepth > maxDepth)
@@ -89,12 +89,12 @@ internal sealed class MarkdownRenderer
             }
         }
 
-        for (int d = 1; d <= maxDepth; d++)
+        for (var d = 1; d <= maxDepth; d++)
         {
             // Find the first and last line with depth >= d.
             float firstY = 0;
             float lastLineY = 0;
-            bool found = false;
+            var found = false;
 
             foreach (var line in lines)
             {
@@ -116,9 +116,9 @@ internal sealed class MarkdownRenderer
 
             // The bar spans exactly the line boxes: from the top of the
             // first line to the bottom of the last line.
-            float lineH = (float)(style.TextSize + style.LineSpacing);
-            float barTop = firstY + TopPadding - scrollOffset;
-            float barBottom = lastLineY + lineH + TopPadding - scrollOffset;
+            var lineH = (float)(style.TextSize + style.LineSpacing);
+            var barTop = firstY + TopPadding - scrollOffset;
+            var barBottom = lastLineY + lineH + TopPadding - scrollOffset;
 
             // Cull.
             if (barBottom < top - scrollOffset || barTop > bottom - scrollOffset)
@@ -126,7 +126,7 @@ internal sealed class MarkdownRenderer
                 continue;
             }
 
-            float barX = ContentX(d - 1);
+            var barX = ContentX(d - 1);
             canvas.FillColor = style.BlockquoteBar;
             canvas.FillRectangle(barX, barTop, (float)style.BlockquoteBarWidth, barBottom - barTop);
         }
@@ -140,14 +140,14 @@ internal sealed class MarkdownRenderer
     private void PaintJumpToBottom(ICanvas canvas, float viewWidth, float viewHeight)
     {
         const float size = 32;
-        float x = viewWidth - size - 8;
-        float y = viewHeight - size - 8;
+        var x = viewWidth - size - 8;
+        var y = viewHeight - size - 8;
 
         canvas.FillColor = new Color(0, 0, 0, 128);
         canvas.FillRoundedRectangle(x, y, size, size, 8);
 
-        float cx = x + size / 2;
-        float cy = y + size / 2;
+        var cx = x + size / 2;
+        var cy = y + size / 2;
         var chevron = new PathF()
             .MoveTo(cx - 6, cy - 3)
             .LineTo(cx, cy + 3)
