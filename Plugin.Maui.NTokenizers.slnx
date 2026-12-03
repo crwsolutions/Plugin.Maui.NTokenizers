@@ -1,5 +1,9 @@
 <Solution>
+	<Folder Name="/src/">
+		<File Path="AGENTS.md" />
+	</Folder>
+	<Project Path="src\Plugin.Maui.NTokenizers.ShowCase\Plugin.Maui.NTokenizers.ShowCase.csproj">
+		<Deploy />
+	</Project>
 	<Project Path="src\Plugin.Maui.NTokenizers\Plugin.Maui.NTokenizers.csproj" />
-	<Folder Name="/src/" />
-	<Project Path="src\Plugin.Maui.NTokenizers.ShowCase\Plugin.Maui.NTokenizers.ShowCase.csproj" />
 </Solution>
