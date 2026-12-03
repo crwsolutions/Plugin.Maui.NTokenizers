@@ -29,18 +29,18 @@ internal sealed class SharedCoreOpQueue : ISharedCoreWriter
         this.drainCallback = drainCallback;
     }
 
-    public void PushQuoteFrame() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.PushQuote, string.Empty, FontStyleType.Normal, 0, Colors.Black));
+    public void PushQuoteFrame() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.PushQuote, string.Empty, FontStyleType.Normal, 0, Colors.Black, false));
 
-    public void PopQuoteFrame() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.PopQuote, string.Empty, FontStyleType.Normal, 0, Colors.Black));
+    public void PopQuoteFrame() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.PopQuote, string.Empty, FontStyleType.Normal, 0, Colors.Black, false));
 
-    public void Write(string text, FontStyleType fontStyle, int weight, Color color) =>
-        Enqueue(new SharedCoreWriteOp(SharedCoreOp.Write, text, fontStyle, weight, color));
+    public void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace) =>
+        Enqueue(new SharedCoreWriteOp(SharedCoreOp.Write, text, fontStyle, weight, color, monospace));
 
-    public void EnsureNewLine() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.EnsureNewLine, string.Empty, FontStyleType.Normal, 0, Colors.Black));
+    public void EnsureNewLine() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.EnsureNewLine, string.Empty, FontStyleType.Normal, 0, Colors.Black, false));
 
-    public void BlankLine() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.BlankLine, string.Empty, FontStyleType.Normal, 0, Colors.Black));
+    public void BlankLine() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.BlankLine, string.Empty, FontStyleType.Normal, 0, Colors.Black, false));
 
-    public void FinishLine() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.FinishLine, string.Empty, FontStyleType.Normal, 0, Colors.Black));
+    public void FinishLine() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.FinishLine, string.Empty, FontStyleType.Normal, 0, Colors.Black, false));
 
     private void Enqueue(SharedCoreWriteOp op)
     {

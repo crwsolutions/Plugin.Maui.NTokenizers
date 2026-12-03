@@ -19,6 +19,28 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial Stream? ContentStream { get; set; }
 
+    [ObservableProperty]
+    public partial string Font { get; set; } = "Fira Code";
+
+    [ObservableProperty]
+    public partial string MonospaceFont { get; set; } = "JetBrains Mono";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FontLabel))]
+    public partial bool UseCustomFonts { get; set; } = true;
+
+    public string FontLabel => UseCustomFonts
+        ? "Fonts: Fira Code / JetBrains Mono"
+        : "Fonts: system default";
+
+    [RelayCommand]
+    private void ToggleFonts()
+    {
+        UseCustomFonts = !UseCustomFonts;
+        Font = UseCustomFonts ? "Fira Code" : string.Empty;
+        MonospaceFont = UseCustomFonts ? "JetBrains Mono" : string.Empty;
+    }
+
     [RelayCommand]
     private void Restart()
     {

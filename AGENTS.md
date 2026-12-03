@@ -9,7 +9,9 @@ This file is the architecture map for agents working in this repo.
 - `src/Plugin.Maui.NTokenizers` — the control library (`net11.0`).
 - `src/Plugin.Maui.NTokenizers.ShowCase` — demo app (`net11.0-windows`): streams
   `example_text.md` (repo root, embedded resource) through a `ChunkedStream`
-  (`StreamingSimulator`) to simulate AI streaming.
+  (`StreamingSimulator`) to simulate AI streaming. Registers Fira Code / JetBrains Mono
+  through `ConfigureFonts` and exercises the view's `Font`/`MonospaceFont` properties
+  with a toolbar toggle.
 - Solution: `Plugin.Maui.NTokenizers.slnx`. Both projects reference `NTokenizers` 9.0.0.
 - Console reference — the **source of truth for layout semantics**, do not modify:
   `C:\Users\colin\source\repos\crwsolutions\NTokenizers.Extensions.Spectre.Console`.
@@ -49,7 +51,12 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
 - `Internal/LayoutModels.cs` — `LayoutLine`/`TextSegment`. Note: `Microsoft.Maui.Graphics`
   has its own `LayoutLine`/`TextSegment` types — alias the internal ones.
 - `MarkdownGraphicsView.cs` — the public control: owns the parse `CancellationTokenSource`,
-  the full write stream (`ops`), and the layout passes.
+  the full write stream (`ops`), and the layout passes. `Font`/`MonospaceFont` (string,
+  empty = system default) resolve through `IFontRegistrar.GetFont(name)` to the
+  `ms-appx://` font-file source the canvas font understands (not the raw alias, which
+  DWrite cannot see); an unregistered name passes through and the platform falls back
+  silently. A font change is a new layout pass plus an instant scroll of the parent
+  `ScrollView` to the top.
 
 ### Layout invariants (the console model — do not break)
 
@@ -87,7 +94,8 @@ fall into its `default` case (skipped today):
 - [ ] `OrderedListItem`
 - [ ] `ListStart`
 - [ ] `ListEnd`
-- [ ] `CodeInline`
+- [x] `CodeInline` — inline code: the raw code text (no backticks) inside a paragraph;
+  plain-text style + the monospace family (`MonospaceFont`)
 - [ ] `CodeBlock`
 - [ ] `Table`
 - [ ] `TableRow`
@@ -112,9 +120,10 @@ fall into its `default` case (skipped today):
 - [x] `ParagraphBlockEnd` — paragraph state (closes it, sets the pending break)
 - [ ] `IndentedCodeBlock`
 
-Quirks observed in the 9.0.0 stream: a fenced code block arrives as a `CodeInline`
-inside a paragraph with the info string in the value (`"csharp\nvar x = 1;\n"`);
-a document token dump is available from the probe project
+Quirks observed in the 9.0.0 stream: a fenced code block arrives as a `CodeBlock`
+container with metadata (still skipped — the default case); an inline code span
+arrives as a `CodeInline` with the raw code text (no backticks) inside a paragraph.
+A document token dump is available from the probe project
 `C:\Users\colin\.alta\scratchpad\ntokenizers-probe`
 (`dotnet run -- <doc.md>` → `%TEMP\ntokenizers_stream_dump.txt`).
 

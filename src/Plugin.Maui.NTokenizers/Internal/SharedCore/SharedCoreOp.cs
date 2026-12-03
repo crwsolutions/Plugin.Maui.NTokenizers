@@ -32,14 +32,16 @@ internal enum SharedCoreOp
 
 /// <summary>
 /// One <see cref="SharedCoreOp"/> with its payload. <see cref="Text"/>, <see cref="FontStyle"/>,
-/// <see cref="Weight"/> and <see cref="Color"/> carry meaning only for <see cref="SharedCoreOp.Write"/>.
+/// <see cref="Weight"/>, <see cref="Color"/> and <see cref="Monospace"/> carry meaning only for
+/// <see cref="SharedCoreOp.Write"/>.
 /// </summary>
 internal sealed record SharedCoreWriteOp(
     SharedCoreOp Op,
     string Text,
     FontStyleType FontStyle,
     int Weight,
-    Color Color);
+    Color Color,
+    bool Monospace);
 
 /// <summary>
 /// The core's output contract. A block context (the parse thread) writes to it; a backend
@@ -53,8 +55,11 @@ internal interface ISharedCoreWriter
     /// <summary>Pops the blockquote frame.</summary>
     void PopQuoteFrame();
 
-    /// <summary>Writes text; '\n' in the text terminates lines (a trailing '\n' ends the text's last line).</summary>
-    void Write(string text, FontStyleType fontStyle, int weight, Color color);
+    /// <summary>
+    /// Writes text; '\n' in the text terminates lines (a trailing '\n' ends the text's last
+    /// line). <paramref name="monospace"/> selects the monospace family for the run (inline code).
+    /// </summary>
+    void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace);
 
     /// <summary>Ends the current line only if it was started.</summary>
     void EnsureNewLine();

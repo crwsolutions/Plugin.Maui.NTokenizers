@@ -17,6 +17,11 @@ public static class MauiProgram
     {
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>();
+        builder.ConfigureFonts(fonts =>
+        {
+            fonts.AddFont("FiraCode-Regular.ttf", "Fira Code");
+            fonts.AddFont("JetBrainsMono-Regular.ttf", "JetBrains Mono");
+        });
         builder.Services.AddTransient<MainViewModel>();
 #if DEBUG
         builder.Logging.AddDebug();

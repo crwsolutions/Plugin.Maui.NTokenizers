@@ -34,8 +34,9 @@ internal enum SharedCoreBlockKind
 /// (it does at a blockquote's true end), the uniform separation still holds — the blank
 /// line comes from the pending break, deterministically.
 ///
-/// Currently handled: paragraphs and blockquotes; the other blocks (heading, list, code,
-/// table) are skipped in the default case until they join the core.
+/// Currently handled: paragraphs, blockquotes and inline code; the other blocks
+/// (heading, list, fenced code, table) are skipped in the default case until they join
+/// the core.
 /// </summary>
 internal sealed class SharedCoreContext
 {
@@ -119,7 +120,7 @@ internal sealed class SharedCoreContext
                 }
 
                 var (fontStyle, weight, color) = style.GetStyle(MarkdownTokenType.Text);
-                writer.Write(token.Value, fontStyle, weight, color);
+                writer.Write(token.Value, fontStyle, weight, color, monospace: false);
                 break;
 
             case MarkdownTokenType.Italic:
@@ -131,7 +132,20 @@ internal sealed class SharedCoreContext
                 }
 
                 var (inlineStyle, inlineWeight, inlineColor) = style.GetStyle(token.TokenType);
-                writer.Write(token.Value, inlineStyle, inlineWeight, inlineColor);
+                writer.Write(token.Value, inlineStyle, inlineWeight, inlineColor, monospace: false);
+                break;
+
+            case MarkdownTokenType.CodeInline:
+                // Inline code: the value is the code text itself (no backticks), inside a
+                // paragraph. It carries the plain-text style plus the monospace family
+                // (POC: no dedicated code style yet).
+                if (string.IsNullOrEmpty(token.Value))
+                {
+                    break;
+                }
+
+                var (codeStyle, codeWeight, codeColor) = style.GetStyle(MarkdownTokenType.Text);
+                writer.Write(token.Value, codeStyle, codeWeight, codeColor, monospace: true);
                 break;
 
             case MarkdownTokenType.Blockquote:
@@ -139,7 +153,7 @@ internal sealed class SharedCoreContext
                 break;
 
             default:
-                // Later blocks of the core (heading, list, code, table) join here.
+                // Later blocks of the core (heading, list, fenced code, table) join here.
                 break;
         }
     }

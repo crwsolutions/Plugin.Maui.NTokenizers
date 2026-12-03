@@ -42,4 +42,7 @@ internal sealed class TextSegment
 
     /// <summary>Text color.</summary>
     public Microsoft.Maui.Graphics.Color Color = Microsoft.Maui.Graphics.Colors.Black;
+
+    /// <summary>Whether this run uses the monospace font family (inline code).</summary>
+    public bool Monospace;
 }

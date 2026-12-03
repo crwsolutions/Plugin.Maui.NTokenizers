@@ -25,7 +25,7 @@ using TextSegment = Plugin.Maui.NTokenizers.Internal.TextSegment;
 internal sealed class SharedCoreSink
 {
     /// <summary>Measures a text run's width in the given style (canvas-backed once available).</summary>
-    public delegate float MeasureWidthFunc(string text, FontStyleType style, int weight);
+    public delegate float MeasureWidthFunc(string text, FontStyleType style, int weight, bool monospace);
 
     private sealed class Frame
     {
@@ -199,7 +199,7 @@ internal sealed class SharedCoreSink
     /// overflowing line — a canvas does not reflow, so the geometry backend must wrap on
     /// its own (the first real difference between the backends).
     /// </summary>
-    public void Write(string text, FontStyleType fontStyle, int weight, Color color)
+    public void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace)
     {
         if (string.IsNullOrEmpty(text))
         {
@@ -214,7 +214,7 @@ internal sealed class SharedCoreSink
 
             if (part.Length > 0)
             {
-                WritePart(part, fontStyle, weight, color);
+                WritePart(part, fontStyle, weight, color, monospace);
             }
             else if (terminated)
             {
@@ -231,7 +231,7 @@ internal sealed class SharedCoreSink
     }
 
     /// <summary>Lays out one '\n'-free part into the line(s), word by word.</summary>
-    private void WritePart(string part, FontStyleType fontStyle, int weight, Color color)
+    private void WritePart(string part, FontStyleType fontStyle, int weight, Color color, bool monospace)
     {
         StartLine();
 
@@ -269,7 +269,7 @@ internal sealed class SharedCoreSink
             }
 
             string word = part[wordStart..start];
-            float w = _measure(word, fontStyle, weight);
+            float w = _measure(word, fontStyle, weight, monospace);
 
             // Wrap: if this word would overflow and the line already carries content,
             // start a fresh line (rebuilding the left side) first. A word wider than
@@ -288,6 +288,7 @@ internal sealed class SharedCoreSink
                 FontStyle = fontStyle,
                 Weight = weight,
                 Color = color,
+                Monospace = monospace,
             });
             _cursorX += w;
             _lineHasContent = true;

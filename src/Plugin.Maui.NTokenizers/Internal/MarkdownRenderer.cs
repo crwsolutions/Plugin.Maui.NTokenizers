@@ -14,9 +14,13 @@ internal sealed class MarkdownRenderer
 {
     private readonly MarkdownStyle style;
 
-    public MarkdownRenderer(MarkdownStyle style)
+    /// <summary>Resolves the family string for a run (monospace flag: inline code).</summary>
+    private readonly Func<bool, string> resolveFamily;
+
+    public MarkdownRenderer(MarkdownStyle style, Func<bool, string> resolveFamily)
     {
         this.style = style;
+        this.resolveFamily = resolveFamily;
     }
 
     /// <summary>Top padding so the first line is never clipped by the ScrollView.</summary>
@@ -48,7 +52,7 @@ internal sealed class MarkdownRenderer
                 float x = line.ContentX + seg.X;
                 canvas.FontColor = seg.Color;
                 canvas.FontSize = (float)style.TextSize;
-                canvas.Font = new GFont(style.FontFamily, seg.Weight, seg.FontStyle);
+                canvas.Font = new GFont(resolveFamily(seg.Monospace), seg.Weight, seg.FontStyle);
                 // The bounding-box overload pins the line box top to y on every
                 // platform (the bare DrawString overloads position relative to a
                 // FontSize band on Win2D, which shifts the glyphs upward).
