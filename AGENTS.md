@@ -70,17 +70,53 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
 
 ### What is handled / not handled yet
 
-- Handled: paragraphs, bold, bold-italic, italic, blockquote (nesting).
-- Skipped today (they fall into the `default` case of
-  `SharedCoreContext.WriteTokenAsync`; NTokenizers 9 token types): `Heading`
-  (+`HeadingMetadata`), `HorizontalRule`, `CodeInline`, `CodeBlock` /
-  `IndentedCodeBlock`, lists (`ListStart`/`ListEnd` + `UnorderedListItem` /
-  `OrderedListListItem`), tables (`Table`/`TableRow`/`TableCell`).
-- Quirks observed in the 9.0.0 stream: a fenced code block arrives as a `CodeInline`
-  inside a paragraph with the info string in the value (`"csharp\nvar x = 1;\n"`);
-  a document token dump is available from the probe project
-  `C:\Users\colin\.alta\scratchpad\ntokenizers-probe`
-  (`dotnet run -- <doc.md>` → `%TEMP\ntokenizers_stream_dump.txt`).
+Every `MarkdownTokenType` (NTokenizers 9, `Languages/Markdown/MarkdownTokenType.cs`)
+in enum order; the ☑ are dispatched in `SharedCoreContext.WriteTokenAsync`, the rest
+fall into its `default` case (skipped today):
+
+- [x] `Text` — inline content; whitespace-only outside a paragraph is block separation
+- [x] `Bold`
+- [x] `Italic`
+- [x] `BoldItalic`
+- [ ] `Heading` (+`HeadingMetadata`)
+- [ ] `HorizontalRule`
+- [ ] `TypographicReplacement`
+- [ ] `Emphasis`
+- [x] `Blockquote` — sub-document via `BlockquoteMetadata.ParseInlinesAsync` (nesting)
+- [ ] `UnorderedListItem`
+- [ ] `OrderedListItem`
+- [ ] `ListStart`
+- [ ] `ListEnd`
+- [ ] `CodeInline`
+- [ ] `CodeBlock`
+- [ ] `Table`
+- [ ] `TableRow`
+- [ ] `TableCell`
+- [ ] `TableAlignments`
+- [ ] `Link`
+- [ ] `Image`
+- [ ] `Emoji`
+- [ ] `Subscript`
+- [ ] `Superscript`
+- [ ] `InsertedText`
+- [ ] `MarkedText`
+- [ ] `Strikethrough`
+- [ ] `FootnoteReference`
+- [ ] `FootnoteDefinition`
+- [ ] `DefinitionTerm`
+- [ ] `DefinitionDescription`
+- [ ] `Abbreviation`
+- [ ] `CustomContainer`
+- [ ] `HtmlTag`
+- [x] `ParagraphBlockStart` — paragraph state (opens the paragraph)
+- [x] `ParagraphBlockEnd` — paragraph state (closes it, sets the pending break)
+- [ ] `IndentedCodeBlock`
+
+Quirks observed in the 9.0.0 stream: a fenced code block arrives as a `CodeInline`
+inside a paragraph with the info string in the value (`"csharp\nvar x = 1;\n"`);
+a document token dump is available from the probe project
+`C:\Users\colin\.alta\scratchpad\ntokenizers-probe`
+(`dotnet run -- <doc.md>` → `%TEMP\ntokenizers_stream_dump.txt`).
 
 Adding a new block (the additive pattern the experiment proved with blockquote):
 
