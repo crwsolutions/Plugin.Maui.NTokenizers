@@ -38,6 +38,19 @@ internal sealed class MarkdownRenderer
 
         var lineHeight = (float)(style.TextSize + style.LineSpacing);
 
+        // Mixed-font runs share one baseline per line — the semantics the console
+        // reference has for free. The bounding-box overload pins each run's layout-box
+        // top to y and DirectWrite puts the first-line baseline at the font's ascent,
+        // so a monospace family's baseline sits lower than the body family's (measured
+        // 14 px: Consolas 12.88 vs Segoe UI 15.11) and top-aligned inline code renders
+        // a few pixels high. Shift the monospace runs down by the baseline difference.
+        // 0 when metrics are unavailable (non-Windows or a measurement failure):
+        // drawing stays top-aligned, as before.
+        var textSize = (float)style.TextSize;
+        var bodyBaseline = DWriteTextMetrics.GetBaseline(resolveFamily(false), textSize);
+        var monoBaseline = DWriteTextMetrics.GetBaseline(resolveFamily(true), textSize);
+        var baselineShift = bodyBaseline > 0 && monoBaseline > 0 ? bodyBaseline - monoBaseline : 0f;
+
         foreach (var line in lines)
         {
             if (line.Y + line.Height < top || line.Y > bottom)
@@ -55,8 +68,10 @@ internal sealed class MarkdownRenderer
                 canvas.Font = new GFont(resolveFamily(seg.Monospace), seg.Weight, seg.FontStyle);
                 // The bounding-box overload pins the line box top to y on every
                 // platform (the bare DrawString overloads position relative to a
-                // FontSize band on Win2D, which shifts the glyphs upward).
-                canvas.DrawString(seg.Text, x, y, MathF.Max(1, viewWidth - x), lineHeight, HorizontalAlignment.Left, VerticalAlignment.Top);
+                // FontSize band on Win2D, which shifts the glyphs upward). Monospace runs
+                // draw baselineShift lower so their baseline matches the body run's.
+                var segY = seg.Monospace ? y + baselineShift : y;
+                canvas.DrawString(seg.Text, x, segY, MathF.Max(1, viewWidth - x), lineHeight, HorizontalAlignment.Left, VerticalAlignment.Top);
             }
         }
 

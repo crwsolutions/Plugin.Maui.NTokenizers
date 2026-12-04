@@ -78,6 +78,19 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   into a clean sink at the new width (`ops` + `Rebuild()`).
 - The `Stream` setter must clear the queue **and** the op list — forgetting the op list
   makes an in-app restart render the old document under the new one.
+- Mixed-font runs share one baseline: the bounding-box `DrawString` overload pins each
+  run's layout-box top to y and DirectWrite places the baseline at the font's ascent,
+  so a monospace family renders higher (14 px: Consolas 12.88 vs Segoe UI 15.11).
+  `MarkdownRenderer.Paint` shifts monospace runs down by `bodyBaseline - monoBaseline`
+  (`Internal/DWriteTextMetrics`, DWrite COM interop; 0 when unavailable → top-aligned).
+  A residual ~1 px ink-top difference between the families is cap-height design, not
+  misalignment.
+- Monospace runs keep the font's own advances: a space is exactly one character cell —
+  measured at 14 px, Consolas advances 7.70 px for both 'H' and ' ' (ratio 1.000),
+  while a Segoe UI space is 3.83 px (0.386 of its character). One monospace space is
+  therefore ≈ 2× a proportional space, so inline code reads looser and its spaces can
+  look "doubled" next to body text — the monospace contract (terminal semantics),
+  accepted 2026-12-04; not spacing drift, do not compress it.
 
 ### What is handled / not handled yet
 
