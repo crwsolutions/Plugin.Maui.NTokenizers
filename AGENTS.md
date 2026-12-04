@@ -105,7 +105,6 @@ fall into its `default` case (skipped today):
 - [ ] `Heading` (+`HeadingMetadata`)
 - [x] `HorizontalRule`
 - [ ] `TypographicReplacement`
-- [ ] `Emphasis`
 - [x] `Blockquote` — sub-document via `BlockquoteMetadata.ParseInlinesAsync` (nesting)
 - [ ] `UnorderedListItem`
 - [ ] `OrderedListItem`
