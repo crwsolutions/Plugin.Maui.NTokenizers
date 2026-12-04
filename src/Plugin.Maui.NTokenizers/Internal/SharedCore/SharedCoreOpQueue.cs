@@ -33,8 +33,8 @@ internal sealed class SharedCoreOpQueue : ISharedCoreWriter
 
     public void PopQuoteFrame() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.PopQuote, string.Empty, FontStyleType.Normal, 0, Colors.Black, false));
 
-    public void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace) =>
-        Enqueue(new SharedCoreWriteOp(SharedCoreOp.Write, text, fontStyle, weight, color, monospace));
+    public void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration) =>
+        Enqueue(new SharedCoreWriteOp(SharedCoreOp.Write, text, fontStyle, weight, color, monospace, decoration));
 
     public void EnsureNewLine() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.EnsureNewLine, string.Empty, FontStyleType.Normal, 0, Colors.Black, false));
 

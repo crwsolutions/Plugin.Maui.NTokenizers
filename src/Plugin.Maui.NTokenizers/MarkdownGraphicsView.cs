@@ -401,7 +401,7 @@ public class MarkdownGraphicsView : GraphicsView
                 _sink.PopQuoteFrame();
                 break;
             case SharedCoreOp.Write:
-                _sink.Write(op.Text, op.FontStyle, op.Weight, op.Color, op.Monospace);
+                _sink.Write(op.Text, op.FontStyle, op.Weight, op.Color, op.Monospace, op.Decoration);
                 break;
             case SharedCoreOp.BlankLine:
                 _sink.BlankLine();

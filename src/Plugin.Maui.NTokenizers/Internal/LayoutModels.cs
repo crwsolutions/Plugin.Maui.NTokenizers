@@ -1,5 +1,7 @@
 namespace Plugin.Maui.NTokenizers.Internal;
 
+using SharedCoreDecoration = Plugin.Maui.NTokenizers.Internal.SharedCore.SharedCoreDecoration;
+
 /// <summary>
 /// One laid-out line. <see cref="Y"/> is the distance from the top of the document;
 /// <see cref="BlockquoteDepth"/> carries the blockquote bar decoration for this line.
@@ -51,4 +53,7 @@ internal sealed class TextSegment
 
     /// <summary>Whether this run uses the monospace font family (inline code).</summary>
     public bool Monospace;
+
+    /// <summary>Paint decoration of this run (strike, sub/sup shift, mark band).</summary>
+    public SharedCoreDecoration Decoration;
 }

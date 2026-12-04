@@ -1,5 +1,6 @@
 using Microsoft.Maui.Graphics;
 using NTokenizers.Markdown;
+using Plugin.Maui.NTokenizers.Internal.SharedCore;
 
 namespace Plugin.Maui.NTokenizers;
 
@@ -11,6 +12,7 @@ namespace Plugin.Maui.NTokenizers;
 public sealed class MarkdownStyle
 {
     private readonly Dictionary<MarkdownTokenType, (FontStyleType Style, int Weight, Color Color)> inlineStyles;
+    private readonly Dictionary<MarkdownTokenType, SharedCoreDecoration> inlineDecorations;
 
     public MarkdownStyle()
     {
@@ -24,6 +26,9 @@ public sealed class MarkdownStyle
         BlockquoteBar = Colors.LightGray; // Color of the blockquote accent bar.
         HorizontalRuleColor = Colors.LightGray; // Color of the horizontal rule (console reference: Grey).
         FontFamily = string.Empty;        // Base font family for all text (empty = the system default).
+        ScriptScale = 0.7;                // Size ratio of subscript/superscript runs (model decision — the console cannot shift).
+        ScriptShiftRatio = 0.35;          // Baseline shift of subscript/superscript runs, as a fraction of TextSize.
+        MarkHighlightColor = Color.FromRgb(0xFF, 0xE6, 0x00); // Background band behind marked text (#FFE600).
 
         inlineStyles = new Dictionary<MarkdownTokenType, (FontStyleType, int, Color)>
         {
@@ -31,6 +36,21 @@ public sealed class MarkdownStyle
             [MarkdownTokenType.Italic] = (FontStyleType.Italic, FontWeights.Normal, Colors.DimGray),
             [MarkdownTokenType.Bold] = (FontStyleType.Normal, FontWeights.Bold, Colors.Black),
             [MarkdownTokenType.BoldItalic] = (FontStyleType.Italic, FontWeights.Bold, Colors.Black),
+            // The inline decorations (console: MarkdownStyles.GetStyleForToken). The console's
+            // terminal colors do not carry over (Superscript White on a dark background,
+            // MarkedText Yellow as a foreground); these are the light-theme equivalents.
+            [MarkdownTokenType.Strikethrough] = (FontStyleType.Normal, FontWeights.Normal, Colors.Grey),
+            [MarkdownTokenType.InsertedText] = (FontStyleType.Normal, FontWeights.Normal, Colors.Green),
+            [MarkdownTokenType.Subscript] = (FontStyleType.Normal, FontWeights.Normal, Colors.DimGray),
+            [MarkdownTokenType.Superscript] = (FontStyleType.Normal, FontWeights.Normal, Colors.DimGray),
+        };
+
+        inlineDecorations = new Dictionary<MarkdownTokenType, SharedCoreDecoration>
+        {
+            [MarkdownTokenType.Strikethrough] = SharedCoreDecoration.Strikethrough,
+            [MarkdownTokenType.Subscript] = SharedCoreDecoration.Subscript,
+            [MarkdownTokenType.Superscript] = SharedCoreDecoration.Superscript,
+            [MarkdownTokenType.MarkedText] = SharedCoreDecoration.MarkedText,
         };
     }
 
@@ -67,6 +87,20 @@ public sealed class MarkdownStyle
     /// <c>Font</c> property overrides this when set.</summary>
     public string FontFamily { get; set; }
 
+    /// <summary>Size ratio of subscript/superscript runs relative to <see cref="TextSize"/>.
+    /// The console reference cannot shift text (a terminal has no sub/sup), so the shift and
+    /// scale are a model decision of this renderer — see AGENTS.md.</summary>
+    public double ScriptScale { get; set; }
+
+    /// <summary>Baseline shift of subscript/superscript runs as a fraction of <see cref="TextSize"/>
+    /// (subscript moves down, superscript up). Model decision — see AGENTS.md.</summary>
+    public double ScriptShiftRatio { get; set; }
+
+    /// <summary>Background band behind marked text (<c>==mark==</c>). The console renders marked
+    /// text as a yellow foreground on a terminal; on this light theme the mark is a highlight
+    /// band with the default text color (the HTML <c>&lt;mark&gt;</c> semantics).</summary>
+    public Color MarkHighlightColor { get; set; }
+
     /// <summary>Returns the inline style for a token type; unknown types fall back to plain text.</summary>
     public (FontStyleType Style, int Weight, Color Color) GetStyle(MarkdownTokenType type)
     {
@@ -76,4 +110,11 @@ public sealed class MarkdownStyle
         }
         return spec;
     }
+
+    /// <summary>
+    /// Returns the paint decoration for a token type (strike, sub/sup shift, mark band);
+    /// types without one return <see cref="SharedCoreDecoration.None"/>.
+    /// </summary>
+    internal SharedCoreDecoration GetDecoration(MarkdownTokenType type) =>
+        inlineDecorations.TryGetValue(type, out var decoration) ? decoration : SharedCoreDecoration.None;
 }

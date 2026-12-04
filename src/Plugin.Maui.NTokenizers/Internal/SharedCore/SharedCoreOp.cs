@@ -35,8 +35,8 @@ internal enum SharedCoreOp
 
 /// <summary>
 /// One <see cref="SharedCoreOp"/> with its payload. <see cref="Text"/>, <see cref="FontStyle"/>,
-/// <see cref="Weight"/>, <see cref="Color"/> and <see cref="Monospace"/> carry meaning only for
-/// <see cref="SharedCoreOp.Write"/>.
+/// <see cref="Weight"/>, <see cref="Color"/>, <see cref="Monospace"/> and <see cref="Decoration"/>
+/// carry meaning only for <see cref="SharedCoreOp.Write"/>.
 /// </summary>
 internal sealed record SharedCoreWriteOp(
     SharedCoreOp Op,
@@ -44,7 +44,8 @@ internal sealed record SharedCoreWriteOp(
     FontStyleType FontStyle,
     int Weight,
     Color Color,
-    bool Monospace);
+    bool Monospace,
+    SharedCoreDecoration Decoration = SharedCoreDecoration.None);
 
 /// <summary>
 /// The core's output contract. A block context (the parse thread) writes to it; a backend
@@ -60,9 +61,11 @@ internal interface ISharedCoreWriter
 
     /// <summary>
     /// Writes text; '\n' in the text terminates lines (a trailing '\n' ends the text's last
-    /// line). <paramref name="monospace"/> selects the monospace family for the run (inline code).
+    /// line). <paramref name="monospace"/> selects the monospace family for the run (inline code);
+    /// <paramref name="decoration"/> adds a paint decoration (strike, sub/sup shift, mark band)
+    /// to the run.
     /// </summary>
-    void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace);
+    void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration = SharedCoreDecoration.None);
 
     /// <summary>Ends the current line only if it was started.</summary>
     void EnsureNewLine();

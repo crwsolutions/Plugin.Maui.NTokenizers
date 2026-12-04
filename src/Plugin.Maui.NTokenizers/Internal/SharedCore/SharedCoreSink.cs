@@ -213,7 +213,7 @@ internal sealed class SharedCoreSink
     /// overflowing line — a canvas does not reflow, so the geometry backend must wrap on
     /// its own (the first real difference between the backends).
     /// </summary>
-    public void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace)
+    public void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration = SharedCoreDecoration.None)
     {
         if (string.IsNullOrEmpty(text))
         {
@@ -228,7 +228,7 @@ internal sealed class SharedCoreSink
 
             if (part.Length > 0)
             {
-                WritePart(part, fontStyle, weight, color, monospace);
+                WritePart(part, fontStyle, weight, color, monospace, decoration);
             }
             else if (terminated)
             {
@@ -245,7 +245,7 @@ internal sealed class SharedCoreSink
     }
 
     /// <summary>Lays out one '\n'-free part into the line(s), word by word.</summary>
-    private void WritePart(string part, FontStyleType fontStyle, int weight, Color color, bool monospace)
+    private void WritePart(string part, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration)
     {
         StartLine();
 
@@ -284,6 +284,12 @@ internal sealed class SharedCoreSink
 
             var word = part[wordStart..start];
             var w = _measure(word, fontStyle, weight, monospace);
+            // Subscript/superscript runs are laid out at their painted (scaled) size so the
+            // wrap stays correct (model decision — the console cannot shift; see AGENTS.md).
+            if (decoration is SharedCoreDecoration.Subscript or SharedCoreDecoration.Superscript)
+            {
+                w *= (float)_style.ScriptScale;
+            }
 
             // Wrap: if this word would overflow and the line already carries content,
             // start a fresh line (rebuilding the left side) first. A word wider than
@@ -303,6 +309,7 @@ internal sealed class SharedCoreSink
                 Weight = weight,
                 Color = color,
                 Monospace = monospace,
+                Decoration = decoration,
             });
             _cursorX += w;
             _lineHasContent = true;

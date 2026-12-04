@@ -4,6 +4,8 @@ This is an *example* text.
 
 Typeface: the body runs in the proportional font, while `this text runs in the monospace font` uses the monospace family.
 
+Inline decorations: water is H~2~O, the 14^th^ century brought ++new++ ideas, ==marked passages== stand out, and ~~struck~~ words are gone.
+
 > A quoted paragraph with.
 >
 >> Lorem ipsum _dolor sit amet_, consectetur adipiscing elit. Pellentesque dictum orci interdum, sollicitudin lectus id, dignissim risus. Aenean luctus luctus risus at rutrum. Integer rhoncus, nisl id elementum bibendum, nisl velit tincidunt mauris, eu vulputate est est id nisl. Proin accumsan purus non condimentum rhoncus. Ut sit amet vehicula lorem. Ut ullamcorper non nibh elementum aliquet. Nunc lacinia urna ultricies lacus varius vehicula.

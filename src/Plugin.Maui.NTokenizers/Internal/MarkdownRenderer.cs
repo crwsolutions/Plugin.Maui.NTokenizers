@@ -3,6 +3,7 @@ using Microsoft.Maui.Graphics;
 namespace Plugin.Maui.NTokenizers.Internal;
 
 using GFont = Microsoft.Maui.Graphics.Font;
+using SharedCoreDecoration = Plugin.Maui.NTokenizers.Internal.SharedCore.SharedCoreDecoration;
 
 /// <summary>
 /// Paints the laid-out lines to the canvas. Only lines intersecting the viewport
@@ -84,15 +85,81 @@ internal sealed class MarkdownRenderer
             foreach (var seg in line.Segments)
             {
                 var x = line.ContentX + seg.X;
+
+                // A marked run (==mark==): a highlight band behind the glyphs. The console
+                // renders marked text as a yellow foreground on a terminal; on this light
+                // theme it is a band with the default text color (the HTML <mark> semantics).
+                // The band extends 6px below the text for visual breathing room.
+                if (seg.Decoration == SharedCoreDecoration.MarkedText)
+                {
+                    canvas.FillColor = style.MarkHighlightColor;
+                    canvas.FillRectangle(x - 1, y, seg.Width + 2, textSize + 6);
+                }
+
+                // Subscript/superscript: a smaller run shifted off the body baseline (model
+                // decision — no MAUI canvas backend renders the attributed-text sub/sup
+                // attributes; W2DCanvas.DrawText is unimplemented). The shift uses DWrite
+                // metrics to align baselines properly, then adds pixel offsets for visual tuning.
+                var segY = y;
+                var fontSize = textSize;
+                if (seg.Decoration is SharedCoreDecoration.Subscript or SharedCoreDecoration.Superscript)
+                {
+                    fontSize = textSize * (float)style.ScriptScale;
+                    var family = resolveFamily(seg.Monospace);
+                    var bodyAscent = DWriteTextMetrics.GetBaseline(family, textSize);
+                    var smallAscent = DWriteTextMetrics.GetBaseline(family, fontSize);
+                    
+                    if (bodyAscent > 0 && smallAscent > 0)
+                    {
+                        // Align the small run's baseline with the body baseline, then shift.
+                        var alignedY = y + bodyAscent - smallAscent;
+                        segY = seg.Decoration == SharedCoreDecoration.Subscript
+                            ? alignedY + 2   // subscript: 2px below aligned position
+                            : alignedY - 6;  // superscript: 6px above aligned position
+                    }
+                    else
+                    {
+                        // Fallback without DWrite metrics: use the ratio-based shift.
+                        var shift = textSize * (float)style.ScriptShiftRatio;
+                        segY = seg.Decoration == SharedCoreDecoration.Subscript
+                            ? y + shift
+                            : y - shift;
+                    }
+                }
+
                 canvas.FontColor = seg.Color;
-                canvas.FontSize = (float)style.TextSize;
+                canvas.FontSize = fontSize;
                 canvas.Font = new GFont(resolveFamily(seg.Monospace), seg.Weight, seg.FontStyle);
                 // The bounding-box overload pins the line box top to y on every
                 // platform (the bare DrawString overloads position relative to a
                 // FontSize band on Win2D, which shifts the glyphs upward). Monospace runs
                 // draw baselineShift lower so their baseline matches the body run's.
-                var segY = seg.Monospace ? y + baselineShift : y;
-                canvas.DrawString(seg.Text, x, segY, MathF.Max(1, viewWidth - x), lineHeight, HorizontalAlignment.Left, VerticalAlignment.Top);
+                if (seg.Monospace && seg.Decoration == SharedCoreDecoration.None)
+                {
+                    segY += baselineShift;
+                }
+                // For sub/superscript, use the run's own font size as the box height so the
+                // baseline lands correctly; for body runs, use the full line height.
+                var boxHeight = seg.Decoration is SharedCoreDecoration.Subscript or SharedCoreDecoration.Superscript
+                    ? fontSize * 1.3f  // a bit of breathing room above/below the glyphs
+                    : lineHeight;
+                canvas.DrawString(seg.Text, x, segY, MathF.Max(1, viewWidth - x), boxHeight, HorizontalAlignment.Left, VerticalAlignment.Top);
+
+                // A strikethrough line through the run (console: Decoration.Strikethrough).
+                // The segment width includes the word's own trailing space, so consecutive
+                // words' strikes connect — the console draws the decoration over the whole
+                // styled text. Uses DWrite metrics to position at mid-x-height.
+                if (seg.Decoration == SharedCoreDecoration.Strikethrough)
+                {
+                    var family = resolveFamily(seg.Monospace);
+                    var ascent = DWriteTextMetrics.GetBaseline(family, fontSize);
+                    // Strike at approximately mid-x-height: baseline - quarter of em size.
+                    // For most fonts, x-height is ~0.5 of em size, so mid-x ≈ baseline - 0.25*em.
+                    var strikeY = ascent > 0 ? segY + ascent - fontSize * 0.25f : segY + fontSize * 0.4f;
+                    canvas.StrokeColor = seg.Color;
+                    canvas.StrokeSize = 1;
+                    canvas.DrawLine(x, strikeY, x + seg.Width, strikeY);
+                }
             }
         }
 
