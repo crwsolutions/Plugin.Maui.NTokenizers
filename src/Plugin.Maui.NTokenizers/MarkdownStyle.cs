@@ -22,6 +22,7 @@ public sealed class MarkdownStyle
         Foreground = Colors.Black;        // Default text color.
         ItalicColor = Colors.DimGray;     // Color of italic text.
         BlockquoteBar = Colors.LightGray; // Color of the blockquote accent bar.
+        HorizontalRuleColor = Colors.LightGray; // Color of the horizontal rule (console reference: Grey).
         FontFamily = string.Empty;        // Base font family for all text (empty = the system default).
 
         inlineStyles = new Dictionary<MarkdownTokenType, (FontStyleType, int, Color)>
@@ -57,6 +58,9 @@ public sealed class MarkdownStyle
 
     /// <summary>Blockquote accent-bar color.</summary>
     public Color BlockquoteBar { get; set; }
+
+    /// <summary>Horizontal-rule color (the console reference renders the rule in grey).</summary>
+    public Color HorizontalRuleColor { get; set; }
 
     /// <summary>Base font family for all text (a registered font name or a platform family
     /// name); empty (the default) means the system default font. The view's

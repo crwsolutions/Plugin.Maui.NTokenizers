@@ -20,6 +20,12 @@ internal sealed class LayoutLine
 
     /// <summary>Content X offset (indent from blockquote bars).</summary>
     public float ContentX { get; init; }
+
+    /// <summary>
+    /// Whether this line is a horizontal rule: the renderer paints one hairline across the
+    /// available width, centered in the line box, instead of text.
+    /// </summary>
+    public bool IsRule { get; set; }
 }
 
 /// <summary>A run of text with a specific style on a layout line.</summary>

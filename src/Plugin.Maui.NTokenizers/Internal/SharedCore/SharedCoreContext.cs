@@ -148,6 +148,17 @@ internal sealed class SharedCoreContext
                 writer.Write(token.Value, codeStyle, codeWeight, codeColor, monospace: true);
                 break;
 
+            case MarkdownTokenType.HorizontalRule:
+                // The console ends any open line, writes the rule across the available
+                // width, and ends it again; the separation before it comes from the
+                // pending break like any other block (the tokenizer's separator newlines
+                // are consumed above). No paragraph state is touched: a rule never opens
+                // or closes one.
+                writer.FinishLine();
+                writer.HorizontalRule();
+                writer.FinishLine();
+                break;
+
             case MarkdownTokenType.Blockquote:
                 await WriteBlockquoteAsync(token);
                 break;

@@ -23,6 +23,9 @@ internal enum SharedCoreOp
     /// <summary>Emits a line that carries only the left side (block separation; the bar continues over it).</summary>
     BlankLine,
 
+    /// <summary>Emits the horizontal-rule line (a full-width rule across the available width).</summary>
+    HorizontalRule,
+
     /// <summary>Ends the current line only if it was started.</summary>
     EnsureNewLine,
 
@@ -66,6 +69,9 @@ internal interface ISharedCoreWriter
 
     /// <summary>Emits a line that carries only the left side (block separation).</summary>
     void BlankLine();
+
+    /// <summary>Emits the horizontal-rule line across the available width (console: a run of '─').</summary>
+    void HorizontalRule();
 
     /// <summary>Ends the final line of a block.</summary>
     void FinishLine();

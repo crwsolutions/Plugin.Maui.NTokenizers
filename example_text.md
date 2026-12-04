@@ -1,5 +1,7 @@
 This is an *example* text.
 
+---
+
 Typeface: the body runs in the proportional font, while `this text runs in the monospace font` uses the monospace family.
 
 > A quoted paragraph with.

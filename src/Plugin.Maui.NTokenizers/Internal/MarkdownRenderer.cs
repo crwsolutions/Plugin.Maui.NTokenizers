@@ -60,6 +60,27 @@ internal sealed class MarkdownRenderer
 
             var y = line.Y + TopPadding - scrollOffset;
 
+            // A horizontal-rule line: one bar across the content area (from the
+            // composed left side to the view width), as thick as a blockquote bar.
+            // Drawn as a plain FillRectangle (sharp edges, no antialiasing along the
+            // length) with round end-caps as small filled ellipses at each end.
+            if (line.IsRule)
+            {
+                var ruleX = line.ContentX;
+                var ruleWidth = MathF.Max(1, viewWidth - ruleX);
+                var thickness = (float)style.BlockquoteBarWidth;
+                var radius = thickness / 2;
+                var textMidY = y + textSize / 2;
+                var ruleY = textMidY - thickness / 2 - 7;
+                canvas.FillColor = style.BlockquoteBar;
+                // Straight body (inset by the cap radius so the ellipses form the ends).
+                canvas.FillRectangle(ruleX + radius, ruleY, ruleWidth - thickness, thickness);
+                // Round end-caps.
+                canvas.FillEllipse(ruleX, ruleY, thickness, thickness);
+                canvas.FillEllipse(ruleX + ruleWidth - thickness, ruleY, thickness, thickness);
+                continue;
+            }
+
             foreach (var seg in line.Segments)
             {
                 var x = line.ContentX + seg.X;
@@ -141,9 +162,12 @@ internal sealed class MarkdownRenderer
                 continue;
             }
 
+            // Rounded ends via FillRoundedRectangle (radius = half the thickness).
             var barX = ContentX(d - 1);
+            var barThickness = (float)style.BlockquoteBarWidth;
+            var barRadius = barThickness / 2;
             canvas.FillColor = style.BlockquoteBar;
-            canvas.FillRectangle(barX, barTop, (float)style.BlockquoteBarWidth, barBottom - barTop);
+            canvas.FillRoundedRectangle(barX, barTop, barThickness, barBottom - barTop, barRadius);
         }
     }
 

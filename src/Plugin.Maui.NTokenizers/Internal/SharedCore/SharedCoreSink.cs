@@ -187,6 +187,20 @@ internal sealed class SharedCoreSink
     /// <summary>Ends the final line of a block (console: Finish).</summary>
     public void FinishLine() => EndLine();
 
+    /// <summary>
+    /// Emits the horizontal-rule line (console: a run of '─' across the available width).
+    /// The rule is geometry, not text: the line carries no segments and the renderer paints
+    /// one hairline across it. It spans the content area — from the composed left side to
+    /// the pass width — exactly like the console's AvailableWidth.
+    /// </summary>
+    public void HorizontalRule()
+    {
+        EndLine();
+        StartLine();
+        _lines[^1].IsRule = true;
+        EndLine();
+    }
+
     // -- Content --------------------------------------------------------------------------
 
     /// <summary>

@@ -103,7 +103,7 @@ fall into its `default` case (skipped today):
 - [x] `Italic`
 - [x] `BoldItalic`
 - [ ] `Heading` (+`HeadingMetadata`)
-- [ ] `HorizontalRule`
+- [x] `HorizontalRule`
 - [ ] `TypographicReplacement`
 - [ ] `Emphasis`
 - [x] `Blockquote` — sub-document via `BlockquoteMetadata.ParseInlinesAsync` (nesting)
