@@ -121,11 +121,11 @@ fall into its `default` case (skipped today):
 - [ ] `Link`
 - [ ] `Image`
 - [ ] `Emoji`
-- [ ] `Subscript`
-- [ ] `Superscript`
-- [ ] `InsertedText`
-- [ ] `MarkedText`
-- [ ] `Strikethrough`
+- [x] `Subscript` — smaller font (70%), positioned 2px below baseline using DWrite metrics
+- [x] `Superscript` — smaller font (70%), positioned 6px above baseline using DWrite metrics
+- [x] `InsertedText` — green color styling
+- [x] `MarkedText` — bright yellow highlight band (#FFE600), 6px extended bottom
+- [x] `Strikethrough` — grey strike line at mid-x-height using font ascent metrics
 - [ ] `FootnoteReference`
 - [ ] `FootnoteDefinition`
 - [ ] `DefinitionTerm`
