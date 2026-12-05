@@ -22,9 +22,8 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 /// (it does at a blockquote's true end), the uniform separation still holds — the blank
 /// line comes from the pending break, deterministically.
 ///
-/// Currently handled: paragraphs, blockquotes and inline code; the other blocks
-/// (heading, list, fenced code, table) are skipped in the default case until they join
-/// the core.
+/// Currently handled: paragraphs, blockquotes, lists and inline code; the other blocks
+/// (heading, fenced code, table) are skipped in the default case until they join the core.
 /// </summary>
 internal sealed class SharedCoreContext
 {
@@ -42,6 +41,13 @@ internal sealed class SharedCoreContext
     // triggers the pending break (see WriteTokenAsync).
     private readonly bool isRoot;
 
+    // True when the recipe declares that a following block may continue this context's
+    // content (console: the list item's nested-list continuation): the pending block
+    // separation then defers across the separation whitespace, so it resolves at the
+    // next content token — as a continuation the recipe ends the line for, or as the
+    // normal blank-line separation.
+    private readonly bool continuations;
+
     // Per-level paragraph / separation state (console: _inParagraph / _pendingBlockBreak).
     private bool inParagraph;
     private bool pendingBlockBreak;
@@ -50,12 +56,13 @@ internal sealed class SharedCoreContext
     /// Creates a context; a context with a declared frame pushes it on open
     /// (console: the MarkdownBlockContext constructor pushes the block's left-side frame).
     /// </summary>
-    internal SharedCoreContext(ISharedCoreWriter writer, MarkdownStyle style, FrameSpec? frame = null, bool isRoot = false)
+    internal SharedCoreContext(ISharedCoreWriter writer, MarkdownStyle style, FrameSpec? frame = null, bool isRoot = false, bool continuations = false)
     {
         this.writer = writer;
         this.style = style;
         this.frame = frame;
         this.isRoot = isRoot;
+        this.continuations = continuations;
 
         if (frame is not null)
         {
@@ -76,9 +83,29 @@ internal sealed class SharedCoreContext
 
     /// <summary>
     /// Creates the child context of a sub-document block: same writer and style, the
-    /// frame the recipe declares, never the root.
+    /// frame the recipe declares, never the root. <paramref name="continuations"/> declares
+    /// that a following block may continue this child's content (the recipe owns that
+    /// resolution — see <see cref="ContinueLine"/>).
     /// </summary>
-    internal SharedCoreContext CreateChild(FrameSpec frame) => new(writer, style, frame);
+    internal SharedCoreContext CreateChild(FrameSpec frame, bool continuations = false) => new(writer, style, frame, continuations: continuations);
+
+    /// <summary>
+    /// Resolves the pending block separation as a continuation: the separation is consumed
+    /// and the current line is ended, without the blank-line separation — the block that
+    /// follows continues this context's block (console: the item's nested-list continuation
+    /// ends the item's line with EnsureNewLine instead of BlankLine). No-op when no
+    /// separation is pending.
+    /// </summary>
+    internal void ContinueLine()
+    {
+        if (!pendingBlockBreak)
+        {
+            return;
+        }
+
+        pendingBlockBreak = false;
+        writer.EnsureNewLine();
+    }
 
     /// <summary>
     /// Dispatches a markdown token: block tokens route to dedicated handling (a block
@@ -99,7 +126,13 @@ internal sealed class SharedCoreContext
                 token.TokenType == MarkdownTokenType.Text &&
                 !inParagraph &&
                 string.IsNullOrWhiteSpace(token.Value);
-            if (!rootSeparatorWhitespace)
+            // A continuable context defers its pending separation across the separation
+            // whitespace: the whitespace carries no content, and the separation must not
+            // emit here — the next content token resolves it (console: deferToNestedList).
+            var deferredContinuationWhitespace = continuations &&
+                token.TokenType == MarkdownTokenType.Text &&
+                string.IsNullOrWhiteSpace(token.Value);
+            if (!rootSeparatorWhitespace && !deferredContinuationWhitespace)
             {
                 pendingBlockBreak = false;
                 writer.BlankLine();
@@ -190,8 +223,23 @@ internal sealed class SharedCoreContext
                 await QuoteBlock.WriteAsync(this, token);
                 break;
 
+            case MarkdownTokenType.UnorderedListItem:
+                await ListBlock.WriteItemAsync(this, token, ordered: false);
+                break;
+
+            case MarkdownTokenType.OrderedListItem:
+                await ListBlock.WriteItemAsync(this, token, ordered: true);
+                break;
+
+            case MarkdownTokenType.ListEnd:
+                // The items already ended their lines on their commit; the completed list
+                // only sets the separation that follows it. ListStart needs no case: its
+                // console behavior is the continuation state the item recipe owns.
+                ListBlock.WriteListEnd(this);
+                break;
+
             default:
-                // Later blocks of the core (heading, list, fenced code, table) join here.
+                // Later blocks of the core (heading, fenced code, table) join here.
                 break;
         }
     }

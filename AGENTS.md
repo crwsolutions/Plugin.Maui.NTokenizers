@@ -44,13 +44,18 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   sub-document dispatch (child context via `CreateChild` + `ParseInlinesAsync`), the
   frame declaration computed from `MarkdownStyle`, and the commit. The first recipe;
   every heavy block family gets its own file here.
+- `Internal/SharedCore/Blocks/ListBlock.cs` — the list block recipe: the same frame-family
+  shape with a marker gutter instead of a bar (`FrameSpec.Marker`, `ContributesBarLevel = false`),
+  per-item sub-document dispatch, and the nested-list continuation its item wrapper owns.
+  The second recipe.
 - `Internal/SharedCore/SharedCoreOpQueue.cs` — the MAUI backend of the contract
   (parse thread enqueues under a lock; at most one main-thread drain per batch, so the
   tokenizer throttles itself to the UI exactly like the console throttles to the ANSI
   cursor).
 - `Internal/SharedCore/SharedCoreSink.cs` — the geometry sink (port of the console
   `MarkdownStream`): a forward-only line writer with a stack of left-side frames; every
-  line is born with the composed prefix of all active frames; word-level greedy wrap.
+  line is born with the composed prefix of all active frames; a marker frame stamps its
+  marker text on its first line (`LayoutLine.Markers`); word-level greedy wrap.
 - `Internal/MarkdownRenderer.cs` — paints `LayoutLine`s; the frame bar is derived from
   `LayoutLine.BarDepth` (the stamped count of active bar-contributing frames).
 - `Internal/LayoutModels.cs` — `LayoutLine`/`TextSegment`. Note: `Microsoft.Maui.Graphics`
@@ -78,6 +83,17 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
 - Where the tokenizer drops newlines (it does at a blockquote's true end, the
   depth `d1 → d0` transition), the pending break still emits the blank line
   deterministically — never rely on incoming newline tokens for block separation.
+- A marker frame (list item) contributes its marker text on the item's first line and
+  gutter whitespace of the same width on continuation lines (console: `PushItem`);
+  markers contribute no bar level. The gutter is a **fixed cell** — the measured width
+  of the body font's widest two-digit number cell plus one measured space of gap — so
+  every item's content starts at the same column whatever its marker (bullet, `1.`,
+  `22)`). Beyond two digits (100+) the text shifts by design. This fixed cell is a
+  model decision beyond the console, where the marker length varies per item.
+- A nested list continues its parent item: the separation after the item's own closed
+  paragraph ends the item's line instead of emitting the blank line (console:
+  `_awaitingNestedList` / `deferToNestedList`); sibling lists keep the uniform blank-line
+  separation.
 - The op stream is forward-only: lines are never mutated. A resize or the first
   canvas-backed measurement is a **new layout pass** that replays the full op stream
   into a clean sink at the new width (`ops` + `Rebuild()`).
@@ -111,10 +127,11 @@ fall into its `default` case (skipped today):
 - [x] `HorizontalRule`
 - [ ] `TypographicReplacement`
 - [x] `Blockquote` — sub-document via `BlockquoteMetadata.ParseInlinesAsync` (nesting)
-- [ ] `UnorderedListItem`
-- [ ] `OrderedListItem`
-- [ ] `ListStart`
-- [ ] `ListEnd`
+- [x] `UnorderedListItem` — item sub-document with a marker-gutter frame (list recipe)
+- [x] `OrderedListItem` — item sub-document with a marker-gutter frame (list recipe)
+- [x] `ListStart` — carries no geometry; intentionally left in the default case (the item
+  recipe's continuation state owns its console behavior)
+- [x] `ListEnd` — sets the receiving context's pending block separation (list recipe)
 - [x] `CodeInline` — inline code: the raw code text (no backticks) inside a paragraph;
   plain-text style + the monospace family (`MonospaceFont`)
 - [ ] `CodeBlock`
@@ -143,7 +160,12 @@ fall into its `default` case (skipped today):
 
 Quirks observed in the 9.0.0 stream: a fenced code block arrives as a `CodeBlock`
 container with metadata (still skipped — the default case); an inline code span
-arrives as a `CodeInline` with the raw code text (no backticks) inside a paragraph.
+arrives as a `CodeInline` with the raw code text (no backticks) inside a paragraph;
+a list inside a blockquote is split per line — each `> - item` / `> 1. item` line
+arrives as its own `Blockquote` token holding a single-item list (the console
+consumes the same stream, so both backends render the split identically); a list
+item inside a quote streams inline-only (no `ParagraphBlockStart`/`End`), so its
+context opens the paragraph lazily and never gets a nested-list continuation.
 A document token dump is available from the probe project
 `C:\Users\colin\.alta\scratchpad\ntokenizers-probe`
 (`dotnet run -- <doc.md>` → `%TEMP\ntokenizers_stream_dump.txt`).
@@ -157,11 +179,20 @@ recipe owns three things:
    (`context.CreateChild(frameSpec)`), the `ParseInlinesAsync` recursion, and the
    parent's pending-break rule where the tokenizer drops the block's final newlines
    (`context.RequestBlockSeparation()`).
-2. **Frame declaration** — the `FrameSpec` (prefix width + whether the frame
-   contributes a bar level) computed from `MarkdownStyle`. The core carries the spec,
-   never the block's geometry knowledge.
+2. **Frame declaration** — the `FrameSpec` (prefix width, bar level, optional marker
+   text) computed from `MarkdownStyle`. The core carries the spec, never the block's
+   geometry knowledge.
 3. **Commit semantics** — for a frame-family block: finish the line, pop the frame,
    expressed generically through `Commit()` on the child context.
+
+Recipes so far: `QuoteBlock` (bar frame) and `ListBlock` (marker gutter — the fixed cell
+and its gap are measured at the sink, because only the layout pass knows the font metrics;
+no bar level).
+The list recipe also owns the console's nested-list continuation: its item contexts are
+created with `continuations: true`, so the pending separation defers across the separation
+whitespace, and a nested `ListStart` after the item's own closed paragraph ends the item's
+line (`ContinueLine()`) instead of emitting the blank line. `ListStart` is not dispatched —
+its console behavior is that continuation state, which the item wrapper owns.
 
 `SharedCoreContext` keeps a one-line delegation in its switch
 (`case MarkdownTokenType.Blockquote: await QuoteBlock.WriteAsync(this, token);`).
@@ -194,8 +225,8 @@ repo with a temporary probe in the view (per line: Y / bar depth / ContentX / fi
 → `%TEMP\ntokenizers_golden.txt`), and take a maui-devflow screenshot. After the
 refactor, re-run and require a byte-identical dump plus a visually identical screenshot.
 
-Planned order after the quote: list (markers as frame decoration) → code block → table
-(region family). Each extraction is verified against its own golden dump.
+Planned order after the list: code block → table (region family). Each extraction is
+verified against its own golden dump.
 
 Adding a new block:
 

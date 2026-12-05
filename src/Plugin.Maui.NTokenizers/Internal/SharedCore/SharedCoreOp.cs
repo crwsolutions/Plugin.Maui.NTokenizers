@@ -35,13 +35,23 @@ internal enum SharedCoreOp
 
 /// <summary>
 /// The left-side frame a block recipe declares when it opens: the width it contributes to
-/// the prefix of every line written while it is active, and whether it contributes one bar
-/// level (a decorated left-side band) to those lines. The geometry is computed by the
-/// recipe from <see cref="MarkdownStyle"/> — the core only carries the declaration.
+/// the prefix of every line written while it is active, whether it contributes one bar
+/// level (a decorated left-side band) to those lines, and — for a marker frame — the
+/// marker text it contributes. The geometry is computed by the recipe from
+/// <see cref="MarkdownStyle"/> — the core only carries the declaration.
 /// </summary>
-/// <param name="Width">Prefix width the frame contributes (points).</param>
+/// <param name="Width">Prefix width the frame contributes (points); applies to frames without a marker.</param>
 /// <param name="ContributesBarLevel">Whether the frame adds one bar level to its lines.</param>
-internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel);
+/// <param name="Marker">
+/// The first-line marker text (console: the item frame's marker, written on the line's
+/// first line and gutter whitespace of the same width thereafter). When set, the frame is
+/// a marker frame with a fixed gutter — the measured width of the body font's widest
+/// two-digit number cell plus one measured space of gap — so every item's content starts
+/// at the same column whatever its marker (a model decision beyond the console, where the
+/// marker length varies per item). The sink measures the gutter, because only the layout
+/// pass knows the font metrics; the recipe declares no <see cref="Width"/>.
+/// </param>
+internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel, string? Marker = null);
 
 /// <summary>
 /// One <see cref="SharedCoreOp"/> with its payload. <see cref="Text"/>, <see cref="FontStyle"/>,

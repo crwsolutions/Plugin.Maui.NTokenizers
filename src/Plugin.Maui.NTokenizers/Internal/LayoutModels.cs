@@ -24,6 +24,13 @@ internal sealed class LayoutLine
     public float ContentX { get; init; }
 
     /// <summary>
+    /// Left-side marker segments stamped onto the line from the active frame markers
+    /// (the list markers): drawn left of <see cref="ContentX"/>, inside the composed
+    /// prefix, at their stamped X. Empty for frames without a marker.
+    /// </summary>
+    public List<TextSegment> Markers { get; } = new();
+
+    /// <summary>
     /// Whether this line is a horizontal rule: the renderer paints one hairline across the
     /// available width, centered in the line box, instead of text.
     /// </summary>

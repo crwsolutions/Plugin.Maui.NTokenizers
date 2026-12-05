@@ -1,4 +1,5 @@
 using Microsoft.Maui.Graphics;
+using NTokenizers.Markdown;
 using Plugin.Maui.NTokenizers.Internal;
 
 namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
@@ -16,11 +17,12 @@ using TextSegment = Plugin.Maui.NTokenizers.Internal.TextSegment;
 /// model the <see cref="MarkdownRenderer"/> paints.
 ///
 /// The frame stack is the shared left side: every line a block writes is born with the
-/// composed prefix of all active frames, so nested decoration (the blockquote bar) is
-/// free — a child context never messages the parent.
+/// composed prefix of all active frames, so nested decoration (the blockquote bar, a
+/// list marker) is free — a child context never messages the parent. A frame with a
+/// marker contributes its marker text on the line's first line (console: the item
+/// frame's FirstLine segment) and gutter whitespace of the same width thereafter.
 ///
-/// Quote frames for now (item/marker frames come with the list block); a word wider than
-/// the full line overflows unsplit.
+/// A word wider than the full line overflows unsplit.
 /// </summary>
 internal sealed class SharedCoreSink
 {
@@ -29,9 +31,13 @@ internal sealed class SharedCoreSink
 
     private sealed class Frame
     {
-        public FrameSpec Spec;   // The recipe-declared geometry (prefix width, bar level).
+        public FrameSpec Spec;   // The recipe-declared geometry (prefix width, bar level, marker).
         public bool FirstLineDone;
+        public float MarkerWidth; // The gutter's full width (cell + gap), measured once per pass.
+        public float CellWidth;   // The fixed cell: the marker's own width when it exceeds the cell.
     }
+
+    private const float MarkerGapMinimum = 12f;
 
     private readonly MarkdownStyle _style;
     private readonly MeasureWidthFunc _measure;
@@ -120,10 +126,46 @@ internal sealed class SharedCoreSink
             float w = 0;
             foreach (var f in _frames)
             {
-                w += f.Spec.Width;
+                w += FrameWidth(f);
             }
             return w;
         }
+    }
+
+    /// <summary>
+    /// The frame's prefix width: a marker frame reserves a gutter of at least a fixed
+    /// cell — the measured width of the body font's widest two-digit number cell plus
+    /// the gap — so every item's content starts at the same column regardless of its
+    /// marker (a model decision beyond the console, where the marker length varies per
+    /// item; only the layout pass knows the font metrics, so the measurement lives here
+    /// and is cached per frame for the pass). A marker wider than the cell (a three-digit
+    /// number, > 99) pushes the content past the cell — the cell is a minimum, not a
+    /// clip; a plain frame carries the recipe-declared width.
+    /// </summary>
+    private float FrameWidth(Frame f)
+    {
+        if (f.Spec.Marker is null)
+        {
+            return f.Spec.Width;
+        }
+
+        if (f.MarkerWidth <= 0f)
+        {
+            var (markerStyle, markerWeight, _) = _style.GetStyle(MarkdownTokenType.Text);
+
+            // The gutter's fixed part is sized by the widest marker the list produces —
+            // the body font's two-digit number cell — not by this frame's own marker: a
+            // bullet and '22.' share the column. The gap (a minimum between marker and
+            // text) adds on top; a marker wider than the cell (100+) extends the gutter
+            // by its own overflow, so the text shifts as agreed.
+            var cell = _measure("00", markerStyle, markerWeight, monospace: false);
+            var gap = MathF.Max(_measure(" ", markerStyle, markerWeight, monospace: false), MarkerGapMinimum);
+            var marker = _measure(f.Spec.Marker, markerStyle, markerWeight, monospace: false);
+            f.CellWidth = MathF.Max(cell, marker);
+            f.MarkerWidth = f.CellWidth + gap;
+        }
+
+        return f.MarkerWidth;
     }
 
     // -- Lines --------------------------------------------------------------------------
@@ -137,13 +179,43 @@ internal sealed class SharedCoreSink
 
         // The line is born with the composed left side of all active frames
         // (console: EnsurePrefixed — the prefix is written once, at line start).
-        _lines.Add(new LayoutLine
+        var line = new LayoutLine
         {
             Y = _cursorY,
             Height = LineHeight,
             BarDepth = ComposedBarDepth,
             ContentX = PrefixWidth,
-        });
+        };
+
+        // A frame with a marker stamps its marker text on the line's first line
+        // (console: EnsurePrefixed writes each frame's first-line segment); on
+        // continuation lines (FirstLineDone) the marker becomes gutter whitespace,
+        // already accounted for by ContentX. The marker text is drawn at the gutter's
+        // left edge; the content starts after the cell (or the marker's own width when
+        // wider) plus the gap.
+        var markerX = 0f;
+        foreach (var f in _frames)
+        {
+            if (f.Spec.Marker is { } marker && !f.FirstLineDone)
+            {
+                var (markerStyle, markerWeight, markerColor) = _style.GetStyle(MarkdownTokenType.Text);
+                line.Markers.Add(new TextSegment
+                {
+                    Text = marker,
+                    X = markerX,
+                    Width = f.CellWidth,
+                    FontStyle = markerStyle,
+                    Weight = markerWeight,
+                    Color = markerColor,
+                    Monospace = false,
+                    Decoration = SharedCoreDecoration.None,
+                });
+            }
+
+            markerX += FrameWidth(f);
+        }
+
+        _lines.Add(line);
         _lineStarted = true;
         _lineHasContent = false;
         _cursorX = 0;
@@ -161,8 +233,9 @@ internal sealed class SharedCoreSink
         _cursorX = 0;
         _cursorY += LineHeight;
 
-        // Every active frame moves to its continuation (gutter) form
-        // (console: EndLine). Quote frames have no text; item frames will.
+        // Every active frame moves to its continuation (gutter) form (console: EndLine):
+        // a marker frame's marker becomes gutter whitespace; a bar frame's band is
+        // geometry and does not change.
         foreach (var f in _frames)
         {
             f.FirstLineDone = true;
