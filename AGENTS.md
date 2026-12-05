@@ -94,6 +94,13 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   paragraph ends the item's line instead of emitting the blank line (console:
   `_awaitingNestedList` / `deferToNestedList`); sibling lists keep the uniform blank-line
   separation.
+- The horizontal rule's bar is centered in the **gap between the surrounding content**:
+  the renderer finds the nearest non-blank line above (its box bottom) and below (its box
+  top) and centers the bar between them. No offset inside the rule line's own box centers it
+  everywhere: with a blank line above (after a paragraph) the balanced spot is the rule line's
+  box top; after a heading (whose sub-document context drops its paragraph separation, so the
+  rule line follows directly, its 6 pt bottom margin inside the heading box) the bar centers in
+  the gap below the heading's margin — comfortable breathing room either way.
 - The op stream is forward-only: lines are never mutated. A resize or the first
   canvas-backed measurement is a **new layout pass** that replays the full op stream
   into a clean sink at the new width (`ops` + `Rebuild()`).
@@ -105,7 +112,8 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   `MarkdownRenderer.Paint` shifts monospace runs down by `bodyBaseline - monoBaseline`
   (`Internal/DWriteTextMetrics`, DWrite COM interop; 0 when unavailable → top-aligned).
   A residual ~1 px ink-top difference between the families is cap-height design, not
-  misalignment.
+  misalignment. Both metrics are per line: the heading frame's text scale (`FrameSpec.LineScale`,
+  painted size = TextSize × scale) changes the font size the baselines are computed at.
 - Monospace runs keep the font's own advances: a space is exactly one character cell —
   measured at 14 px, Consolas advances 7.70 px for both 'H' and ' ' (ratio 1.000),
   while a Segoe UI space is 3.83 px (0.386 of its character). One monospace space is
@@ -123,7 +131,7 @@ fall into its `default` case (skipped today):
 - [x] `Bold`
 - [x] `Italic`
 - [x] `BoldItalic`
-- [ ] `Heading` (+`HeadingMetadata`)
+- [x] `Heading` (+`HeadingMetadata`)
 - [x] `HorizontalRule`
 - [ ] `TypographicReplacement`
 - [x] `Blockquote` — sub-document via `BlockquoteMetadata.ParseInlinesAsync` (nesting)
@@ -185,9 +193,21 @@ recipe owns three things:
 3. **Commit semantics** — for a frame-family block: finish the line, pop the frame,
    expressed generically through `Commit()` on the child context.
 
-Recipes so far: `QuoteBlock` (bar frame) and `ListBlock` (marker gutter — the fixed cell
+Recipes so far: `QuoteBlock` (bar frame), `ListBlock` (marker gutter — the fixed cell
 and its gap are measured at the sink, because only the layout pass knows the font metrics;
-no bar level).
+no bar level) and `HeadingBlock` (a frame that carries only a text scale — no prefix, no
+bar: the console's bigger heading text, ratios in `MarkdownStyle`). Model decision beyond
+the console (2026-12-05): every heading level renders bold, and the console's `FinalizeHeading`
+separator line (`=`/`-`) and its level-1 `"** "` text decoration are deliberately not
+ported — the size scale plus the bold weight carry the heading. Heading lines also declare
+a small bottom margin (`FrameSpec.BottomMargin`, 6 pt): a scaled line box otherwise leaves
+the glyphs almost touching the next line. The sink stamps the composed scale on
+`LayoutLine.Scale` (the renderer must not derive it from `Height`, which carries the margin).
+Scaled lines advance the cursor by the painted advance (measured body width × scale) — the
+wrap test, the stamped width and the cursor must agree or words overlap.
+A heading is the one block whose plain-`Text` style depends on state (heading vs body):
+the context carries that heading state (set by the recipe, console: `InitializeHeading`)
+and resolves it in its Text case — the console does the same via `StyleForContent`.
 The list recipe also owns the console's nested-list continuation: its item contexts are
 created with `continuations: true`, so the pending separation defers across the separation
 whitespace, and a nested `ListStart` after the item's own closed paragraph ends the item's

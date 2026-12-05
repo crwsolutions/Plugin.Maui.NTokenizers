@@ -37,29 +37,32 @@ internal sealed class MarkdownRenderer
 
         DrawFrameBars(canvas, lines, scrollOffset, top, bottom);
 
-        var lineHeight = (float)(style.TextSize + style.LineSpacing);
-
-        // Mixed-font runs share one baseline per line — the semantics the console
-        // reference has for free. The bounding-box overload pins each run's layout-box
-        // top to y and DirectWrite puts the first-line baseline at the font's ascent,
-        // so a monospace family's baseline sits lower than the body family's (measured
-        // 14 px: Consolas 12.88 vs Segoe UI 15.11) and top-aligned inline code renders
-        // a few pixels high. Shift the monospace runs down by the baseline difference.
-        // 0 when metrics are unavailable (non-Windows or a measurement failure):
-        // drawing stays top-aligned, as before.
-        var textSize = (float)style.TextSize;
-        var bodyBaseline = DWriteTextMetrics.GetBaseline(resolveFamily(false), textSize);
-        var monoBaseline = DWriteTextMetrics.GetBaseline(resolveFamily(true), textSize);
-        var baselineShift = bodyBaseline > 0 && monoBaseline > 0 ? bodyBaseline - monoBaseline : 0f;
-
-        foreach (var line in lines)
+        for (var li = 0; li < lines.Count; li++)
         {
+            var line = lines[li];
             if (line.Y + line.Height < top || line.Y > bottom)
             {
                 continue;
             }
 
             var y = line.Y + TopPadding - scrollOffset;
+
+            // The line's own text size: the body size times the stamped frame scale
+            // (the console's bigger heading text; 1x = body). Everything below derives
+            // from it — the font size, the baseline pair, the mid-line positions.
+            var textSize = (float)style.TextSize * line.Scale;
+
+            // Mixed-font runs share one baseline per line — the semantics the console
+            // reference has for free. The bounding-box overload pins each run's layout-box
+            // top to y and DirectWrite puts the first-line baseline at the font's ascent,
+            // so a monospace family's baseline sits lower than the body family's (measured
+            // 14 px: Consolas 12.88 vs Segoe UI 15.11) and top-aligned inline code renders
+            // a few pixels high. Shift the monospace runs down by the baseline difference.
+            // 0 when metrics are unavailable (non-Windows or a measurement failure):
+            // drawing stays top-aligned, as before.
+            var bodyBaseline = DWriteTextMetrics.GetBaseline(resolveFamily(false), textSize);
+            var monoBaseline = DWriteTextMetrics.GetBaseline(resolveFamily(true), textSize);
+            var baselineShift = bodyBaseline > 0 && monoBaseline > 0 ? bodyBaseline - monoBaseline : 0f;
 
             // A horizontal-rule line: one bar across the content area (from the
             // composed left side to the view width), as thick as a blockquote bar.
@@ -71,8 +74,43 @@ internal sealed class MarkdownRenderer
                 var ruleWidth = MathF.Max(1, viewWidth - ruleX);
                 var thickness = (float)style.BlockquoteBarWidth;
                 var radius = thickness / 2;
-                var textMidY = y + textSize / 2;
-                var ruleY = textMidY - thickness / 2 - 7;
+                // Center the bar in the opening between the surrounding content: the
+                // nearest non-blank line above (its box bottom) and the nearest
+                // non-blank line below (its box top). No offset inside the rule line's
+                // own box can center it everywhere: with a blank line above (after a
+                // paragraph) the balanced spot is the rule line's top, without one
+                // (after a heading) it sits lower — the neighbours know.
+                var prevBottom = line.Y;
+                for (var p = li - 1; p >= 0; p--)
+                {
+                    var above = lines[p];
+                    if (above.IsRule)
+                    {
+                        break;
+                    }
+                    if (above.Segments.Count == 0 && above.Markers.Count == 0)
+                    {
+                        continue; // blank separation line
+                    }
+                    prevBottom = above.Y + above.Height;
+                    break;
+                }
+                var nextTop = line.Y + line.Height;
+                for (var n = li + 1; n < lines.Count; n++)
+                {
+                    var below = lines[n];
+                    if (below.IsRule)
+                    {
+                        break;
+                    }
+                    if (below.Segments.Count == 0 && below.Markers.Count == 0)
+                    {
+                        continue;
+                    }
+                    nextTop = below.Y;
+                    break;
+                }
+                var ruleY = (prevBottom + nextTop) / 2 + TopPadding - scrollOffset - thickness / 2;
                 canvas.FillColor = style.BlockquoteBar;
                 // Straight body (inset by the cap radius so the ellipses form the ends).
                 canvas.FillRectangle(ruleX + radius, ruleY, ruleWidth - thickness, thickness);
@@ -86,12 +124,12 @@ internal sealed class MarkdownRenderer
             // drawn inside the composed prefix, left of the content.
             foreach (var seg in line.Markers)
             {
-                DrawTextSegment(canvas, seg, seg.X, y, lineHeight, textSize, baselineShift, viewWidth);
+                DrawTextSegment(canvas, seg, seg.X, y, line.Height, textSize, baselineShift, viewWidth);
             }
 
             foreach (var seg in line.Segments)
             {
-                DrawTextSegment(canvas, seg, line.ContentX + seg.X, y, lineHeight, textSize, baselineShift, viewWidth);
+                DrawTextSegment(canvas, seg, line.ContentX + seg.X, y, line.Height, textSize, baselineShift, viewWidth);
             }
         }
 
@@ -162,10 +200,14 @@ internal sealed class MarkdownRenderer
             segY += baselineShift;
         }
         // For sub/superscript, use the run's own font size as the box height so the
-        // baseline lands correctly; for body runs, use the full line height.
+        // baseline lands correctly; for body runs, the line's own box — but never less
+        // than the run's natural line height (DWrite ~1.4x em): a font larger than the
+        // box (a scaled heading line) makes Win2D render the run doubled and overlapping
+        // the next line. Top alignment pins the text at y either way, so the headroom
+        // is free.
         var boxHeight = seg.Decoration is SharedCoreDecoration.Subscript or SharedCoreDecoration.Superscript
             ? fontSize * 1.3f  // a bit of breathing room above/below the glyphs
-            : lineHeight;
+            : MathF.Max(lineHeight, fontSize * 1.4f);
         canvas.DrawString(seg.Text, x, segY, MathF.Max(1, viewWidth - x), boxHeight, HorizontalAlignment.Left, VerticalAlignment.Top);
 
         // A strikethrough line through the run (console: Decoration.Strikethrough).

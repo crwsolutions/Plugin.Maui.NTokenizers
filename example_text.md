@@ -2,6 +2,24 @@ This is an *example* text.
 
 ---
 
+# Heading One
+
+## Heading Two
+
+### Heading Three
+
+#### Heading Four
+
+##### Heading Five
+
+###### Heading Six
+
+# Bold *italic* heading
+
+## Heading with `code` inside
+
+---
+
 Typeface: the body runs in the proportional font, while `this text runs in the monospace font` uses the monospace family.
 
 Inline decorations: water is H~2~O, the 14^th^ century brought ++new++ ideas, ==marked passages== stand out, and ~~struck~~ words are gone.

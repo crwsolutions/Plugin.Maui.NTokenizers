@@ -22,8 +22,9 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 /// (it does at a blockquote's true end), the uniform separation still holds — the blank
 /// line comes from the pending break, deterministically.
 ///
-/// Currently handled: paragraphs, blockquotes, lists and inline code; the other blocks
-/// (heading, fenced code, table) are skipped in the default case until they join the core.
+/// Currently handled: paragraphs, blockquotes, lists, inline code and headings; the
+/// other blocks (fenced code, table) are skipped in the default case until they join
+/// the core.
 /// </summary>
 internal sealed class SharedCoreContext
 {
@@ -52,6 +53,11 @@ internal sealed class SharedCoreContext
     private bool inParagraph;
     private bool pendingBlockBreak;
 
+    // Heading state (active only on the heading's own child context — the recipe owns
+    // when it is set; console: _headingActive). Plain Text inside a heading renders in
+    // the heading style.
+    private bool headingActive;
+
     /// <summary>
     /// Creates a context; a context with a declared frame pushes it on open
     /// (console: the MarkdownBlockContext constructor pushes the block's left-side frame).
@@ -72,6 +78,24 @@ internal sealed class SharedCoreContext
 
     /// <summary>The typographic style, for block recipes that declare geometry from it.</summary>
     internal MarkdownStyle Style => style;
+
+    /// <summary>The output contract this context writes to, for recipes that stamp decoration around the sub-document's text.</summary>
+    internal ISharedCoreWriter Writer => writer;
+
+    /// <summary>
+    /// The heading's rendering state, set by the heading recipe on the child context it
+    /// just created (console: InitializeHeading — private fields of the owning context):
+    /// the style every run inside the heading takes (the recipe passes the bold weight).
+    /// </summary>
+    internal void InitializeHeading(FontStyleType fontStyle, int weight, Color color)
+    {
+        (headingActive, headingFontStyle, headingWeight, headingColor) = (true, fontStyle, weight, color);
+    }
+
+    // The heading state (console: _headingStyle).
+    private FontStyleType headingFontStyle;
+    private int headingWeight;
+    private Color headingColor = Colors.Black;
 
     /// <summary>
     /// Sets this context's pending block separation, so the next block written here (or,
@@ -114,6 +138,20 @@ internal sealed class SharedCoreContext
     /// </summary>
     internal async Task WriteTokenAsync(MarkdownToken token)
     {
+        // The heading's sub-document streams inline decorations (bold, code, ...) too;
+        // each run keeps its own font style — an *italic* run inside a heading stays
+        // italic — but takes the heading's weight and color: every heading level
+        // renders bold, and the heading's color covers the whole line.
+        if (headingActive && token.TokenType is MarkdownTokenType.Bold or MarkdownTokenType.Italic or MarkdownTokenType.BoldItalic or MarkdownTokenType.CodeInline)
+        {
+            if (!string.IsNullOrEmpty(token.Value))
+            {
+                var runStyle = style.GetStyle(token.TokenType).Style;
+                writer.Write(token.Value, runStyle, headingWeight, headingColor, monospace: token.TokenType == MarkdownTokenType.CodeInline);
+            }
+            return;
+        }
+
         // Write the block separation that follows a closed paragraph, before the next
         // token. It is intentionally omitted when the paragraph is the last token: the
         // break is dropped by Commit at end of content. At the root the separator's own
@@ -168,7 +206,9 @@ internal sealed class SharedCoreContext
                     inParagraph = true;
                 }
 
-                var (fontStyle, weight, color) = style.GetStyle(MarkdownTokenType.Text);
+                var (fontStyle, weight, color) = headingActive
+                    ? (headingFontStyle, headingWeight, headingColor)
+                    : style.GetStyle(MarkdownTokenType.Text);
                 writer.Write(token.Value, fontStyle, weight, color, monospace: false);
                 break;
 
@@ -223,6 +263,10 @@ internal sealed class SharedCoreContext
                 await QuoteBlock.WriteAsync(this, token);
                 break;
 
+            case MarkdownTokenType.Heading:
+                await Blocks.HeadingBlock.WriteAsync(this, token);
+                break;
+
             case MarkdownTokenType.UnorderedListItem:
                 await ListBlock.WriteItemAsync(this, token, ordered: false);
                 break;
@@ -239,7 +283,7 @@ internal sealed class SharedCoreContext
                 break;
 
             default:
-                // Later blocks of the core (heading, fenced code, table) join here.
+                // Later blocks of the core (fenced code, table) join here.
                 break;
         }
     }

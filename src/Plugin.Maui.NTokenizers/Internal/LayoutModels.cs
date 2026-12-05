@@ -14,6 +14,14 @@ internal sealed class LayoutLine
     /// <summary>Height of the line including its trailing spacing, in points.</summary>
     public float Height { get; set; }
 
+    /// <summary>
+    /// The line's text scale (the composed frame scale — the heading's text-size ratio),
+    /// stamped by the sink: the renderer paints the line's runs at TextSize × this scale.
+    /// Stamped rather than derived from <see cref="Height"/>, which also carries the line's
+    /// bottom margin.
+    /// </summary>
+    public float Scale { get; init; } = 1f;
+
     /// <summary>Text content of this line.</summary>
     public List<TextSegment> Segments { get; } = new();
 

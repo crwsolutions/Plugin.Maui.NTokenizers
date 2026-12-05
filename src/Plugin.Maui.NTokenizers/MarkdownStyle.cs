@@ -29,6 +29,9 @@ public sealed class MarkdownStyle
         ScriptScale = 0.7;                // Size ratio of subscript/superscript runs (model decision — the console cannot shift).
         ScriptShiftRatio = 0.35;          // Baseline shift of subscript/superscript runs, as a fraction of TextSize.
         MarkHighlightColor = Color.FromRgb(0xFF, 0xE6, 0x00); // Background band behind marked text (#FFE600).
+        Heading1Scale = 1.6;               // Text-size ratio of level-1 headings (console: Level1 renders biggest).
+        Heading2To4Scale = 1.35;           // Text-size ratio of level 2-4 headings (console: Level2To4).
+        Heading5AndAboveScale = 1.1;       // Text-size ratio of level 5+ headings (console: Level5AndAbove).
 
         inlineStyles = new Dictionary<MarkdownTokenType, (FontStyleType, int, Color)>
         {
@@ -100,6 +103,18 @@ public sealed class MarkdownStyle
     /// text as a yellow foreground on a terminal; on this light theme the mark is a highlight
     /// band with the default text color (the HTML <c>&lt;mark&gt;</c> semantics).</summary>
     public Color MarkHighlightColor { get; set; }
+
+    /// <summary>Text-size ratio of level-1 headings. The console renders heading levels
+    /// bigger than the body text (MarkdownHeadingStyles); a terminal cannot grow the text,
+    /// so the ratios are this renderer's model decision — the console's three level classes
+    /// (1, 2-4, 5+) are kept.</summary>
+    public double Heading1Scale { get; set; }
+
+    /// <summary>Text-size ratio of level 2-4 headings (see <see cref="Heading1Scale"/>).</summary>
+    public double Heading2To4Scale { get; set; }
+
+    /// <summary>Text-size ratio of level 5+ headings (see <see cref="Heading1Scale"/>).</summary>
+    public double Heading5AndAboveScale { get; set; }
 
     /// <summary>Returns the inline style for a token type; unknown types fall back to plain text.</summary>
     public (FontStyleType Style, int Weight, Color Color) GetStyle(MarkdownTokenType type)

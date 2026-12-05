@@ -51,7 +51,17 @@ internal enum SharedCoreOp
 /// marker length varies per item). The sink measures the gutter, because only the layout
 /// pass knows the font metrics; the recipe declares no <see cref="Width"/>.
 /// </param>
-internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel, string? Marker = null);
+/// <param name="LineScale">
+/// Text-size multiplier applied to every line while the frame is active (the console
+/// renders heading levels as bigger text; the sink stamps it on the lines it emits and
+/// the renderer paints them at the scaled size). 1 (the default) keeps the body size.
+/// </param>
+/// <param name="BottomMargin">
+/// Extra breathing room (points) added under every line written while the frame is
+/// active — the scaled line box otherwise leaves the glyphs almost touching the next
+/// line. 0 (the default) keeps the plain line height.
+/// </param>
+internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel, string? Marker = null, float LineScale = 1f, float BottomMargin = 0f);
 
 /// <summary>
 /// One <see cref="SharedCoreOp"/> with its payload. <see cref="Text"/>, <see cref="FontStyle"/>,

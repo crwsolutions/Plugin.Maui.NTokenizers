@@ -56,6 +56,47 @@ internal sealed class SharedCoreSink
 
     private float LineHeight => (float)(_style.TextSize + _style.LineSpacing);
 
+    /// <summary>
+    /// The frame stack's composed text scale (the console's bigger heading text): the
+    /// product of the active frames' line scales; 1 outside any scaled frame.
+    /// </summary>
+    private float CurrentLineScale
+    {
+        get
+        {
+            float scale = 1f;
+            foreach (var f in _frames)
+            {
+                scale *= f.Spec.LineScale;
+            }
+            return scale;
+        }
+    }
+
+    /// <summary>
+    /// The composed bottom margin: the sum of the active frames' declared bottom margins
+    /// (the heading recipe declares breathing room under its scaled lines).
+    /// </summary>
+    private float CurrentLineBottomMargin
+    {
+        get
+        {
+            float m = 0f;
+            foreach (var f in _frames)
+            {
+                m += f.Spec.BottomMargin;
+            }
+            return m;
+        }
+    }
+
+    /// <summary>
+    /// The line height of the current line: the frame stack's composed text scale (the
+    /// console's bigger heading text) times the body line height, plus the composed
+    /// bottom margin.
+    /// </summary>
+    private float CurrentLineHeight => LineHeight * CurrentLineScale + CurrentLineBottomMargin;
+
     internal SharedCoreSink(MarkdownStyle style, MeasureWidthFunc measure)
     {
         _style = style;
@@ -179,10 +220,13 @@ internal sealed class SharedCoreSink
 
         // The line is born with the composed left side of all active frames
         // (console: EnsurePrefixed — the prefix is written once, at line start).
+        var scale = CurrentLineScale;
+
         var line = new LayoutLine
         {
             Y = _cursorY,
-            Height = LineHeight,
+            Height = CurrentLineHeight,
+            Scale = scale,
             BarDepth = ComposedBarDepth,
             ContentX = PrefixWidth,
         };
@@ -231,7 +275,7 @@ internal sealed class SharedCoreSink
         _lineStarted = false;
         _lineHasContent = false;
         _cursorX = 0;
-        _cursorY += LineHeight;
+        _cursorY += CurrentLineHeight;
 
         // Every active frame moves to its continuation (gutter) form (console: EndLine):
         // a marker frame's marker becomes gutter whitespace; a bar frame's band is
@@ -365,8 +409,16 @@ internal sealed class SharedCoreSink
 
             // Wrap: if this word would overflow and the line already carries content,
             // start a fresh line (rebuilding the left side) first. A word wider than
-            // the whole line overflows unsplit.
-            if (_lineHasContent && _cursorX + w > _width - PrefixWidth)
+            // the whole line overflows unsplit. The width is the pass width minus the
+            // composed prefix, scaled by the line's text scale — the console's
+            // AvailableWidth counts the window in cells, and a scaled character occupies
+            // one bigger cell (both sides scale, so the comparison stays in painted px).
+            // The word's painted advance: the measured (body-size) width times the line's
+            // text scale. One number for the wrap test, the stamped width, and the cursor
+            // — they must not disagree or a scaled line's words overlap.
+            var advance = w * CurrentLineScale;
+            var wrapWidth = (_width - PrefixWidth) * CurrentLineScale;
+            if (_lineHasContent && _cursorX + advance > wrapWidth)
             {
                 EndLine();
                 StartLine();
@@ -376,14 +428,14 @@ internal sealed class SharedCoreSink
             {
                 Text = word,
                 X = _cursorX,
-                Width = w,
+                Width = advance,
                 FontStyle = fontStyle,
                 Weight = weight,
                 Color = color,
                 Monospace = monospace,
                 Decoration = decoration,
             });
-            _cursorX += w;
+            _cursorX += advance;
             _lineHasContent = true;
         }
     }
