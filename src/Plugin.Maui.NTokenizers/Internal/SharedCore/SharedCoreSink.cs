@@ -29,8 +29,7 @@ internal sealed class SharedCoreSink
 
     private sealed class Frame
     {
-        public float Width;      // Prefix width this frame contributes (fixed while active).
-        public int QuoteLevels;  // Blockquote bars the renderer paints for lines under this frame.
+        public FrameSpec Spec;   // The recipe-declared geometry (prefix width, bar level).
         public bool FirstLineDone;
     }
 
@@ -80,20 +79,16 @@ internal sealed class SharedCoreSink
     // -- The left side (frame stack) ---------------------------------------------------
 
     /// <summary>
-    /// Pushes a blockquote frame: it contributes the per-level bar region
-    /// (indent + bar + padding) to every line written while it is active, and tells the
-    /// renderer to paint one blockquote bar for those lines.
+    /// Pushes a block-declared frame: its spec (computed by the block recipe) contributes
+    /// prefix width to every line written while it is active, and — when the frame
+    /// contributes a bar level — one bar for the renderer to paint on those lines.
     /// </summary>
-    public void PushQuoteFrame()
+    public void PushFrame(FrameSpec spec)
     {
-        _frames.Add(new Frame
-        {
-            Width = (float)(_style.BlockquoteIndent + _style.BlockquoteBarWidth + _style.BlockquotePadding),
-            QuoteLevels = 1,
-        });
+        _frames.Add(new Frame { Spec = spec });
     }
 
-    public void PopQuoteFrame()
+    public void PopFrame()
     {
         if (_frames.Count > 0)
         {
@@ -101,14 +96,18 @@ internal sealed class SharedCoreSink
         }
     }
 
-    private int Depth
+    /// <summary>The composed bar depth: the count of active bar-contributing frames.</summary>
+    private int ComposedBarDepth
     {
         get
         {
             var depth = 0;
             foreach (var f in _frames)
             {
-                depth += f.QuoteLevels;
+                if (f.Spec.ContributesBarLevel)
+                {
+                    depth++;
+                }
             }
             return depth;
         }
@@ -121,7 +120,7 @@ internal sealed class SharedCoreSink
             float w = 0;
             foreach (var f in _frames)
             {
-                w += f.Width;
+                w += f.Spec.Width;
             }
             return w;
         }
@@ -142,7 +141,7 @@ internal sealed class SharedCoreSink
         {
             Y = _cursorY,
             Height = LineHeight,
-            BlockquoteDepth = Depth,
+            BarDepth = ComposedBarDepth,
             ContentX = PrefixWidth,
         });
         _lineStarted = true;

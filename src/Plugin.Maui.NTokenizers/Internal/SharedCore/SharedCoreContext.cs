@@ -1,30 +1,18 @@
 using NTokenizers.Markdown;
-using NTokenizers.Markdown.Metadata;
+using Plugin.Maui.NTokenizers.Internal.SharedCore.Blocks;
 
 namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 
 /// <summary>
-/// The kind of block a <see cref="SharedCoreContext"/> owns. It determines the left-side
-/// frame the context pushes when it opens (and pops when it completes). Ported from the
-/// console renderer's <c>BlockKind</c>; the quote is the first block, the other kinds
-/// (code, list item) join additively.
-/// </summary>
-internal enum SharedCoreBlockKind
-{
-    /// <summary>No left-side frame (a root block or a flat paragraph).</summary>
-    None,
-
-    /// <summary>A blockquote: a bar on every line of its content (nested quotes nest frames).</summary>
-    Quote,
-}
-
-/// <summary>
 /// One rendering context per markdown nesting level — a faithful port of the console
 /// renderer's <c>MarkdownBlockContext</c>. A context owns the paragraph state and the
-/// pending block separation, and (per <see cref="SharedCoreBlockKind"/>) the left-side
-/// frame it pushes onto the shared writer when it opens and pops on <see cref="Commit"/>.
-/// The sub-document's tokens are dispatched to the child context, so the frame stack
-/// always reflects the active nesting and a child never messages the parent.
+/// pending block separation, and — when the block recipe that created it declares a
+/// left-side <see cref="FrameSpec"/> — the frame it pushes onto the shared writer when
+/// it opens and pops on <see cref="Commit"/>. Heavy block families live in one file
+/// each under <c>Blocks/</c> (the block-recipe architecture); this context stays
+/// generic: it dispatches tokens through one-line delegations and never branches on a
+/// block's identity beyond the dispatch table. Small blocks (text, paragraph, rule)
+/// remain private cases here — the console's graduation rule.
 ///
 /// Line-break policy (the console's): every block ends its content with
 /// exactly one line break (<see cref="ISharedCoreWriter.FinishLine"/>), and a block that
@@ -42,32 +30,60 @@ internal sealed class SharedCoreContext
 {
     private readonly ISharedCoreWriter writer;
     private readonly MarkdownStyle style;
-    private readonly SharedCoreBlockKind kind;
+
+    // The frame the block this context renders declares (null = the block owns no
+    // frame). A context with a frame pushes it on open and, on Commit, finishes the
+    // line and pops the frame — the frame-family commit (console: BlockKind Quote /
+    // Code / Item). The frame declaration comes from the block recipe, so the core
+    // only carries the spec, never block-specific branching.
+    private readonly FrameSpec? frame;
+
+    // True on the root context only: the document's own separator whitespace never
+    // triggers the pending break (see WriteTokenAsync).
+    private readonly bool isRoot;
 
     // Per-level paragraph / separation state (console: _inParagraph / _pendingBlockBreak).
     private bool inParagraph;
     private bool pendingBlockBreak;
 
     /// <summary>
-    /// Creates a context; a quote context pushes its frame on open (console: the
-    /// MarkdownBlockContext constructor pushes the block's left-side frame).
+    /// Creates a context; a context with a declared frame pushes it on open
+    /// (console: the MarkdownBlockContext constructor pushes the block's left-side frame).
     /// </summary>
-    internal SharedCoreContext(ISharedCoreWriter writer, MarkdownStyle style, SharedCoreBlockKind kind)
+    internal SharedCoreContext(ISharedCoreWriter writer, MarkdownStyle style, FrameSpec? frame = null, bool isRoot = false)
     {
         this.writer = writer;
         this.style = style;
-        this.kind = kind;
+        this.frame = frame;
+        this.isRoot = isRoot;
 
-        if (kind == SharedCoreBlockKind.Quote)
+        if (frame is not null)
         {
-            writer.PushQuoteFrame();
+            writer.PushFrame(frame.Value);
         }
     }
 
+    /// <summary>The typographic style, for block recipes that declare geometry from it.</summary>
+    internal MarkdownStyle Style => style;
+
     /// <summary>
-    /// Dispatches a markdown token: block tokens route to dedicated handling (a blockquote
-    /// registers a child context as its sub-document handler), inline/content tokens go
-    /// straight to the writer. Runs on the parse thread.
+    /// Sets this context's pending block separation, so the next block written here (or,
+    /// when this is a sub-document's context, the element that follows it in the parent)
+    /// is preceded by exactly one blank line. Recipes call this where the tokenizer's
+    /// separator newlines cannot be relied on (console model: deterministic separation).
+    /// </summary>
+    internal void RequestBlockSeparation() => pendingBlockBreak = true;
+
+    /// <summary>
+    /// Creates the child context of a sub-document block: same writer and style, the
+    /// frame the recipe declares, never the root.
+    /// </summary>
+    internal SharedCoreContext CreateChild(FrameSpec frame) => new(writer, style, frame);
+
+    /// <summary>
+    /// Dispatches a markdown token: block tokens route to dedicated handling (a block
+    /// recipe registers a child context as its sub-document handler), inline/content
+    /// tokens go straight to the writer. Runs on the parse thread.
     /// </summary>
     internal async Task WriteTokenAsync(MarkdownToken token)
     {
@@ -79,7 +95,7 @@ internal sealed class SharedCoreContext
         // this, the document's trailing newline would emit a blank line at the end.
         if (pendingBlockBreak)
         {
-            var rootSeparatorWhitespace = kind == SharedCoreBlockKind.None &&
+            var rootSeparatorWhitespace = isRoot &&
                 token.TokenType == MarkdownTokenType.Text &&
                 !inParagraph &&
                 string.IsNullOrWhiteSpace(token.Value);
@@ -171,7 +187,7 @@ internal sealed class SharedCoreContext
                 break;
 
             case MarkdownTokenType.Blockquote:
-                await WriteBlockquoteAsync(token);
+                await QuoteBlock.WriteAsync(this, token);
                 break;
 
             default:
@@ -182,35 +198,17 @@ internal sealed class SharedCoreContext
 
     /// <summary>
     /// Commits the context when its container's inline content is complete (console:
-    /// Commit): ends the block's final line and pops its left-side frame, and drops the
-    /// pending block separation (omitted at end of content).
+    /// Commit): a frame-owning context ends the block's final line and pops its frame;
+    /// any context drops its pending block separation (omitted at end of content).
     /// </summary>
     internal void Commit()
     {
-        if (kind == SharedCoreBlockKind.Quote)
+        if (frame is not null)
         {
             writer.FinishLine();
-            writer.PopQuoteFrame();
+            writer.PopFrame();
         }
 
         pendingBlockBreak = false;
-    }
-
-    // A blockquote is a sub-document: the quoted content streams through
-    // ParseInlinesAsync. The child context (kind Quote) owns the bar frame; the parent
-    // sets its own pending break so the element that follows the quote gets the uniform
-    // blank-line separation even where the tokenizer drops the quote's final newlines.
-    private async Task WriteBlockquoteAsync(MarkdownToken token)
-    {
-        if (token.Metadata is not BlockquoteMetadata metadata)
-        {
-            return;
-        }
-
-        pendingBlockBreak = true;
-
-        var context = new SharedCoreContext(writer, style, SharedCoreBlockKind.Quote);
-        await metadata.ParseInlinesAsync(context.WriteTokenAsync);
-        context.Commit();
     }
 }

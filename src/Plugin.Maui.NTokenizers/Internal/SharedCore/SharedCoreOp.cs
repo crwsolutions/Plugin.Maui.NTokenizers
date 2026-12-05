@@ -11,11 +11,11 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 /// </summary>
 internal enum SharedCoreOp
 {
-    /// <summary>Pushes a blockquote frame: every line written while it is active carries one bar level.</summary>
-    PushQuote,
+    /// <summary>Pushes a block-declared left-side frame (see <see cref="SharedCoreWriteOp.Frame"/>).</summary>
+    PushFrame,
 
-    /// <summary>Pops the blockquote frame (the block completed).</summary>
-    PopQuote,
+    /// <summary>Pops the left-side frame (the block completed).</summary>
+    PopFrame,
 
     /// <summary>Writes text (see <see cref="SharedCoreWriteOp.Text"/>); '\n' terminates lines, as in the console.</summary>
     Write,
@@ -34,9 +34,20 @@ internal enum SharedCoreOp
 }
 
 /// <summary>
+/// The left-side frame a block recipe declares when it opens: the width it contributes to
+/// the prefix of every line written while it is active, and whether it contributes one bar
+/// level (a decorated left-side band) to those lines. The geometry is computed by the
+/// recipe from <see cref="MarkdownStyle"/> — the core only carries the declaration.
+/// </summary>
+/// <param name="Width">Prefix width the frame contributes (points).</param>
+/// <param name="ContributesBarLevel">Whether the frame adds one bar level to its lines.</param>
+internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel);
+
+/// <summary>
 /// One <see cref="SharedCoreOp"/> with its payload. <see cref="Text"/>, <see cref="FontStyle"/>,
-/// <see cref="Weight"/>, <see cref="Color"/>, <see cref="Monospace"/> and <see cref="Decoration"/>
-/// carry meaning only for <see cref="SharedCoreOp.Write"/>.
+/// <see cref="Weight"/>, <see cref="Color"/>, <see cref="Monospace"/>, <see cref="Decoration"/>
+/// and <see cref="Frame"/> carry meaning only for <see cref="SharedCoreOp.Write"/> and
+/// <see cref="SharedCoreOp.PushFrame"/> respectively.
 /// </summary>
 internal sealed record SharedCoreWriteOp(
     SharedCoreOp Op,
@@ -45,7 +56,8 @@ internal sealed record SharedCoreWriteOp(
     int Weight,
     Color Color,
     bool Monospace,
-    SharedCoreDecoration Decoration = SharedCoreDecoration.None);
+    SharedCoreDecoration Decoration = SharedCoreDecoration.None,
+    FrameSpec Frame = default);
 
 /// <summary>
 /// The core's output contract. A block context (the parse thread) writes to it; a backend
@@ -53,11 +65,11 @@ internal sealed record SharedCoreWriteOp(
 /// </summary>
 internal interface ISharedCoreWriter
 {
-    /// <summary>Pushes a blockquote frame (one bar level + indent + padding for every active line).</summary>
-    void PushQuoteFrame();
+    /// <summary>Pushes a block-declared left-side frame (its width and bar level apply to every active line).</summary>
+    void PushFrame(FrameSpec spec);
 
-    /// <summary>Pops the blockquote frame.</summary>
-    void PopQuoteFrame();
+    /// <summary>Pops the left-side frame.</summary>
+    void PopFrame();
 
     /// <summary>
     /// Writes text; '\n' in the text terminates lines (a trailing '\n' ends the text's last

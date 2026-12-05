@@ -35,7 +35,7 @@ internal sealed class MarkdownRenderer
         var top = scrollOffset - viewHeight;
         var bottom = scrollOffset + viewHeight * 2;
 
-        DrawBlockquoteBars(canvas, lines, scrollOffset, top, bottom);
+        DrawFrameBars(canvas, lines, scrollOffset, top, bottom);
 
         var lineHeight = (float)(style.TextSize + style.LineSpacing);
 
@@ -171,12 +171,12 @@ internal sealed class MarkdownRenderer
     }
 
     /// <summary>
-    /// Draws blockquote bars. For each depth level d, the bar spans from the first
-    /// line with BlockquoteDepth >= d to the last such line. This produces a
-    /// continuous outer bar for the full blockquote extent and a shorter inner bar
-    /// for nested blockquotes.
+    /// Draws the frame bars. For each depth level d, the bar spans from the first
+    /// line with BarDepth >= d to the last such line. This produces a continuous
+    /// outer bar for the full block extent and a shorter inner bar for nested
+    /// blocks (the console model: the blockquote bars).
     /// </summary>
-    private void DrawBlockquoteBars(ICanvas canvas, IReadOnlyList<LayoutLine> lines, float scrollOffset, float top, float bottom)
+    private void DrawFrameBars(ICanvas canvas, IReadOnlyList<LayoutLine> lines, float scrollOffset, float top, float bottom)
     {
         if (lines.Count == 0)
         {
@@ -186,9 +186,9 @@ internal sealed class MarkdownRenderer
         var maxDepth = 0;
         foreach (var line in lines)
         {
-            if (line.BlockquoteDepth > maxDepth)
+            if (line.BarDepth > maxDepth)
             {
-                maxDepth = line.BlockquoteDepth;
+                maxDepth = line.BarDepth;
             }
         }
 
@@ -201,7 +201,7 @@ internal sealed class MarkdownRenderer
 
             foreach (var line in lines)
             {
-                if (line.BlockquoteDepth >= d)
+                if (line.BarDepth >= d)
                 {
                     if (!found)
                     {

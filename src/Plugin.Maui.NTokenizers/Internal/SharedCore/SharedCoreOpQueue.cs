@@ -29,9 +29,9 @@ internal sealed class SharedCoreOpQueue : ISharedCoreWriter
         this.drainCallback = drainCallback;
     }
 
-    public void PushQuoteFrame() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.PushQuote, string.Empty, FontStyleType.Normal, 0, Colors.Black, false));
+    public void PushFrame(FrameSpec spec) => Enqueue(new SharedCoreWriteOp(SharedCoreOp.PushFrame, string.Empty, FontStyleType.Normal, 0, Colors.Black, false, Frame: spec));
 
-    public void PopQuoteFrame() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.PopQuote, string.Empty, FontStyleType.Normal, 0, Colors.Black, false));
+    public void PopFrame() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.PopFrame, string.Empty, FontStyleType.Normal, 0, Colors.Black, false));
 
     public void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration) =>
         Enqueue(new SharedCoreWriteOp(SharedCoreOp.Write, text, fontStyle, weight, color, monospace, decoration));

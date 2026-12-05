@@ -4,7 +4,7 @@ using SharedCoreDecoration = Plugin.Maui.NTokenizers.Internal.SharedCore.SharedC
 
 /// <summary>
 /// One laid-out line. <see cref="Y"/> is the distance from the top of the document;
-/// <see cref="BlockquoteDepth"/> carries the blockquote bar decoration for this line.
+/// <see cref="BarDepth"/> carries the bar decoration stamped by the active frames.
 /// </summary>
 internal sealed class LayoutLine
 {
@@ -17,10 +17,10 @@ internal sealed class LayoutLine
     /// <summary>Text content of this line.</summary>
     public List<TextSegment> Segments { get; } = new();
 
-    /// <summary>Blockquote nesting depth (0 = no blockquote) for the bar decoration.</summary>
-    public int BlockquoteDepth { get; init; }
+    /// <summary>Bar depth (count of active bar-contributing frames; 0 = no bar) for the bar decoration.</summary>
+    public int BarDepth { get; init; }
 
-    /// <summary>Content X offset (indent from blockquote bars).</summary>
+    /// <summary>Content X offset (the composed prefix width of the active frames).</summary>
     public float ContentX { get; init; }
 
     /// <summary>

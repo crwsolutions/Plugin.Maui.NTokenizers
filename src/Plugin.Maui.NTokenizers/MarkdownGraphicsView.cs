@@ -354,9 +354,9 @@ public class MarkdownGraphicsView : GraphicsView
         _parseCts = new CancellationTokenSource();
         var token = _parseCts.Token;
         SetValue(IsStreamingProperty, true);
-        // The root context dispatches the root-level tokens; blockquote sub-documents
+        // The root context dispatches the root-level tokens; block sub-documents
         // recurse into child contexts (the frame stack is per-parse, never shared).
-        var root = new SharedCoreContext(_queue, _style, SharedCoreBlockKind.None);
+        var root = new SharedCoreContext(_queue, _style, isRoot: true);
         _ = Task.Run(() =>
         {
             var tokenizer = MarkdownTokenizer.Create();
@@ -394,11 +394,11 @@ public class MarkdownGraphicsView : GraphicsView
     {
         switch (op.Op)
         {
-            case SharedCoreOp.PushQuote:
-                _sink.PushQuoteFrame();
+            case SharedCoreOp.PushFrame:
+                _sink.PushFrame(op.Frame);
                 break;
-            case SharedCoreOp.PopQuote:
-                _sink.PopQuoteFrame();
+            case SharedCoreOp.PopFrame:
+                _sink.PopFrame();
                 break;
             case SharedCoreOp.Write:
                 _sink.Write(op.Text, op.FontStyle, op.Weight, op.Color, op.Monospace, op.Decoration);

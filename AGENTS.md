@@ -36,9 +36,14 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
 - `Internal/SharedCore/SharedCoreOp.cs` — the op contract: `SharedCoreOp` enum,
   `SharedCoreWriteOp` record, `ISharedCoreWriter` interface.
 - `Internal/SharedCore/SharedCoreContext.cs` — one context per nesting level (port of
-  the console `MarkdownBlockContext`): dispatches tokens; a blockquote is a sub-document
-  handled by a child context via `BlockquoteMetadata.ParseInlinesAsync`, so the frame
-  stack always reflects the active nesting and a child never messages the parent.
+  the console `MarkdownBlockContext`): dispatches tokens through one-line delegations to
+  block recipes (see "Block recipes" below); it owns the paragraph/separation state and,
+  when its recipe declared a `FrameSpec`, pushes that frame on open and pops it on
+  `Commit`. It carries no block-specific branching.
+- `Internal/SharedCore/Blocks/QuoteBlock.cs` — the blockquote block recipe: the
+  sub-document dispatch (child context via `CreateChild` + `ParseInlinesAsync`), the
+  frame declaration computed from `MarkdownStyle`, and the commit. The first recipe;
+  every heavy block family gets its own file here.
 - `Internal/SharedCore/SharedCoreOpQueue.cs` — the MAUI backend of the contract
   (parse thread enqueues under a lock; at most one main-thread drain per batch, so the
   tokenizer throttles itself to the UI exactly like the console throttles to the ANSI
@@ -46,8 +51,8 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
 - `Internal/SharedCore/SharedCoreSink.cs` — the geometry sink (port of the console
   `MarkdownStream`): a forward-only line writer with a stack of left-side frames; every
   line is born with the composed prefix of all active frames; word-level greedy wrap.
-- `Internal/MarkdownRenderer.cs` — paints `LayoutLine`s; the blockquote bar is derived
-  from `LayoutLine.BlockquoteDepth`.
+- `Internal/MarkdownRenderer.cs` — paints `LayoutLine`s; the frame bar is derived from
+  `LayoutLine.BarDepth` (the stamped count of active bar-contributing frames).
 - `Internal/LayoutModels.cs` — `LayoutLine`/`TextSegment`. Note: `Microsoft.Maui.Graphics`
   has its own `LayoutLine`/`TextSegment` types — alias the internal ones.
 - `MarkdownGraphicsView.cs` — the public control: owns the parse `CancellationTokenSource`,
@@ -143,14 +148,65 @@ A document token dump is available from the probe project
 `C:\Users\colin\.alta\scratchpad\ntokenizers-probe`
 (`dotnet run -- <doc.md>` → `%TEMP\ntokenizers_stream_dump.txt`).
 
-Adding a new block (the additive pattern the experiment proved with blockquote):
+### Block recipes (block-recipe architecture, step 1 extracted 2026-12-05 with the quote)
 
-1. Dispatch its token in `SharedCoreContext.WriteTokenAsync`; a container is a
-   sub-document: recurse via its metadata's `ParseInlinesAsync` into a child context.
-2. If it has left-side decoration (bar, marker, gutter): extend `SharedCoreBlockKind`,
-   add the op(s) in `SharedCoreOp.cs`, the frame in `SharedCoreSink`, and the apply
-   case in `MarkdownGraphicsView.Apply`.
-3. Match the console reference's behavior, then verify as below.
+Each heavy block family gets exactly one file under `Internal/SharedCore/Blocks/`. A
+recipe owns three things:
+
+1. **Sub-document dispatch** — the metadata check, the child `SharedCoreContext`
+   (`context.CreateChild(frameSpec)`), the `ParseInlinesAsync` recursion, and the
+   parent's pending-break rule where the tokenizer drops the block's final newlines
+   (`context.RequestBlockSeparation()`).
+2. **Frame declaration** — the `FrameSpec` (prefix width + whether the frame
+   contributes a bar level) computed from `MarkdownStyle`. The core carries the spec,
+   never the block's geometry knowledge.
+3. **Commit semantics** — for a frame-family block: finish the line, pop the frame,
+   expressed generically through `Commit()` on the child context.
+
+`SharedCoreContext` keeps a one-line delegation in its switch
+(`case MarkdownTokenType.Blockquote: await QuoteBlock.WriteAsync(this, token);`).
+
+**Two block families** (the console model):
+
+- *Frame family* (quote, list item, code block) — owns a left-side `FrameSpec`; the
+  context pushes it on open and pops it on commit.
+- *Region family* (table, future) — owns an exclusive output region with an internal
+  sub-layout and repaint (a wider cell re-lays the table out without touching the outer
+  line stream). Deliberately **not built yet**: tables will be the first region-family
+  block, and the region op vocabulary (a future "replace region" op) is designed at that
+  time. Do not add anything now that would block it — the op stream stays forward-only.
+
+**Graduation rule** (the console's): small blocks (Text, Paragraph, HorizontalRule) stay
+private cases in `SharedCoreContext`; there is no block registry or interface — abstract
+only when a second block repeats the same shape.
+
+**Vocabulary rule**: in the core files (`SharedCoreContext.cs`, `SharedCoreOp.cs`,
+`SharedCoreOpQueue.cs`, `SharedCoreSink.cs`, `LayoutModels.cs`, `MarkdownRenderer.cs`,
+`MarkdownGraphicsView.cs`) the words Quote/quote appear only as data — doc comments
+referring to the console model and `MarkdownStyle` style keys — never as branching logic.
+The core speaks generic vocabulary: frames, frame specs, stamped line facts
+(`LayoutLine.BarDepth`). Block-specific meaning lives only in the recipe file and in
+`MarkdownStyle`'s public properties (public API — do not rename).
+
+**Golden-dump workflow** (verification for every block extraction — a green build is not
+verification): before the refactor, dump the sink's line geometry to a file outside the
+repo with a temporary probe in the view (per line: Y / bar depth / ContentX / first word
+→ `%TEMP\ntokenizers_golden.txt`), and take a maui-devflow screenshot. After the
+refactor, re-run and require a byte-identical dump plus a visually identical screenshot.
+
+Planned order after the quote: list (markers as frame decoration) → code block → table
+(region family). Each extraction is verified against its own golden dump.
+
+Adding a new block:
+
+1. Dispatch its token in `SharedCoreContext.WriteTokenAsync` as a one-line delegation to
+   its recipe under `Blocks/`; a container is a sub-document: recurse via its metadata's
+   `ParseInlinesAsync` into a child context created with `CreateChild`.
+2. If it has left-side decoration (bar, marker, gutter): the recipe declares a
+   `FrameSpec` — no core change needed. Only a genuinely new output *kind* (e.g. the
+   future region op) adds to `SharedCoreOp.cs`, `SharedCoreSink.cs` and
+   `MarkdownGraphicsView.Apply`.
+3. Match the console reference's behavior, then verify with the golden-dump workflow.
 
 ## Win2D gotchas (the MAUI `ICanvas` on Windows is Win2D, not Skia)
 
