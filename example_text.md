@@ -107,6 +107,14 @@ The nested warning keeps its own box within the outer one.
 
 :::
 
+## Indented Code
+
+Four spaces of indentation make a code block. It renders as a pre block — monospace, no decoration — with the whitespace preserved, including a nested indentation:
+
+    fn main() {
+        println!("Hello, indented world!");
+    }
+
 ## Raw HTML
 
 Inline HTML passes through as raw markup: a <br /> or a <kbd>Ctrl</kbd> inside a paragraph renders in monospace with its own accent color - tags are markup, not prose. Inside `inline code` like `<br />` the markup stays literal code. Even an HTML comment <!-- like this --> and a processing instruction <?goes?> take the same path.

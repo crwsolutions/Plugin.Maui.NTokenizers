@@ -54,7 +54,10 @@ internal enum SharedCoreOp
 /// <param name="LineScale">
 /// Text-size multiplier applied to every line while the frame is active (the console
 /// renders heading levels as bigger text; the sink stamps it on the lines it emits and
-/// the renderer paints them at the scaled size). 1 (the default) keeps the body size.
+/// the renderer paints them at the scaled size). Null (the default) keeps the body size —
+/// nullable so that <c>default(FrameSpec)</c> (whose zeroed fields bypass the default
+/// parameter values) can never zero the composed scale; a frame that carries no scale
+/// simply omits it.
 /// </param>
 /// <param name="BottomMargin">
 /// Extra breathing room (points) added under every line written while the frame is
@@ -71,7 +74,7 @@ internal enum SharedCoreOp
 /// The accent color of the band's left-edge bar. Defaults to <see cref="BandBackground"/>
 /// when null; meaningful only when a band background is declared.
 /// </param>
-internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel, string? Marker = null, float LineScale = 1f, float BottomMargin = 0f, Color? BandBackground = null, Color? BandAccent = null);
+internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel, string? Marker = null, float? LineScale = null, float BottomMargin = 0f, Color? BandBackground = null, Color? BandAccent = null);
 
 /// <summary>
 /// One <see cref="SharedCoreOp"/> with its payload. <see cref="Text"/>, <see cref="FontStyle"/>,

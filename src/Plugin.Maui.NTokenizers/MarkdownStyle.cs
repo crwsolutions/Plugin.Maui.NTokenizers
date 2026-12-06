@@ -35,6 +35,7 @@ public sealed class MarkdownStyle
         FootnoteColor = Colors.MediumVioletRed; // Footnote reference and definition color (console: Pink1).
         FootnoteRuleWidth = 250;           // Max width of the short rule above a footnote definition (points).
         FootnoteRuleThickness = 1.5;       // Thickness of that rule (points) — thinner than the blockquote bar.
+        CodeBlockBackground = Color.FromRgb(0xF6, 0xF8, 0xFA); // Light gray behind code blocks (GitHub's code tint).
 
         // The custom-container palettes (model decision beyond the console, which has no
         // container handling): the built-in set mirrors the NTokenizers ToHtml callout
@@ -163,6 +164,12 @@ public sealed class MarkdownStyle
     /// thinner than the blockquote bar and the full-width horizontal rules, so the
     /// separator reads as a quiet marker. Model decision — see AGENTS.md.</summary>
     public double FootnoteRuleThickness { get; set; }
+
+    /// <summary>Background color painted behind code blocks — a light gray (GitHub's code
+    /// tint, #F6F8FA by default), so the code reads as a distinct region. Indented code
+    /// blocks paint it today; fenced code blocks join when they enter the core.
+    /// Model decision — see AGENTS.md.</summary>
+    public Color CodeBlockBackground { get; set; }
 
     /// <summary>
     /// The palettes the custom containers (<c>::: name</c>) paint with, keyed by the

@@ -24,8 +24,9 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 /// line comes from the pending break, deterministically.
 ///
 /// Currently handled: paragraphs, blockquotes, lists, headings, custom containers, the
-/// inline decorations, inline code, raw HTML tags and footnotes; the other blocks (fenced
-/// code, table) are skipped in the default case until they join the core.
+/// inline decorations, inline code, raw HTML tags, footnotes and indented code blocks;
+/// the other blocks (fenced code, table) are skipped in the default case until they join
+/// the core.
 /// </summary>
 internal sealed class SharedCoreContext
 {
@@ -58,6 +59,20 @@ internal sealed class SharedCoreContext
     // when it is set; console: _headingActive). Plain Text inside a heading renders in
     // the heading style.
     private bool headingActive;
+
+    // True when the recipe declared this context's content as preformatted code (console:
+    // the code block context's kind styles its content as code): plain Text runs are
+    // written monospace, and their leading spaces are content — the sink preserves them
+    // (pre semantics).
+    private bool preformatted;
+
+    /// <summary>
+    /// Declares this context's content as preformatted code, set by the recipe on the child
+    /// context it just created (console: the code block context's BlockKind.Code): plain
+    /// Text runs render in the monospace family and their leading spaces are preserved as
+    /// content, like an HTML &lt;pre&gt;.
+    /// </summary>
+    internal void InitializePreformatted() => preformatted = true;
 
     /// <summary>
     /// Creates a context; a context with a declared frame pushes it on open
@@ -210,7 +225,7 @@ internal sealed class SharedCoreContext
                 var (fontStyle, weight, color) = headingActive
                     ? (headingFontStyle, headingWeight, headingColor)
                     : style.GetStyle(MarkdownTokenType.Text);
-                writer.Write(token.Value, fontStyle, weight, color, monospace: false);
+                writer.Write(token.Value, fontStyle, weight, color, monospace: preformatted);
                 break;
 
             case MarkdownTokenType.Italic:
@@ -341,6 +356,10 @@ internal sealed class SharedCoreContext
 
             case MarkdownTokenType.CustomContainer:
                 await CustomContainerBlock.WriteAsync(this, token);
+                break;
+
+            case MarkdownTokenType.IndentedCodeBlock:
+                await IndentedCodeBlock.WriteAsync(this, token);
                 break;
 
             case MarkdownTokenType.UnorderedListItem:

@@ -67,7 +67,7 @@ internal sealed class SharedCoreSink
             float scale = 1f;
             foreach (var f in _frames)
             {
-                scale *= f.Spec.LineScale;
+                scale *= f.Spec.LineScale ?? 1f;
             }
             return scale;
         }
@@ -421,7 +421,10 @@ internal sealed class SharedCoreSink
             // separates it from the previous token (e.g. ' text.' after 'example').
             // On the console that space is invisible at the line start; on screen it
             // would shift the word, so it is dropped while the line is still empty.
-            if (!_lineHasContent)
+            // Monospace (code) runs are exempt: in code a leading space is content, not
+            // separation — preformatted content keeps its indentation (pre semantics;
+            // the console writes the code text verbatim).
+            if (!_lineHasContent && !monospace)
             {
                 while (start < len && part[start] == ' ')
                 {

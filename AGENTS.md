@@ -163,7 +163,7 @@ fall into its `default` case (skipped today):
   monospace run in the HtmlTag accent color (`MarkdownStyle` inline style)
 - [x] `ParagraphBlockStart` — paragraph state (opens the paragraph)
 - [x] `ParagraphBlockEnd` — paragraph state (closes it, sets the pending break)
-- [ ] `IndentedCodeBlock`
+- [x] `IndentedCodeBlock` — pre block: monospace runs, leading spaces preserved (indented-code recipe)
 
 Quirks observed in the stream (NTokenizers 10.0.0-local.5): a fenced code block arrives
 as a `CodeBlock` container with metadata (still skipped — the default case); an inline
@@ -197,7 +197,11 @@ span (no `>`) stays plain `Text`. A custom container
 (`CustomContainerMetadata.Name`) are the trimmed container name; its content is a full
 markdown sub-document streamed through `ParseInlinesAsync` (paragraphs, lists, quotes and
 nested containers), the tokenizer stops at the closing `:::` line (an unclosed container
-runs to end of stream), and the container interrupts an open paragraph like a heading.
+runs to end of stream), and the container interrupts an open paragraph like a heading. An
+indented code block (four or more spaces) arrives as one `IndentedCodeBlock` token whose
+sub-document streams plain `Text` tokens with literal newlines kept (no inline parsing, no
+`ParagraphBlockStart`): the first four columns are removed, deeper indentation is kept, the
+trailing blank lines are dropped, and no separator whitespace follows the block.
 
 **Custom container rendering** (model decisions beyond the console, which has no container
 handling — 2026-12-06): the container is a frame-family block (recipe
@@ -231,6 +235,21 @@ then the `[id]:` marker (caret stripped, like the reference) and the raw content
 `MarkdownStyle.FootnoteColor` (console Pink1 → light-theme violet). The definition sets the pending block separation itself, because the
 tokenizer's newlines around definitions are not reliable separators (consecutive
 definitions have none).
+
+**Indented code rendering** (model decisions beyond the console — 2026-12-06): the block
+renders as a pre block — monospace runs in the body color on a light gray band
+(`MarkdownStyle.CodeBlockBackground`, GitHub's code tint #F6F8FA; the band's accent falls
+back to the background, so the box has no edge bar) with the content inset 8 pt. No bar
+and no `code:` label (the console's label and code border are terminal artifacts; a
+rendered view does not need to announce the region; the band is this renderer's addition —
+the user's request, the console's code region has no background). The recipe
+(`Blocks/IndentedCodeBlock.cs`) declares the banded frame — which also makes Commit finish
+the block's final line (the code's last line may lack its trailing newline) — and sets the
+pending block separation itself; the separation blank lines are emitted at the parent,
+outside the frame, so the band covers exactly the code lines. Pre semantics: the sink
+preserves the leading spaces of monospace runs — the line-start strip applies to
+proportional text only, because in code a leading space is content.
+
 A document token dump is available from the probe project
 `C:\Users\colin\.alta\scratchpad\ntokenizers-probe`
 (`dotnet run -- <doc.md>` → `%TEMP\ntokenizers_stream_dump.txt`).
@@ -253,9 +272,12 @@ recipe owns three things:
 Recipes so far: `QuoteBlock` (bar frame), `ListBlock` (marker gutter — the fixed cell
 and its gap are measured at the sink, because only the layout pass knows the font metrics;
 no bar level), `HeadingBlock` (a frame that carries only a text scale — no prefix, no
-bar: the console's bigger heading text, ratios in `MarkdownStyle`) and
+bar: the console's bigger heading text, ratios in `MarkdownStyle`),
 `CustomContainerBlock` (the quote's frame plus a band — background + accent colors from
-`MarkdownStyle.CustomContainerPalettes`; no bar level). Model decision beyond
+`MarkdownStyle.CustomContainerPalettes`; no bar level) and `IndentedCodeBlock` (a banded
+frame — the gray code background + 8 pt inset, no bar — plus the preformatted content
+state on the context).
+Model decision beyond
 the console (2026-12-05): every heading level renders bold, and the console's `FinalizeHeading`
 separator line (`=`/`-`) and its level-1 `"** "` text decoration are deliberately not
 ported — the size scale plus the bold weight carry the heading. Heading lines also declare
