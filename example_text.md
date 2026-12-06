@@ -54,5 +54,14 @@ Inline decorations: water is H~2~O, the 14^th^ century brought ++new++ ideas, ==
 >
 > 1. The first quoted item, with *emphasis* and enough text to wrap on the quoted width.
 > 2. The second quoted item.
+>    - A nested bullet continues the quoted item.
+>    - Another one, so the list keeps one continuous bar.
+> 3. Back to the outer list level inside the quote.
+
+> A quote with code:
+>
+> ```
+> this is code inside a blockquote
+> ```
 
 This is the end.

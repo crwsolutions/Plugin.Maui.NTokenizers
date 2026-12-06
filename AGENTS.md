@@ -12,7 +12,7 @@ This file is the architecture map for agents working in this repo.
   (`StreamingSimulator`) to simulate AI streaming. Registers Fira Code / JetBrains Mono
   through `ConfigureFonts` and exercises the view's `Font`/`MonospaceFont` properties
   with a toolbar toggle.
-- Solution: `Plugin.Maui.NTokenizers.slnx`. Both projects reference `NTokenizers` 9.0.0.
+- Solution: `Plugin.Maui.NTokenizers.slnx`. Both projects reference `NTokenizers` 10.0.0-local.2 (local build; the 10.0.0 fix delivers a quoted list as one `Blockquote` token — see the stream quirks below).
 - Console reference — the **source of truth for layout semantics**, do not modify:
   `C:\Users\colin\source\repos\crwsolutions\NTokenizers.Extensions.Spectre.Console`.
   Its `Writers/MarkdownStream.cs` + `MarkdownBlockContext` (ANSI backend) is the
@@ -166,14 +166,16 @@ fall into its `default` case (skipped today):
 - [x] `ParagraphBlockEnd` — paragraph state (closes it, sets the pending break)
 - [ ] `IndentedCodeBlock`
 
-Quirks observed in the 9.0.0 stream: a fenced code block arrives as a `CodeBlock`
-container with metadata (still skipped — the default case); an inline code span
-arrives as a `CodeInline` with the raw code text (no backticks) inside a paragraph;
-a list inside a blockquote is split per line — each `> - item` / `> 1. item` line
-arrives as its own `Blockquote` token holding a single-item list (the console
-consumes the same stream, so both backends render the split identically); a list
-item inside a quote streams inline-only (no `ParagraphBlockStart`/`End`), so its
-context opens the paragraph lazily and never gets a nested-list continuation.
+Quirks observed in the stream (NTokenizers 10.0.0-local.2): a fenced code block arrives
+as a `CodeBlock` container with metadata (still skipped — the default case); an inline
+code span arrives as a `CodeInline` with the raw code text (no backticks) inside a
+paragraph. A list inside a blockquote used to be split per line into consecutive
+single-item `Blockquote` tokens (NTokenizers ≤ 9.0.0 — one token per `> item` line,
+items streaming inline-only without a nested-list continuation); 10.0.0-local.2 fixes
+it: the whole quoted block is one `Blockquote` token whose sub-document carries the
+complete `ListStart … ListEnd` structure, items paragraph-wrapped like any list item,
+nested lists inside the item's sub-parse. The console reference (≤ 9.0.0 streams)
+shows the split artifact — a blank line and a border gap per item.
 A document token dump is available from the probe project
 `C:\Users\colin\.alta\scratchpad\ntokenizers-probe`
 (`dotnet run -- <doc.md>` → `%TEMP\ntokenizers_stream_dump.txt`).

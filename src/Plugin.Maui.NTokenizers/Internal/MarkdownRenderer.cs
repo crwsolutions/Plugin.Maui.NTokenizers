@@ -228,10 +228,13 @@ internal sealed class MarkdownRenderer
     }
 
     /// <summary>
-    /// Draws the frame bars. For each depth level d, the bar spans from the first
-    /// line with BarDepth >= d to the last such line. This produces a continuous
-    /// outer bar for the full block extent and a shorter inner bar for nested
-    /// blocks (the console model: the blockquote bars).
+    /// Draws the frame bars. For each depth level d, one bar is painted per contiguous
+    /// run of lines with BarDepth >= d — not one bar spanning the whole document:
+    /// sibling blocks (separated by lower-depth lines, e.g. two blockquotes with a
+    /// section between them) each get their own extent. This produces a continuous
+    /// outer bar for the full extent of a single block and a shorter inner bar for
+    /// nested blocks (the console model: the console paints the bar per line, so
+    /// separated quotes get separated bars for free).
     /// </summary>
     private void DrawFrameBars(ICanvas canvas, IReadOnlyList<LayoutLine> lines, float scrollOffset, float top, float bottom)
     {
@@ -249,49 +252,48 @@ internal sealed class MarkdownRenderer
             }
         }
 
+        // The bar spans exactly the line boxes: from the top of the first line of a
+        // run to the bottom of its last line.
+        var lineH = (float)(style.TextSize + style.LineSpacing);
+        var barThickness = (float)style.BlockquoteBarWidth;
+        var barRadius = barThickness / 2;
+
         for (var d = 1; d <= maxDepth; d++)
         {
-            // Find the first and last line with depth >= d.
-            float firstY = 0;
-            float lastLineY = 0;
-            var found = false;
-
-            foreach (var line in lines)
+            var i = 0;
+            while (i < lines.Count)
             {
-                if (line.BarDepth >= d)
+                if (lines[i].BarDepth < d)
                 {
-                    if (!found)
-                    {
-                        firstY = line.Y;
-                        found = true;
-                    }
-                    lastLineY = line.Y;
+                    i++;
+                    continue;
                 }
+
+                // A contiguous run of depth >= d lines: one bar.
+                var firstY = lines[i].Y;
+                var lastLineY = lines[i].Y;
+                var j = i + 1;
+                while (j < lines.Count && lines[j].BarDepth >= d)
+                {
+                    lastLineY = lines[j].Y;
+                    j++;
+                }
+                i = j;
+
+                var barTop = firstY + TopPadding - scrollOffset;
+                var barBottom = lastLineY + lineH + TopPadding - scrollOffset;
+
+                // Cull.
+                if (barBottom < top - scrollOffset || barTop > bottom - scrollOffset)
+                {
+                    continue;
+                }
+
+                // Rounded ends via FillRoundedRectangle (radius = half the thickness).
+                var barX = ContentX(d - 1);
+                canvas.FillColor = style.BlockquoteBar;
+                canvas.FillRoundedRectangle(barX, barTop, barThickness, barBottom - barTop, barRadius);
             }
-
-            if (!found)
-            {
-                continue;
-            }
-
-            // The bar spans exactly the line boxes: from the top of the
-            // first line to the bottom of the last line.
-            var lineH = (float)(style.TextSize + style.LineSpacing);
-            var barTop = firstY + TopPadding - scrollOffset;
-            var barBottom = lastLineY + lineH + TopPadding - scrollOffset;
-
-            // Cull.
-            if (barBottom < top - scrollOffset || barTop > bottom - scrollOffset)
-            {
-                continue;
-            }
-
-            // Rounded ends via FillRoundedRectangle (radius = half the thickness).
-            var barX = ContentX(d - 1);
-            var barThickness = (float)style.BlockquoteBarWidth;
-            var barRadius = barThickness / 2;
-            canvas.FillColor = style.BlockquoteBar;
-            canvas.FillRoundedRectangle(barX, barTop, barThickness, barBottom - barTop, barRadius);
         }
     }
 
