@@ -12,7 +12,7 @@ This file is the architecture map for agents working in this repo.
   (`StreamingSimulator`) to simulate AI streaming. Registers Fira Code / JetBrains Mono
   through `ConfigureFonts` and exercises the view's `Font`/`MonospaceFont` properties
   with a toolbar toggle.
-- Solution: `Plugin.Maui.NTokenizers.slnx`. Both projects reference `NTokenizers` 10.0.0-local.2 (local build; the 10.0.0 fix delivers a quoted list as one `Blockquote` token — see the stream quirks below).
+- Solution: `Plugin.Maui.NTokenizers.slnx`. Both projects reference `NTokenizers` 10.0.0-local.4 (local build; 10.0.0 delivers a quoted list as one `Blockquote` token, local.3 adds the typographic-replacement emission, and local.4 adds `EmojiMetadata.TryGetUnicode` — see the stream quirks below).
 - Console reference — the **source of truth for layout semantics**, do not modify:
   `C:\Users\colin\source\repos\crwsolutions\NTokenizers.Extensions.Spectre.Console`.
   Its `Writers/MarkdownStream.cs` + `MarkdownBlockContext` (ANSI backend) is the
@@ -133,7 +133,7 @@ fall into its `default` case (skipped today):
 - [x] `BoldItalic`
 - [x] `Heading` (+`HeadingMetadata`)
 - [x] `HorizontalRule`
-- [ ] `TypographicReplacement`
+- [x] `TypographicReplacement`
 - [x] `Blockquote` — sub-document via `BlockquoteMetadata.ParseInlinesAsync` (nesting)
 - [x] `UnorderedListItem` — item sub-document with a marker-gutter frame (list recipe)
 - [x] `OrderedListItem` — item sub-document with a marker-gutter frame (list recipe)
@@ -149,7 +149,7 @@ fall into its `default` case (skipped today):
 - [ ] `TableAlignments`
 - [ ] `Link`
 - [ ] `Image`
-- [ ] `Emoji`
+- [x] `Emoji`
 - [x] `Subscript` — smaller font (70%), positioned 2px below baseline using DWrite metrics
 - [x] `Superscript` — smaller font (70%), positioned 6px above baseline using DWrite metrics
 - [x] `InsertedText` — green color styling
@@ -166,10 +166,18 @@ fall into its `default` case (skipped today):
 - [x] `ParagraphBlockEnd` — paragraph state (closes it, sets the pending break)
 - [ ] `IndentedCodeBlock`
 
-Quirks observed in the stream (NTokenizers 10.0.0-local.2): a fenced code block arrives
+Quirks observed in the stream (NTokenizers 10.0.0-local.4): a fenced code block arrives
 as a `CodeBlock` container with metadata (still skipped — the default case); an inline
 code span arrives as a `CodeInline` with the raw code text (no backticks) inside a
-paragraph. A list inside a blockquote used to be split per line into consecutive
+paragraph. `TypographicReplacement` was documented but never emitted until 10.0.0-local.3
+(NTokenizers #75); its emission is limited to that issue's table — `(c)`/`(C)`→©,
+`(r)`/`(R)`→®, `(tm)`/`(TM)`→™, `(p)`/`(P)`→§, `+-`→± — with the replacement character as
+the token value; ellipses, exclamation/question runs, dashes and smart-quotes stay plain
+`Text`. An emoji shortcode arrives as an `Emoji`
+token whose value is the bare name without the `:` markers; `:name:` inside inline code
+stays `CodeInline`. `EmojiMetadata.TryGetUnicode` resolves a partial popular-shortcode
+registry (~240 names) to the emoji character — well-known names like `alien`/`ok_hand`
+resolve, `avocado` does not — so the renderer keeps the `:name:` text fallback. A list inside a blockquote used to be split per line into consecutive
 single-item `Blockquote` tokens (NTokenizers ≤ 9.0.0 — one token per `> item` line,
 items streaming inline-only without a nested-list continuation); 10.0.0-local.2 fixes
 it: the whole quoted block is one `Blockquote` token whose sub-document carries the

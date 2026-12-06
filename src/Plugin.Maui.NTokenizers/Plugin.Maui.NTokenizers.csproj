@@ -21,7 +21,7 @@
 
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
-		<PackageReference Include="NTokenizers" Version="10.0.0-local.2" />
+		<PackageReference Include="NTokenizers" Version="10.0.0-local.4" />
 	</ItemGroup>
 
 </Project>

@@ -1,4 +1,5 @@
 using NTokenizers.Markdown;
+using NTokenizers.Markdown.Metadata;
 using Plugin.Maui.NTokenizers.Internal.SharedCore.Blocks;
 
 namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
@@ -217,7 +218,8 @@ internal sealed class SharedCoreContext
             case MarkdownTokenType.BoldItalic:
             // The remaining inline decorations (console: the default case writes the value
             // with the token's style): strikethrough, subscript/superscript, inserted and
-            // marked text. The token value is the content only — no markers. The paint
+            // marked text, and typographic replacement — whose value is already the
+            // replacement character (©, ®, ™, §, ±), no markers. The paint
             // decoration (strike line, sub/sup shift, mark band) comes from the style table;
             // no MAUI canvas backend renders the attributed-text sub/sup attributes
             // (W2DCanvas.DrawText is unimplemented), so the renderer draws them itself.
@@ -226,6 +228,7 @@ internal sealed class SharedCoreContext
             case MarkdownTokenType.Superscript:
             case MarkdownTokenType.InsertedText:
             case MarkdownTokenType.MarkedText:
+            case MarkdownTokenType.TypographicReplacement:
                 if (string.IsNullOrEmpty(token.Value))
                 {
                     break;
@@ -233,6 +236,24 @@ internal sealed class SharedCoreContext
 
                 var (inlineStyle, inlineWeight, inlineColor) = style.GetStyle(token.TokenType);
                 writer.Write(token.Value, inlineStyle, inlineWeight, inlineColor, monospace: false, decoration: style.GetDecoration(token.TokenType));
+                break;
+
+            case MarkdownTokenType.Emoji:
+                // The token value is the shortcode name without the ':' markers
+                // (EmojiMetadata.Name). A name the registry knows resolves to its
+                // emoji character (EmojiMetadata.TryGetUnicode — a popular-shortcode
+                // table, like the ToHtml writer); unknown names fall back to the
+                // :name: shortcode text (console: MarkdownEmojiWriter).
+                if (string.IsNullOrEmpty(token.Value))
+                {
+                    break;
+                }
+
+                var emojiText = token.Metadata is EmojiMetadata emojiMeta && emojiMeta.TryGetUnicode(out var emoji)
+                    ? emoji
+                    : $":{token.Value}:";
+                var (emojiStyle, emojiWeight, emojiColor) = style.GetStyle(MarkdownTokenType.Emoji);
+                writer.Write(emojiText, emojiStyle, emojiWeight, emojiColor, monospace: false);
                 break;
 
             case MarkdownTokenType.CodeInline:

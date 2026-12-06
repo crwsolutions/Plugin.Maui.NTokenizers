@@ -43,9 +43,14 @@ public sealed class MarkdownStyle
             // terminal colors do not carry over (Superscript White on a dark background,
             // MarkedText Yellow as a foreground); these are the light-theme equivalents.
             [MarkdownTokenType.Strikethrough] = (FontStyleType.Normal, FontWeights.Normal, Colors.Grey),
+            // Typographic replacement (console: MarkdownStyles.TypographicReplacement is Grey).
+            [MarkdownTokenType.TypographicReplacement] = (FontStyleType.Normal, FontWeights.Normal, Colors.Grey),
             [MarkdownTokenType.InsertedText] = (FontStyleType.Normal, FontWeights.Normal, Colors.Green),
             [MarkdownTokenType.Subscript] = (FontStyleType.Normal, FontWeights.Normal, Colors.DimGray),
             [MarkdownTokenType.Superscript] = (FontStyleType.Normal, FontWeights.Normal, Colors.DimGray),
+            // Emoji (console: MarkdownStyles.Emoji is a terminal Yellow; the light-theme
+            // equivalent keeps the warm accent on white).
+            [MarkdownTokenType.Emoji] = (FontStyleType.Normal, FontWeights.Normal, Colors.DarkGoldenrod),
         };
 
         inlineDecorations = new Dictionary<MarkdownTokenType, SharedCoreDecoration>

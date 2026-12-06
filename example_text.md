@@ -24,6 +24,10 @@ Typeface: the body runs in the proportional font, while `this text runs in the m
 
 Inline decorations: water is H~2~O, the 14^th^ century brought ++new++ ideas, ==marked passages== stand out, and ~~struck~~ words are gone.
 
+Emojis render as real glyphs when the registry knows them — :alien: and :ok_hand: do — and fall back to their shortcode text otherwise, like :avocado:.
+
+Typographic replacements arrive pre-replaced: (c) turns into ©, (r) into ®, (tm) into ™, (p) into §, and +- into ± — while (x) stays just text.
+
 1. **Bold** opening. The first ordered item carries a sentence long enough to wrap across several lines, with *italic emphasis* in the middle and a little `inline code` near the end, so the mixed-font runs share the same baseline.
 2. Second item, short.
    - A nested unordered item continues the ordered one, with its own *emphasis* and a sentence that wraps on the narrower gutter.
