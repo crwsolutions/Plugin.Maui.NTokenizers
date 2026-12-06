@@ -43,6 +43,13 @@ internal sealed class LayoutLine
     /// available width, centered in the line box, instead of text.
     /// </summary>
     public bool IsRule { get; set; }
+
+    /// <summary>
+    /// The capped width of a rule line (the footnote separator), stamped by the sink
+    /// against the pass width; 0 (the default) means the rule spans the full available
+    /// width and the renderer derives it from the view width.
+    /// </summary>
+    public float RuleWidth { get; set; }
 }
 
 /// <summary>A run of text with a specific style on a layout line.</summary>

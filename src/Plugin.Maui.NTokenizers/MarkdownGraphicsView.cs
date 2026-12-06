@@ -407,7 +407,7 @@ public class MarkdownGraphicsView : GraphicsView
                 _sink.BlankLine();
                 break;
             case SharedCoreOp.HorizontalRule:
-                _sink.HorizontalRule();
+                _sink.HorizontalRule(op.RuleMaxWidth);
                 break;
             case SharedCoreOp.EnsureNewLine:
                 _sink.EnsureNewLine();

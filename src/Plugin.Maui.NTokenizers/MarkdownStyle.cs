@@ -32,6 +32,9 @@ public sealed class MarkdownStyle
         Heading1Scale = 1.6;               // Text-size ratio of level-1 headings (console: Level1 renders biggest).
         Heading2To4Scale = 1.35;           // Text-size ratio of level 2-4 headings (console: Level2To4).
         Heading5AndAboveScale = 1.1;       // Text-size ratio of level 5+ headings (console: Level5AndAbove).
+        FootnoteColor = Colors.MediumVioletRed; // Footnote reference and definition color (console: Pink1).
+        FootnoteRuleWidth = 250;           // Max width of the short rule above a footnote definition (points).
+        FootnoteRuleThickness = 1.5;       // Thickness of that rule (points) — thinner than the blockquote bar.
 
         inlineStyles = new Dictionary<MarkdownTokenType, (FontStyleType, int, Color)>
         {
@@ -51,6 +54,10 @@ public sealed class MarkdownStyle
             // Emoji (console: MarkdownStyles.Emoji is a terminal Yellow; the light-theme
             // equivalent keeps the warm accent on white).
             [MarkdownTokenType.Emoji] = (FontStyleType.Normal, FontWeights.Normal, Colors.DarkGoldenrod),
+            // Footnote reference and definition (console: MarkdownStyles.FootnoteReference /
+            // FootnoteDefinition are Pink1; the light-theme equivalent keeps a violet accent).
+            [MarkdownTokenType.FootnoteReference] = (FontStyleType.Normal, FontWeights.Normal, FootnoteColor),
+            [MarkdownTokenType.FootnoteDefinition] = (FontStyleType.Normal, FontWeights.Normal, FootnoteColor),
         };
 
         inlineDecorations = new Dictionary<MarkdownTokenType, SharedCoreDecoration>
@@ -120,6 +127,22 @@ public sealed class MarkdownStyle
 
     /// <summary>Text-size ratio of level 5+ headings (see <see cref="Heading1Scale"/>).</summary>
     public double Heading5AndAboveScale { get; set; }
+
+    /// <summary>Color of footnote references (<c>[id]</c>) and footnote definitions.
+    /// The console reference styles both Pink1; this violet is the light-theme equivalent
+    /// (model decision — see AGENTS.md).</summary>
+    public Color FootnoteColor { get; set; }
+
+    /// <summary>Maximum width (points) of the short rule painted above a footnote
+    /// definition — the GitHub-style footnote separator, capped so it reads as a marker
+    /// of the definition rather than a full-width rule. The rule never exceeds the
+    /// available width. Model decision — see AGENTS.md.</summary>
+    public double FootnoteRuleWidth { get; set; }
+
+    /// <summary>Thickness (points) of the short rule above a footnote definition —
+    /// thinner than the blockquote bar and the full-width horizontal rules, so the
+    /// separator reads as a quiet marker. Model decision — see AGENTS.md.</summary>
+    public double FootnoteRuleThickness { get; set; }
 
     /// <summary>Returns the inline style for a token type; unknown types fall back to plain text.</summary>
     public (FontStyleType Style, int Weight, Color Color) GetStyle(MarkdownTokenType type)

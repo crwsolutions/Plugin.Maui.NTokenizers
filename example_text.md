@@ -68,4 +68,8 @@ Typographic replacements arrive pre-replaced: (c) turns into ©, (r) into ®, (t
 > this is code inside a blockquote
 > ```
 
+Footnotes: see the note[^demo] for details — the reference renders as superscript text.
+
+[^demo]: A footnote definition renders under a short rule, in the footnote color, and its content can span multiple lines.
+
 This is the end.

@@ -12,7 +12,7 @@ This file is the architecture map for agents working in this repo.
   (`StreamingSimulator`) to simulate AI streaming. Registers Fira Code / JetBrains Mono
   through `ConfigureFonts` and exercises the view's `Font`/`MonospaceFont` properties
   with a toolbar toggle.
-- Solution: `Plugin.Maui.NTokenizers.slnx`. Both projects reference `NTokenizers` 10.0.0-local.4 (local build; 10.0.0 delivers a quoted list as one `Blockquote` token, local.3 adds the typographic-replacement emission, and local.4 adds `EmojiMetadata.TryGetUnicode` — see the stream quirks below).
+- Solution: `Plugin.Maui.NTokenizers.slnx`. Both projects reference `NTokenizers` 10.0.0-local.5 (local build; 10.0.0 delivers a quoted list as one `Blockquote` token, local.3 adds the typographic-replacement emission, local.4 adds `EmojiMetadata.TryGetUnicode`, and local.5 adds the footnote tokens — see the stream quirks below).
 - Console reference — the **source of truth for layout semantics**, do not modify:
   `C:\Users\colin\source\repos\crwsolutions\NTokenizers.Extensions.Spectre.Console`.
   Its `Writers/MarkdownStream.cs` + `MarkdownBlockContext` (ANSI backend) is the
@@ -155,15 +155,15 @@ fall into its `default` case (skipped today):
 - [x] `InsertedText` — green color styling
 - [x] `MarkedText` — bright yellow highlight band (#FFE600), 6px extended bottom
 - [x] `Strikethrough` — grey strike line at mid-x-height using font ascent metrics
-- [ ] `FootnoteReference`
-- [ ] `FootnoteDefinition`
+- [x] `FootnoteReference`
+- [x] `FootnoteDefinition`
 - [ ] `CustomContainer`
 - [ ] `HtmlTag`
 - [x] `ParagraphBlockStart` — paragraph state (opens the paragraph)
 - [x] `ParagraphBlockEnd` — paragraph state (closes it, sets the pending break)
 - [ ] `IndentedCodeBlock`
 
-Quirks observed in the stream (NTokenizers 10.0.0-local.4): a fenced code block arrives
+Quirks observed in the stream (NTokenizers 10.0.0-local.5): a fenced code block arrives
 as a `CodeBlock` container with metadata (still skipped — the default case); an inline
 code span arrives as a `CodeInline` with the raw code text (no backticks) inside a
 paragraph. `TypographicReplacement` was documented but never emitted until 10.0.0-local.3
@@ -181,6 +181,27 @@ it: the whole quoted block is one `Blockquote` token whose sub-document carries 
 complete `ListStart … ListEnd` structure, items paragraph-wrapped like any list item,
 nested lists inside the item's sub-parse. The console reference (≤ 9.0.0 streams)
 shows the split artifact — a blank line and a border gap per item.
+A footnote reference (10.0.0-local.5) arrives as a `FootnoteReference` token inline in
+the paragraph, its value the identifier without the `[^ ]` markers (also in
+`FootnoteMetadata.Id`). A footnote definition arrives as one line-start
+`FootnoteDefinition` token — not paragraph-wrapped — whose value is the raw content:
+multi-line (newlines kept), not re-parsed, so inline markup inside stays literal;
+consecutive definitions arrive without separator whitespace between them, and inside a
+blockquote the quote markers are stripped from the content.
+
+**Footnote rendering** (model decisions beyond the console, 2026-12-06 — the console has
+no dedicated footnote handling, only Pink1 styles): a reference renders the bracketed id
+`[id]` as a superscript run — the caret is stripped from the source notation (the console's
+`MarkdownFootnoteWriter` keeps the `[^id]` text; both the caret-free notation and the
+superscript paint are this renderer's — a reference is a marker, not body text). A
+definition renders as a block: a short rule above it (the GitHub-style footnote separator:
+width capped by `MarkdownStyle.FootnoteRuleWidth`, default 250 pt, clamped by the sink to
+the available content area; thickness `MarkdownStyle.FootnoteRuleThickness`, default 1.5 pt —
+thinner than the blockquote bar; the horizontal-rule op carries the cap, 0 = full width),
+then the `[id]:` marker (caret stripped, like the reference) and the raw content in
+`MarkdownStyle.FootnoteColor` (console Pink1 → light-theme violet). The definition sets the pending block separation itself, because the
+tokenizer's newlines around definitions are not reliable separators (consecutive
+definitions have none).
 A document token dump is available from the probe project
 `C:\Users\colin\.alta\scratchpad\ntokenizers-probe`
 (`dotnet run -- <doc.md>` → `%TEMP\ntokenizers_stream_dump.txt`).

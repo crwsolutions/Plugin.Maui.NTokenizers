@@ -71,8 +71,15 @@ internal sealed class MarkdownRenderer
             if (line.IsRule)
             {
                 var ruleX = line.ContentX;
-                var ruleWidth = MathF.Max(1, viewWidth - ruleX);
-                var thickness = (float)style.BlockquoteBarWidth;
+                // A capped rule (the footnote separator) carries the width the sink
+                // stamped against the pass width and paints thinner than the body
+                // rules; an uncapped rule (---) spans the full content area at the
+                // blockquote-bar thickness, as before.
+                var capped = line.RuleWidth > 0;
+                var thickness = capped ? (float)style.FootnoteRuleThickness : (float)style.BlockquoteBarWidth;
+                var ruleWidth = capped
+                    ? MathF.Max(thickness * 2, line.RuleWidth)
+                    : MathF.Max(1, viewWidth - ruleX);
                 var radius = thickness / 2;
                 // Center the bar in the opening between the surrounding content: the
                 // nearest non-blank line above (its box bottom) and the nearest

@@ -65,9 +65,10 @@ internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel,
 
 /// <summary>
 /// One <see cref="SharedCoreOp"/> with its payload. <see cref="Text"/>, <see cref="FontStyle"/>,
-/// <see cref="Weight"/>, <see cref="Color"/>, <see cref="Monospace"/>, <see cref="Decoration"/>
-/// and <see cref="Frame"/> carry meaning only for <see cref="SharedCoreOp.Write"/> and
-/// <see cref="SharedCoreOp.PushFrame"/> respectively.
+/// <see cref="Weight"/>, <see cref="Color"/>, <see cref="Monospace"/> and <see cref="Decoration"/>
+/// carry meaning only for <see cref="SharedCoreOp.Write"/>, <see cref="Frame"/> for
+/// <see cref="SharedCoreOp.PushFrame"/> and <see cref="RuleMaxWidth"/> for
+/// <see cref="SharedCoreOp.HorizontalRule"/>.
 /// </summary>
 internal sealed record SharedCoreWriteOp(
     SharedCoreOp Op,
@@ -77,7 +78,8 @@ internal sealed record SharedCoreWriteOp(
     Color Color,
     bool Monospace,
     SharedCoreDecoration Decoration = SharedCoreDecoration.None,
-    FrameSpec Frame = default);
+    FrameSpec Frame = default,
+    float RuleMaxWidth = 0f);
 
 /// <summary>
 /// The core's output contract. A block context (the parse thread) writes to it; a backend
@@ -105,8 +107,12 @@ internal interface ISharedCoreWriter
     /// <summary>Emits a line that carries only the left side (block separation).</summary>
     void BlankLine();
 
-    /// <summary>Emits the horizontal-rule line across the available width (console: a run of '─').</summary>
-    void HorizontalRule();
+    /// <summary>
+    /// Emits the horizontal-rule line across the available width (console: a run of '─').
+    /// A positive <paramref name="maxWidth"/> caps the rule's width — the footnote
+    /// separator is a short rule, not the full width.
+    /// </summary>
+    void HorizontalRule(float maxWidth = 0f);
 
     /// <summary>Ends the final line of a block.</summary>
     void FinishLine();

@@ -40,7 +40,7 @@ internal sealed class SharedCoreOpQueue : ISharedCoreWriter
 
     public void BlankLine() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.BlankLine, string.Empty, FontStyleType.Normal, 0, Colors.Black, false));
 
-    public void HorizontalRule() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.HorizontalRule, string.Empty, FontStyleType.Normal, 0, Colors.Black, false));
+    public void HorizontalRule(float maxWidth = 0f) => Enqueue(new SharedCoreWriteOp(SharedCoreOp.HorizontalRule, string.Empty, FontStyleType.Normal, 0, Colors.Black, false, RuleMaxWidth: maxWidth));
 
     public void FinishLine() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.FinishLine, string.Empty, FontStyleType.Normal, 0, Colors.Black, false));
 

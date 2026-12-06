@@ -23,9 +23,9 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 /// (it does at a blockquote's true end), the uniform separation still holds — the blank
 /// line comes from the pending break, deterministically.
 ///
-/// Currently handled: paragraphs, blockquotes, lists, inline code and headings; the
-/// other blocks (fenced code, table) are skipped in the default case until they join
-/// the core.
+/// Currently handled: paragraphs, blockquotes, lists, headings, the inline decorations,
+/// inline code and footnotes; the other blocks (fenced code, table) are skipped in the
+/// default case until they join the core.
 /// </summary>
 internal sealed class SharedCoreContext
 {
@@ -267,6 +267,43 @@ internal sealed class SharedCoreContext
 
                 var (codeStyle, codeWeight, codeColor) = style.GetStyle(MarkdownTokenType.Text);
                 writer.Write(token.Value, codeStyle, codeWeight, codeColor, monospace: true);
+                break;
+
+            case MarkdownTokenType.FootnoteReference:
+                // The inline reference: the value (and the metadata id) is the identifier
+                // without the '[^ ]' markers — the caret never reaches this renderer. It
+                // renders as the bracketed id '[id]', as a superscript run: a reference is
+                // a marker, not body text (model decision — the console's
+                // MarkdownFootnoteWriter keeps the '[^id]' text and cannot shift; both the
+                // caret-free notation and the superscript paint are this renderer's).
+                if (token.Metadata is not FootnoteMetadata footnoteRefMeta)
+                {
+                    break;
+                }
+
+                var (fnRefStyle, fnRefWeight, fnRefColor) = style.GetStyle(MarkdownTokenType.FootnoteReference);
+                writer.Write($"[{footnoteRefMeta.Id}]", fnRefStyle, fnRefWeight, fnRefColor, monospace: false, decoration: SharedCoreDecoration.Superscript);
+                break;
+
+            case MarkdownTokenType.FootnoteDefinition:
+                // The definition arrives as one raw token: the value is the content as
+                // written (multi-line, not re-parsed — inline markup inside stays literal).
+                // It renders as a block: a short rule above (the GitHub-style footnote
+                // separator, width capped by the style), then the '[id]:' marker (caret
+                // stripped, like the reference) and the content in the footnote color. The
+                // definition sets the separation that follows it — consecutive definitions
+                // arrive without separator whitespace between them, so the tokenizer's
+                // newlines cannot be relied on (deterministic separation, the console model).
+                if (token.Metadata is not FootnoteMetadata footnoteMeta)
+                {
+                    break;
+                }
+
+                writer.HorizontalRule((float)style.FootnoteRuleWidth);
+                var (fnStyle, fnWeight, fnColor) = style.GetStyle(MarkdownTokenType.FootnoteDefinition);
+                writer.Write($"[{footnoteMeta.Id}]: {token.Value}", fnStyle, fnWeight, fnColor, monospace: false);
+                writer.FinishLine();
+                pendingBlockBreak = true;
                 break;
 
             case MarkdownTokenType.HorizontalRule:

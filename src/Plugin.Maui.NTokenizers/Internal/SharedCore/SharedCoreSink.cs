@@ -307,13 +307,20 @@ internal sealed class SharedCoreSink
     /// Emits the horizontal-rule line (console: a run of '─' across the available width).
     /// The rule is geometry, not text: the line carries no segments and the renderer paints
     /// one hairline across it. It spans the content area — from the composed left side to
-    /// the pass width — exactly like the console's AvailableWidth.
+    /// the pass width — exactly like the console's AvailableWidth. A positive
+    /// <paramref name="maxWidth"/> caps the rule (the footnote separator: a short rule,
+    /// not the full width); the capped width is applied against the pass width and stamped
+    /// on the line, so the renderer needs no width knowledge of its own.
     /// </summary>
-    public void HorizontalRule()
+    public void HorizontalRule(float maxWidth = 0f)
     {
         EndLine();
         StartLine();
         _lines[^1].IsRule = true;
+        if (maxWidth > 0f)
+        {
+            _lines[^1].RuleWidth = MathF.Min(maxWidth, _width - _lines[^1].ContentX);
+        }
         EndLine();
     }
 
