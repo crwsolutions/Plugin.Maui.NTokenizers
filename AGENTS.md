@@ -157,9 +157,6 @@ fall into its `default` case (skipped today):
 - [x] `Strikethrough` — grey strike line at mid-x-height using font ascent metrics
 - [ ] `FootnoteReference`
 - [ ] `FootnoteDefinition`
-- [ ] `DefinitionTerm`
-- [ ] `DefinitionDescription`
-- [ ] `Abbreviation`
 - [ ] `CustomContainer`
 - [ ] `HtmlTag`
 - [x] `ParagraphBlockStart` — paragraph state (opens the paragraph)
