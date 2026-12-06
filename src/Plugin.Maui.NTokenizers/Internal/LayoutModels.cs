@@ -50,6 +50,32 @@ internal sealed class LayoutLine
     /// width and the renderer derives it from the view width.
     /// </summary>
     public float RuleWidth { get; set; }
+
+    /// <summary>
+    /// The bands stamped onto the line from the active band-declaring frames, outermost
+    /// first: the renderer paints one straight-edged rectangle per contiguous run of
+    /// lines per band level (an inner band's run sits inside its parent's, so nesting
+    /// composes). Empty for lines without an active band frame.
+    /// </summary>
+    public List<LineBand> Bands { get; } = new();
+}
+
+/// <summary>
+/// One background band stamped onto a layout line by the sink: the light background
+/// painted from <see cref="X"/> across the remaining width, with the accent bar at
+/// <see cref="X"/>. A stamped fact of the line — the renderer derives no geometry of
+/// its own.
+/// </summary>
+internal sealed class LineBand
+{
+    /// <summary>X offset of the band's left edge (the composed prefix width before the band frame).</summary>
+    public float X;
+
+    /// <summary>The light background tint.</summary>
+    public Microsoft.Maui.Graphics.Color Background = Microsoft.Maui.Graphics.Colors.White;
+
+    /// <summary>The accent bar color at the band's left edge.</summary>
+    public Microsoft.Maui.Graphics.Color Accent = Microsoft.Maui.Graphics.Colors.Black;
 }
 
 /// <summary>A run of text with a specific style on a layout line.</summary>

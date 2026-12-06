@@ -23,9 +23,9 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 /// (it does at a blockquote's true end), the uniform separation still holds — the blank
 /// line comes from the pending break, deterministically.
 ///
-/// Currently handled: paragraphs, blockquotes, lists, headings, the inline decorations,
-/// inline code and footnotes; the other blocks (fenced code, table) are skipped in the
-/// default case until they join the core.
+/// Currently handled: paragraphs, blockquotes, lists, headings, custom containers, the
+/// inline decorations, inline code and footnotes; the other blocks (fenced code, table)
+/// are skipped in the default case until they join the core.
 /// </summary>
 internal sealed class SharedCoreContext
 {
@@ -323,6 +323,10 @@ internal sealed class SharedCoreContext
 
             case MarkdownTokenType.Heading:
                 await Blocks.HeadingBlock.WriteAsync(this, token);
+                break;
+
+            case MarkdownTokenType.CustomContainer:
+                await CustomContainerBlock.WriteAsync(this, token);
                 break;
 
             case MarkdownTokenType.UnorderedListItem:

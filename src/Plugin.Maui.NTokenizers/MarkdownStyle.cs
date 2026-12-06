@@ -36,6 +36,23 @@ public sealed class MarkdownStyle
         FootnoteRuleWidth = 250;           // Max width of the short rule above a footnote definition (points).
         FootnoteRuleThickness = 1.5;       // Thickness of that rule (points) — thinner than the blockquote bar.
 
+        // The custom-container palettes (model decision beyond the console, which has no
+        // container handling): the built-in set mirrors the NTokenizers ToHtml callout
+        // palette (the GitHub light colors), so both renderers agree per name.
+        CustomContainerPalettes = new Dictionary<string, CustomContainerPalette>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["note"] = new(Color.FromRgb(0x09, 0x69, 0xDA), Color.FromRgb(0xDD, 0xF4, 0xFF)),
+            ["info"] = new(Color.FromRgb(0x09, 0x69, 0xDA), Color.FromRgb(0xDD, 0xF4, 0xFF)),
+            ["tip"] = new(Color.FromRgb(0x1A, 0x7F, 0x3D), Color.FromRgb(0xDA, 0xFB, 0xE1)),
+            ["hint"] = new(Color.FromRgb(0x1A, 0x7F, 0x3D), Color.FromRgb(0xDA, 0xFB, 0xE1)),
+            ["important"] = new(Color.FromRgb(0x82, 0x50, 0xDF), Color.FromRgb(0xFB, 0xEF, 0xFF)),
+            ["warning"] = new(Color.FromRgb(0x9A, 0x67, 0x00), Color.FromRgb(0xFF, 0xF8, 0xC5)),
+            ["caution"] = new(Color.FromRgb(0x9A, 0x67, 0x00), Color.FromRgb(0xFF, 0xF8, 0xC5)),
+            ["danger"] = new(Color.FromRgb(0xCF, 0x22, 0x2E), Color.FromRgb(0xFF, 0xEB, 0xE9)),
+            ["error"] = new(Color.FromRgb(0xCF, 0x22, 0x2E), Color.FromRgb(0xFF, 0xEB, 0xE9)),
+        };
+        DefaultCustomContainerPalette = new(Color.FromRgb(0xD0, 0xD7, 0xDE), Color.FromRgb(0xF6, 0xF8, 0xFA));
+
         inlineStyles = new Dictionary<MarkdownTokenType, (FontStyleType, int, Color)>
         {
             [MarkdownTokenType.Text] = (FontStyleType.Normal, FontWeights.Normal, Colors.Black),
@@ -143,6 +160,29 @@ public sealed class MarkdownStyle
     /// thinner than the blockquote bar and the full-width horizontal rules, so the
     /// separator reads as a quiet marker. Model decision — see AGENTS.md.</summary>
     public double FootnoteRuleThickness { get; set; }
+
+    /// <summary>
+    /// The palettes the custom containers (<c>::: name</c>) paint with, keyed by the
+    /// container name — the lookup is case-insensitive. The built-in set mirrors the
+    /// NTokenizers ToHtml callout palette (the GitHub light colors): note/info, tip/hint,
+    /// important, warning/caution and danger/error. Apps can add or replace entries
+    /// before the document renders.
+    /// </summary>
+    public IDictionary<string, CustomContainerPalette> CustomContainerPalettes { get; }
+
+    /// <summary>
+    /// The palette a container name the <see cref="CustomContainerPalettes"/> dictionary
+    /// does not know renders with — a neutral gray box, so an unknown container still
+    /// reads as one. Model decision — see AGENTS.md.
+    /// </summary>
+    public CustomContainerPalette DefaultCustomContainerPalette { get; set; }
+
+    /// <summary>
+    /// Resolves the palette a custom container renders with: the entry for its name,
+    /// else the default palette.
+    /// </summary>
+    internal CustomContainerPalette ResolveContainerPalette(string name) =>
+        CustomContainerPalettes.TryGetValue(name, out var palette) ? palette : DefaultCustomContainerPalette;
 
     /// <summary>Returns the inline style for a token type; unknown types fall back to plain text.</summary>
     public (FontStyleType Style, int Weight, Color Color) GetStyle(MarkdownTokenType type)

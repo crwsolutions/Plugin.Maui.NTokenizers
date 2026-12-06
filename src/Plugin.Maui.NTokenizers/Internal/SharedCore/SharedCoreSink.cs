@@ -231,22 +231,36 @@ internal sealed class SharedCoreSink
             ContentX = PrefixWidth,
         };
 
-        // A frame with a marker stamps its marker text on the line's first line
-        // (console: EnsurePrefixed writes each frame's first-line segment); on
-        // continuation lines (FirstLineDone) the marker becomes gutter whitespace,
-        // already accounted for by ContentX. The marker text is drawn at the gutter's
-        // left edge; the content starts after the cell (or the marker's own width when
-        // wider) plus the gap.
-        var markerX = 0f;
+        // The walk composes the line's left side, frame by frame:
+        // - a band-declaring frame stamps its band (left edge = the prefix width before
+        //   it, colors from the spec) — the renderer paints the background per contiguous
+        //   run, so a nested band composes inside its parent's;
+        // - a frame with a marker stamps its marker text on the line's first line
+        //   (console: EnsurePrefixed writes each frame's first-line segment); on
+        //   continuation lines (FirstLineDone) the marker becomes gutter whitespace,
+        //   already accounted for by ContentX. The marker text is drawn at the gutter's
+        //   left edge; the content starts after the cell (or the marker's own width when
+        //   wider) plus the gap.
+        var prefixX = 0f;
         foreach (var f in _frames)
         {
+            if (f.Spec.BandBackground is { } bandBackground)
+            {
+                line.Bands.Add(new LineBand
+                {
+                    X = prefixX,
+                    Background = bandBackground,
+                    Accent = f.Spec.BandAccent ?? bandBackground,
+                });
+            }
+
             if (f.Spec.Marker is { } marker && !f.FirstLineDone)
             {
                 var (markerStyle, markerWeight, markerColor) = _style.GetStyle(MarkdownTokenType.Text);
                 line.Markers.Add(new TextSegment
                 {
                     Text = marker,
-                    X = markerX,
+                    X = prefixX,
                     Width = f.CellWidth,
                     FontStyle = markerStyle,
                     Weight = markerWeight,
@@ -256,7 +270,7 @@ internal sealed class SharedCoreSink
                 });
             }
 
-            markerX += FrameWidth(f);
+            prefixX += FrameWidth(f);
         }
 
         _lines.Add(line);

@@ -61,7 +61,17 @@ internal enum SharedCoreOp
 /// active — the scaled line box otherwise leaves the glyphs almost touching the next
 /// line. 0 (the default) keeps the plain line height.
 /// </param>
-internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel, string? Marker = null, float LineScale = 1f, float BottomMargin = 0f);
+/// <param name="BandBackground">
+/// The light background color of the band the frame paints: the sink stamps it (with
+/// the band's left edge) on every line written while the frame is active, and the
+/// renderer paints one straight-edged rectangle per contiguous run of such lines,
+/// across the full remaining width. Null (the default): the frame paints no band.
+/// </param>
+/// <param name="BandAccent">
+/// The accent color of the band's left-edge bar. Defaults to <see cref="BandBackground"/>
+/// when null; meaningful only when a band background is declared.
+/// </param>
+internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel, string? Marker = null, float LineScale = 1f, float BottomMargin = 0f, Color? BandBackground = null, Color? BandAccent = null);
 
 /// <summary>
 /// One <see cref="SharedCoreOp"/> with its payload. <see cref="Text"/>, <see cref="FontStyle"/>,

@@ -35,6 +35,7 @@ internal sealed class MarkdownRenderer
         var top = scrollOffset - viewHeight;
         var bottom = scrollOffset + viewHeight * 2;
 
+        DrawFrameBands(canvas, lines, viewWidth, scrollOffset, top, bottom);
         DrawFrameBars(canvas, lines, scrollOffset, top, bottom);
 
         for (var li = 0; li < lines.Count; li++)
@@ -231,6 +232,82 @@ internal sealed class MarkdownRenderer
             canvas.StrokeColor = seg.Color;
             canvas.StrokeSize = 1;
             canvas.DrawLine(x, strikeY, x + seg.Width, strikeY);
+        }
+    }
+
+    /// <summary>
+    /// The vertical breathing room (points) a band's rectangles extend beyond the
+    /// first/last line of their run — the box otherwise hugs the line boxes exactly
+    /// (the blockquote-bar model), which leaves the content touching the box edges.
+    /// It shares the separating blank line with the next box's own extension (the
+    /// gap between two containers is one line height minus twice this value), so it
+    /// stays below half the line height.
+    /// </summary>
+    private const float BandPadding = 6f;
+
+    /// <summary>
+    /// Draws the background bands stamped by the band-declaring frames. For each band
+    /// level, one box per contiguous run of lines carrying a band at that level: the
+    /// light background across the remaining width plus the accent bar at the band's
+    /// left edge — straight-edged rectangles, no rounded corners (a model decision,
+    /// see AGENTS.md). An inner band's run sits inside its parent's, so nested bands
+    /// compose; the bands paint before the frame bars, so a bar over a band stays on top.
+    /// </summary>
+    private void DrawFrameBands(ICanvas canvas, IReadOnlyList<LayoutLine> lines, float viewWidth, float scrollOffset, float top, float bottom)
+    {
+        if (lines.Count == 0)
+        {
+            return;
+        }
+
+        var maxBands = 0;
+        foreach (var line in lines)
+        {
+            if (line.Bands.Count > maxBands)
+            {
+                maxBands = line.Bands.Count;
+            }
+        }
+
+        var barThickness = (float)style.BlockquoteBarWidth;
+
+        for (var d = 0; d < maxBands; d++)
+        {
+            var i = 0;
+            while (i < lines.Count)
+            {
+                if (lines[i].Bands.Count <= d)
+                {
+                    i++;
+                    continue;
+                }
+
+                // A contiguous run of lines with a band at this level: one box.
+                var firstLine = lines[i];
+                var lastLine = firstLine;
+                var j = i + 1;
+                while (j < lines.Count && lines[j].Bands.Count > d)
+                {
+                    lastLine = lines[j];
+                    j++;
+                }
+                i = j;
+
+                var band = firstLine.Bands[d];
+                var boxTop = firstLine.Y - BandPadding + TopPadding - scrollOffset;
+                var boxBottom = lastLine.Y + lastLine.Height + BandPadding + TopPadding - scrollOffset;
+
+                // Cull.
+                if (boxBottom < top - scrollOffset || boxTop > bottom - scrollOffset)
+                {
+                    continue;
+                }
+
+                canvas.FillColor = band.Background;
+                canvas.FillRectangle(band.X, boxTop, viewWidth - band.X, boxBottom - boxTop);
+                canvas.FillColor = band.Accent;
+                canvas.FillRectangle(band.X, boxTop, barThickness, boxBottom - boxTop);
+            }
         }
     }
 

@@ -57,7 +57,8 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   line is born with the composed prefix of all active frames; a marker frame stamps its
   marker text on its first line (`LayoutLine.Markers`); word-level greedy wrap.
 - `Internal/MarkdownRenderer.cs` — paints `LayoutLine`s; the frame bar is derived from
-  `LayoutLine.BarDepth` (the stamped count of active bar-contributing frames).
+  `LayoutLine.BarDepth` (the stamped count of active bar-contributing frames) and the
+  background band from `LayoutLine.Bands` (the stamped band frames: left edge + colors).
 - `Internal/LayoutModels.cs` — `LayoutLine`/`TextSegment`. Note: `Microsoft.Maui.Graphics`
   has its own `LayoutLine`/`TextSegment` types — alias the internal ones.
 - `MarkdownGraphicsView.cs` — the public control: owns the parse `CancellationTokenSource`,
@@ -157,7 +158,7 @@ fall into its `default` case (skipped today):
 - [x] `Strikethrough` — grey strike line at mid-x-height using font ascent metrics
 - [x] `FootnoteReference`
 - [x] `FootnoteDefinition`
-- [ ] `CustomContainer`
+- [x] `CustomContainer`
 - [ ] `HtmlTag`
 - [x] `ParagraphBlockStart` — paragraph state (opens the paragraph)
 - [x] `ParagraphBlockEnd` — paragraph state (closes it, sets the pending break)
@@ -187,7 +188,31 @@ the paragraph, its value the identifier without the `[^ ]` markers (also in
 `FootnoteDefinition` token — not paragraph-wrapped — whose value is the raw content:
 multi-line (newlines kept), not re-parsed, so inline markup inside stays literal;
 consecutive definitions arrive without separator whitespace between them, and inside a
-blockquote the quote markers are stripped from the content.
+blockquote the quote markers are stripped from the content. A custom container
+(`::: name` … `:::`) arrives as one `CustomContainer` token whose value and metadata name
+(`CustomContainerMetadata.Name`) are the trimmed container name; its content is a full
+markdown sub-document streamed through `ParseInlinesAsync` (paragraphs, lists, quotes and
+nested containers), the tokenizer stops at the closing `:::` line (an unclosed container
+runs to end of stream), and the container interrupts an open paragraph like a heading.
+
+**Custom container rendering** (model decisions beyond the console, which has no container
+handling — 2026-12-06): the container is a frame-family block (recipe
+`Blocks/CustomContainerBlock.cs`) with the quote's left-side geometry (indent + bar +
+padding, so a container's content column matches a quote's) plus a **band** — the frame
+mechanism's extension for a background: `FrameSpec.BandBackground`/`BandAccent`, stamped
+by the sink as `LayoutLine.Bands` (left edge + colors, outermost first) and painted by the
+renderer per contiguous run of lines as straight-edged rectangles — a light background
+across the remaining width plus an accent bar at the band's left edge, square corners
+(the user's explicit request; the reference pictures are rounded). The frame contributes no
+bar level — the band paints its own accent, leaving `BarDepth` semantics untouched. The
+palette is keyed by container name in `MarkdownStyle.CustomContainerPalettes`
+(case-insensitive; the built-in set mirrors the NTokenizers ToHtml callout palette:
+note/info, tip/hint, important, warning/caution, danger/error) with
+`DefaultCustomContainerPalette` (neutral gray) for unknown names — an unknown container
+still reads as a container. Known limitation: a blockquote nested inside a container still
+paints its bar at the uniform depth-X position (the pre-existing `DrawFrameBars`
+simplification, same as a quote inside a list item) — it lands on the container's accent
+bar instead of the container's content edge.
 
 **Footnote rendering** (model decisions beyond the console, 2026-12-06 — the console has
 no dedicated footnote handling, only Pink1 styles): a reference renders the bracketed id
@@ -223,8 +248,10 @@ recipe owns three things:
 
 Recipes so far: `QuoteBlock` (bar frame), `ListBlock` (marker gutter — the fixed cell
 and its gap are measured at the sink, because only the layout pass knows the font metrics;
-no bar level) and `HeadingBlock` (a frame that carries only a text scale — no prefix, no
-bar: the console's bigger heading text, ratios in `MarkdownStyle`). Model decision beyond
+no bar level), `HeadingBlock` (a frame that carries only a text scale — no prefix, no
+bar: the console's bigger heading text, ratios in `MarkdownStyle`) and
+`CustomContainerBlock` (the quote's frame plus a band — background + accent colors from
+`MarkdownStyle.CustomContainerPalettes`; no bar level). Model decision beyond
 the console (2026-12-05): every heading level renders bold, and the console's `FinalizeHeading`
 separator line (`=`/`-`) and its level-1 `"** "` text decoration are deliberately not
 ported — the size scale plus the bold weight carry the heading. Heading lines also declare

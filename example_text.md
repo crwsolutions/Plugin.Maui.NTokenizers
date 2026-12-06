@@ -72,4 +72,39 @@ Footnotes: see the note[^demo] for details — the reference renders as superscr
 
 [^demo]: A footnote definition renders under a short rule, in the footnote color, and its content can span multiple lines.
 
+::: info
+Info
+:::
+
+::: tip
+Tip
+:::
+
+::: important
+Important
+:::
+
+::: warning
+Proceed with care — this block is only a demonstration, but the warning box behaves like any other block: it wraps its text across as many lines as it needs, with **bold**, *italic* and a little `inline code` along the way, and keeps the accent bar and the tinted background continuous over every one of them.
+
+A second paragraph stays inside the same box. The blank line between the paragraphs adds the usual paragraph separation, but it never breaks the band — one container is always one box, from its first line to its last.
+:::
+
+::: error
+This is not good
+:::
+
+::: unknown
+This is unknown
+:::
+
+::: note
+A container with rich content — **bold**, *italic* and `code` — and a nested container inside it:
+
+::: warning
+The nested warning keeps its own box within the outer one.
+:::
+
+:::
+
 This is the end.
