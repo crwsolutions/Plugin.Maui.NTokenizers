@@ -107,4 +107,17 @@ The nested warning keeps its own box within the outer one.
 
 :::
 
+## Raw HTML
+
+Inline HTML passes through as raw markup: a <br /> or a <kbd>Ctrl</kbd> inside a paragraph renders in monospace with its own accent color - tags are markup, not prose. Inside `inline code` like `<br />` the markup stays literal code. Even an HTML comment <!-- like this --> and a processing instruction <?goes?> take the same path.
+
+<html>
+  <head>
+    <title>HTML in Markdown</title>
+  </head>
+  <body>
+    <p>Paragraphs are preserved, and the HTML is rendered as-is.</p>
+  </body>
+</html>
+
 This is the end.

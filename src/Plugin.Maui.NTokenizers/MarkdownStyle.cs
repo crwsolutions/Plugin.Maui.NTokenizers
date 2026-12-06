@@ -75,6 +75,9 @@ public sealed class MarkdownStyle
             // FootnoteDefinition are Pink1; the light-theme equivalent keeps a violet accent).
             [MarkdownTokenType.FootnoteReference] = (FontStyleType.Normal, FontWeights.Normal, FootnoteColor),
             [MarkdownTokenType.FootnoteDefinition] = (FontStyleType.Normal, FontWeights.Normal, FootnoteColor),
+            // Inline raw HTML: the verbatim tag span, a monospace run in a muted orange
+            // accent — raw markup reads as markup, not prose.
+            [MarkdownTokenType.HtmlTag] = (FontStyleType.Normal, FontWeights.Normal, Colors.Chocolate),
         };
 
         inlineDecorations = new Dictionary<MarkdownTokenType, SharedCoreDecoration>

@@ -159,7 +159,8 @@ fall into its `default` case (skipped today):
 - [x] `FootnoteReference`
 - [x] `FootnoteDefinition`
 - [x] `CustomContainer`
-- [ ] `HtmlTag`
+- [x] `HtmlTag` — the verbatim tag span (angle brackets included, one token per tag) as a
+  monospace run in the HtmlTag accent color (`MarkdownStyle` inline style)
 - [x] `ParagraphBlockStart` — paragraph state (opens the paragraph)
 - [x] `ParagraphBlockEnd` — paragraph state (closes it, sets the pending break)
 - [ ] `IndentedCodeBlock`
@@ -188,7 +189,10 @@ the paragraph, its value the identifier without the `[^ ]` markers (also in
 `FootnoteDefinition` token — not paragraph-wrapped — whose value is the raw content:
 multi-line (newlines kept), not re-parsed, so inline markup inside stays literal;
 consecutive definitions arrive without separator whitespace between them, and inside a
-blockquote the quote markers are stripped from the content. A custom container
+blockquote the quote markers are stripped from the content. An inline HTML span arrives as one `HtmlTag` token whose value is the tag verbatim,
+angle brackets included (`<br />`, `</kbd>`, `<!-- comment -->`, `<?pi?>`); a URI/email
+autolink inside `<…>` arrives as a `Link` token instead (still unhandled). An unclosed
+span (no `>`) stays plain `Text`. A custom container
 (`::: name` … `:::`) arrives as one `CustomContainer` token whose value and metadata name
 (`CustomContainerMetadata.Name`) are the trimmed container name; its content is a full
 markdown sub-document streamed through `ParseInlinesAsync` (paragraphs, lists, quotes and

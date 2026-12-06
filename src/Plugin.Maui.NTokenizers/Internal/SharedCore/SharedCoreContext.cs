@@ -24,8 +24,8 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 /// line comes from the pending break, deterministically.
 ///
 /// Currently handled: paragraphs, blockquotes, lists, headings, custom containers, the
-/// inline decorations, inline code and footnotes; the other blocks (fenced code, table)
-/// are skipped in the default case until they join the core.
+/// inline decorations, inline code, raw HTML tags and footnotes; the other blocks (fenced
+/// code, table) are skipped in the default case until they join the core.
 /// </summary>
 internal sealed class SharedCoreContext
 {
@@ -143,12 +143,12 @@ internal sealed class SharedCoreContext
         // each run keeps its own font style — an *italic* run inside a heading stays
         // italic — but takes the heading's weight and color: every heading level
         // renders bold, and the heading's color covers the whole line.
-        if (headingActive && token.TokenType is MarkdownTokenType.Bold or MarkdownTokenType.Italic or MarkdownTokenType.BoldItalic or MarkdownTokenType.CodeInline)
+        if (headingActive && token.TokenType is MarkdownTokenType.Bold or MarkdownTokenType.Italic or MarkdownTokenType.BoldItalic or MarkdownTokenType.CodeInline or MarkdownTokenType.HtmlTag)
         {
             if (!string.IsNullOrEmpty(token.Value))
             {
                 var runStyle = style.GetStyle(token.TokenType).Style;
-                writer.Write(token.Value, runStyle, headingWeight, headingColor, monospace: token.TokenType == MarkdownTokenType.CodeInline);
+                writer.Write(token.Value, runStyle, headingWeight, headingColor, monospace: token.TokenType is MarkdownTokenType.CodeInline or MarkdownTokenType.HtmlTag);
             }
             return;
         }
@@ -267,6 +267,20 @@ internal sealed class SharedCoreContext
 
                 var (codeStyle, codeWeight, codeColor) = style.GetStyle(MarkdownTokenType.Text);
                 writer.Write(token.Value, codeStyle, codeWeight, codeColor, monospace: true);
+                break;
+
+            case MarkdownTokenType.HtmlTag:
+                // Inline raw HTML pass-through: the value is the tag span verbatim
+                // (angle brackets included, one token per tag). It renders as a
+                // monospace run in its own accent color — raw markup reads as
+                // markup, not prose.
+                if (string.IsNullOrEmpty(token.Value))
+                {
+                    break;
+                }
+
+                var (htmlStyle, htmlWeight, htmlColor) = style.GetStyle(MarkdownTokenType.HtmlTag);
+                writer.Write(token.Value, htmlStyle, htmlWeight, htmlColor, monospace: true);
                 break;
 
             case MarkdownTokenType.FootnoteReference:

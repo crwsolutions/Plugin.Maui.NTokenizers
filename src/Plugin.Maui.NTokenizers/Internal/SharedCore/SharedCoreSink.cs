@@ -343,8 +343,9 @@ internal sealed class SharedCoreSink
     /// <summary>
     /// Writes text: the text is split on '\n'; each terminated part is a line, laid out
     /// word by word (greedy). A word that no longer fits starts a fresh line (rebuilding
-    /// the left side); a line never starts with a space; a word wider than the whole line
-    /// overflows unsplit.
+    /// the left side); a line never starts with a content word's separation space (a
+    /// whitespace-only part is indentation and keeps its spaces); a word wider than the
+    /// whole line overflows unsplit.
     ///
     /// The console instead writes the part as is and relies on the terminal to reflow an
     /// overflowing line — a canvas does not reflow, so the geometry backend must wrap on
@@ -388,6 +389,32 @@ internal sealed class SharedCoreSink
 
         var start = 0;
         var len = part.Length;
+
+        // A whitespace-only part is content, not separation: its spaces are
+        // indentation (a raw-HTML block's leading whitespace arrives as its own
+        // token) and they survive even at a fresh line's start — the line-start
+        // strip below only drops a content word's separation space. Stamped as
+        // one segment so the indent measures in a single pass (the measure
+        // callback compensates the space advances).
+        if (!_lineHasContent && part.AsSpan().TrimStart(' ').IsEmpty)
+        {
+            var indentWidth = _measure(part, fontStyle, weight, monospace) * CurrentLineScale;
+            _lines[^1].Segments.Add(new TextSegment
+            {
+                Text = part,
+                X = _cursorX,
+                Width = indentWidth,
+                FontStyle = fontStyle,
+                Weight = weight,
+                Color = color,
+                Monospace = monospace,
+                Decoration = decoration,
+            });
+            _cursorX += indentWidth;
+            _lineHasContent = true;
+            return;
+        }
+
         while (start < len)
         {
             // A line never starts with a space: a token may start with the space that
