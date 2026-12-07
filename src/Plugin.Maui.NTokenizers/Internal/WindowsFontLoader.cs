@@ -13,10 +13,11 @@ namespace Plugin.Maui.NTokenizers.Internal;
 /// is read from the font file's OpenType name table, because the registration alias may
 /// differ from it ("OpenSansRegular" vs "Open Sans").
 ///
-/// The fonts must be in the table before DirectWrite builds its (cached) system font
-/// collection, which happens on the app's first text layout: call
-/// <see cref="MarkdownFontLoader.PreloadFonts"/> at startup, before the first canvas
-/// draw. No <c>WM_FONTCHANGE</c> broadcast is sent after registering — a synchronous
+/// Registration happens lazily, at the first layout that needs the font. Verified on
+/// Windows (2026-12-07): the app's custom fonts render correctly and instantly this
+/// way — no startup preload step is needed (the former
+/// <c>MarkdownFontLoader.PreloadFonts</c> hook was removed after that check). No
+/// <c>WM_FONTCHANGE</c> broadcast is sent after registering — a synchronous
 /// session-wide broadcast from the UI thread hangs the app while any window in the
 /// session does not answer it.
 ///
@@ -101,10 +102,9 @@ internal static class WindowsFontLoader
     /// <summary>
     /// Adds the font file to the process font table once. Returns false when the
     /// platform refuses the registration. No <c>WM_FONTCHANGE</c> broadcast is sent:
-    /// the fonts are preloaded before DirectWrite's first use (see
-    /// <see cref="MarkdownFontLoader"/>), and a synchronous session-wide broadcast
-    /// from the UI thread hangs the app while any window in the session does not
-    /// answer it.
+    /// late-registered fonts still resolve for text laid out afterwards (verified
+    /// 2026-12-07), and a synchronous session-wide broadcast from the UI thread hangs
+    /// the app while any window in the session does not answer it.
     /// </summary>
     private static bool EnsureFontRegistered(string file)
     {

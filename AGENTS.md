@@ -68,9 +68,11 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   resource is added to the process font table and resolved to the font's true DirectWrite
   family name (`Internal/WindowsFontLoader` — never broadcast `WM_FONTCHANGE` for it: a
   synchronous session-wide broadcast from the UI thread hangs the app while any window in
-  the session does not answer). Call the public `MarkdownFontLoader.PreloadFonts` at
-  startup, before the first canvas draw: DWrite caches its system font collection on
-  first use. An unregistered name passes through and the platform falls back silently.
+  the session does not answer). Fonts register lazily at the first layout that needs
+  them — no startup preload step: verified on Windows 2026-12-07 that the app's custom
+  fonts render correctly and instantly this way (the earlier
+  `MarkdownFontLoader.PreloadFonts` startup hook was removed after that check). An
+  unregistered name passes through and the platform falls back silently.
   A font change is a new layout pass plus an instant scroll of the parent
   `ScrollView` to the top.
 
