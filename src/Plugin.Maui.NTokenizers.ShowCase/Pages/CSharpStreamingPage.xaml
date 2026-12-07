@@ -7,7 +7,7 @@
              x:DataType="vm:CSharpStreamingViewModel"
              Title="C# Streaming"
              Background="White">
-    <ScrollView>
+    <ScrollView x:Name="Scroll">
         <md:CSharpView x:Name="Code"
                        Stream="{Binding ContentStream}"
                        VerticalOptions="Start" />

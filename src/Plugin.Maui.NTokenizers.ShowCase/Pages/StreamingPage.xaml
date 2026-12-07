@@ -7,7 +7,7 @@
              x:DataType="vm:StreamingViewModel"
              Title="Streaming"
              Background="White">
-    <ScrollView>
+    <ScrollView x:Name="Scroll">
         <md:MarkdownView x:Name="Markdown"
                          Stream="{Binding ContentStream}"
                          VerticalOptions="Start" />

@@ -54,6 +54,9 @@ public abstract class CoreViewBase : GraphicsView
     /// <summary>The total content height in DIPs.</summary>
     public double ContentHeight => Sink.ContentHeight;
 
+    /// <summary>Raised on the main thread whenever the content height changed.</summary>
+    public event Action? ContentHeightChanged;
+
     /// <summary>
     /// Typographic style (POC: fixed light colors). The style's FontFamily participates
     /// in family resolution and its metrics change the layout.
@@ -290,6 +293,7 @@ public abstract class CoreViewBase : GraphicsView
             HeightRequest = newHeight;
         }
         OnContentHeightChanged();
+        ContentHeightChanged?.Invoke();
     }
 
     // Measures a text run for the sink. Win2D (DWrite) strips trailing whitespace from

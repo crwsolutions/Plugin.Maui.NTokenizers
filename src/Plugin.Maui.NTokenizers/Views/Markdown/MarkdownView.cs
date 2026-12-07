@@ -11,7 +11,7 @@ namespace Plugin.Maui.NTokenizers;
 /// in, as in an AI chat interface. The control grows vertically with its content
 /// (<c>HeightRequest</c> tracks <see cref="CoreViewBase.ContentHeight"/>); scrolling is
 /// delegated to a parent <c>ScrollView</c>. During streaming, the parent can watch
-/// <see cref="ContentHeightChanged"/> to auto-scroll to the bottom (sticky bottom).
+/// <see cref="CoreViewBase.ContentHeightChanged"/> to auto-scroll to the bottom (sticky bottom).
 ///
 /// Layout runs on the shared core: the parse thread feeds the full <c>NTokenizers</c>
 /// token stream (with metadata) through per-level block contexts, and the contexts write
@@ -24,9 +24,6 @@ namespace Plugin.Maui.NTokenizers;
 /// </summary>
 public class MarkdownView : CoreViewBase
 {
-    /// <summary>Raised on the main thread whenever the content height changes.</summary>
-    public event Action? ContentHeightChanged;
-
     /// <summary>
     /// Raised when a rendered link is clicked, before the default open. The control opens
     /// the link via <see cref="Launcher"/> regardless — subscribe to react to clicks
@@ -151,8 +148,6 @@ public class MarkdownView : CoreViewBase
         pointer.PointerReleased += OnPointerReleased;
         GestureRecognizers.Add(pointer);
     }
-
-    protected override void OnContentHeightChanged() => ContentHeightChanged?.Invoke();
 
     // A release farther than this from its press is a drag (a scroll), not a click.
     private const float MaxClickDistance = 6f;
