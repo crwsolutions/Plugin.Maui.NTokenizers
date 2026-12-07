@@ -2,45 +2,29 @@ This is an *example* text.
 
 ---
 
-# Heading One
-
-## Heading Two
-
-### Heading Three
-
-#### Heading Four
-
-##### Heading Five
-
-###### Heading Six
-
-# Bold *italic* heading
-
-## Heading with `code` inside
-
----
+# Prose
 
 Typeface: the body runs in the proportional font, while `this text runs in the monospace font` uses the monospace family.
 
-Inline decorations: water is H~2~O, the 14^th^ century brought ++new++ ideas, ==marked passages== stand out, and ~~struck~~ words are gone.
+## **Inline** *decorations*
+
+Water is H~2~O, the 14^th^ century brought ++new++ ideas, ==marked passages== stand out, and ~~struck~~ words are gone.
+
+## Emojis and replacements
 
 Emojis render as real glyphs when the registry knows them — :alien: and :ok_hand: do — and fall back to their shortcode text otherwise, like :avocado:.
 
 Typographic replacements arrive pre-replaced: (c) turns into ©, (r) into ®, (tm) into ™, (p) into §, and +- into ± — while (x) stays just text.
 
+## Lists
+
 1. **Bold** opening. The first ordered item carries a sentence long enough to wrap across several lines, with *italic emphasis* in the middle and a little `inline code` near the end, so the mixed-font runs share the same baseline.
-2. Second item, short.
-   - A nested unordered item continues the ordered one, with its own *emphasis* and a sentence that wraps on the narrower gutter.
-   - Another nested item.
-     1. A deeply nested ordered item, *and* with **bold** inside.
-     2. The second deep item keeps going and going, until the line runs out of room and wraps onto a line of its own.
-3. Back to the outer level, where the sentence is long enough to wrap: Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
-
-52) A
-53) B
-
-112. A
-113. B
+99. Second item, short.
+    - A nested unordered item continues the ordered one, with its own *emphasis* and a sentence that wraps on the narrower gutter.
+    - Another nested item.
+      1. A deeply nested ordered item, *and* with **bold** inside.
+      2. The second deep item keeps going and going, until the line runs out of room and wraps onto a line of its own.
+100. Back to the outer level, where the sentence is long enough to wrap: Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
 
 - Unordered lists use the same marker gutter, without numbers.
 - Items nest as well:
@@ -48,11 +32,15 @@ Typographic replacements arrive pre-replaced: (c) turns into ©, (r) into ®, (t
   - And a nested item under that one:
     - Deeply nested bullet.
 
+## Quotes
+
 > A quoted paragraph with a nested quote beneath it.
 >
 >> Nested quoted text, *italic* inside, short enough to stay on one line.
 >
 > Some last line
+
+### Quotes with lists and code
 
 > A quoted paragraph with a list inside:
 >
@@ -68,9 +56,13 @@ Typographic replacements arrive pre-replaced: (c) turns into ©, (r) into ®, (t
 > this is code inside a blockquote
 > ```
 
+## Footnotes
+
 Footnotes: see the note[^demo] for details — the reference renders as superscript text.
 
 [^demo]: A footnote definition renders under a short rule, in the footnote color, and its content can span multiple lines.
+
+## Callout containers
 
 ::: info
 Info
@@ -107,6 +99,8 @@ The nested warning keeps its own box within the outer one.
 
 :::
 
+# Code
+
 ## Indented Code
 
 Four spaces of indentation make a code block. It renders as a pre block — monospace, no decoration — with the whitespace preserved, including a nested indentation:
@@ -129,9 +123,13 @@ public static string Greet(string name)
 }
 ```
 
-## Raw HTML
+## Raw `HTML`
+
+### Inline HTML
 
 Inline HTML passes through as raw markup: a <br /> or a <kbd>Ctrl</kbd> inside a paragraph renders in monospace with its own accent color - tags are markup, not prose. Inside `inline code` like `<br />` the markup stays literal code. Even an HTML comment <!-- like this --> and a processing instruction <?goes?> take the same path.
+
+#### Block-level HTML
 
 <html>
   <head>
@@ -141,6 +139,8 @@ Inline HTML passes through as raw markup: a <br /> or a <kbd>Ctrl</kbd> inside a
     <p>Paragraphs are preserved, and the HTML is rendered as-is.</p>
   </body>
 </html>
+
+# Links, images and tables
 
 ## Links
 
@@ -173,4 +173,10 @@ markup: `code`, **bold** and [links](https://example.com/table) stay clickable.
 | [a link](https://example.com/table) | mixed **bold** and `code` | 333 |
 | a cell whose content is long enough to wrap onto more than one line, so the column keeps its width and the text re-flows inside it | x | 4444 |
 
-This is the end.
+##### Heading Five
+
+Level five sits just above body size — small enough to read as a caption.
+
+###### Heading Six
+
+The smallest heading closes the sample. This is the end.
