@@ -3,7 +3,7 @@ using Plugin.Maui.NTokenizers.Internal;
 namespace Plugin.Maui.NTokenizers;
 
 /// <summary>
-/// Preloads app fonts for the <see cref="MarkdownGraphicsView"/> on Windows.
+/// Preloads app fonts for the <see cref="MarkdownView"/> on Windows.
 /// </summary>
 /// <remarks>
 /// DirectWrite caches its system font collection on the first text layout; a font

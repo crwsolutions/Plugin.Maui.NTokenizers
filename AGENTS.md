@@ -28,7 +28,7 @@ Stream → MarkdownTokenizer.ParseAsync (parse thread)
       → SharedCoreOpQueue            (lock + coalesced notify, one drain per batch)
       → SharedCoreSink               (main thread: frame-stack geometry, emits LayoutLine)
       → MarkdownRenderer             (paints lines, Win2D)
-      → GraphicsView                 (MarkdownGraphicsView, public control)
+      → GraphicsView                 (MarkdownView, public control)
 ```
 
 Key files (all in `src/Plugin.Maui.NTokenizers`):
@@ -62,7 +62,7 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   icon segments paint as vector geometry, link underlines as one continuous run per line.
 - `Internal/LayoutModels.cs` — `LayoutLine`/`TextSegment`. Note: `Microsoft.Maui.Graphics`
   has its own `LayoutLine`/`TextSegment` types — alias the internal ones.
-- `MarkdownGraphicsView.cs` — the public control: owns the parse `CancellationTokenSource`,
+- `MarkdownView.cs` — the public control: owns the parse `CancellationTokenSource`,
   the full write stream (`ops`), and the layout passes. `Font`/`MonospaceFont` (string,
   empty = system default) resolve through `IFontRegistrar.GetFont(name)`; on Windows the
   resource is added to the process font table and resolved to the font's true DirectWrite
@@ -368,7 +368,7 @@ only when a second block repeats the same shape.
 
 **Vocabulary rule**: in the core files (`SharedCoreContext.cs`, `SharedCoreOp.cs`,
 `SharedCoreOpQueue.cs`, `SharedCoreSink.cs`, `LayoutModels.cs`, `MarkdownRenderer.cs`,
-`MarkdownGraphicsView.cs`) the words Quote/quote appear only as data — doc comments
+`MarkdownView.cs`) the words Quote/quote appear only as data — doc comments
 referring to the console model and `MarkdownStyle` style keys — never as branching logic.
 The core speaks generic vocabulary: frames, frame specs, stamped line facts
 (`LayoutLine.BarDepth`). Block-specific meaning lives only in the recipe file and in
@@ -391,7 +391,7 @@ Adding a new block:
 2. If it has left-side decoration (bar, marker, gutter): the recipe declares a
    `FrameSpec` — no core change needed. Only a genuinely new output *kind* (e.g. the
    future region op) adds to `SharedCoreOp.cs`, `SharedCoreSink.cs` and
-   `MarkdownGraphicsView.Apply`.
+   `MarkdownView.Apply`.
 3. Match the console reference's behavior, then verify with the golden-dump workflow.
 
 ## Win2D gotchas (the MAUI `ICanvas` on Windows is Win2D, not Skia)
@@ -401,7 +401,7 @@ Adding a new block:
   line box top exactly at `y`.
 - `ICanvas.GetStringSize` strips trailing spaces; derive the real space advance by
   difference (`"a a"` − `"aa"`) and add it back per trailing space (see
-  `MarkdownGraphicsView.MeasureWidth`/`SpaceAdvance`).
+  `MarkdownView.MeasureWidth`/`SpaceAdvance`).
 - MAUI 11 `ICanvas` has `GetStringSize`, `Invalidate`, `StrokeSize`; it has no
   `MeasureString`, no `InvalidateVisual`, no `PathF.Closed`.
 

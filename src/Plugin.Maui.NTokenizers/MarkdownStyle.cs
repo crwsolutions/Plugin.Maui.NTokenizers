@@ -5,7 +5,7 @@ using Plugin.Maui.NTokenizers.Internal.SharedCore;
 namespace Plugin.Maui.NTokenizers;
 
 /// <summary>
-/// Typographic style for the <see cref="MarkdownGraphicsView"/> POC: fixed light colors,
+/// Typographic style for the <see cref="MarkdownView"/> POC: fixed light colors,
 /// no dark mode. The token-to-style mapping is table-driven so the final NuGet package can
 /// extend it without touching the layout engine.
 /// </summary>

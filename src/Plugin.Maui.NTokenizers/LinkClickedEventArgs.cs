@@ -2,7 +2,7 @@ namespace Plugin.Maui.NTokenizers;
 
 /// <summary>
 /// Carries the target of a clicked link — the event data of
-/// <see cref="MarkdownGraphicsView.LinkClicked"/>.
+/// <see cref="MarkdownView.LinkClicked"/>.
 /// </summary>
 public sealed class LinkClickedEventArgs : EventArgs
 {

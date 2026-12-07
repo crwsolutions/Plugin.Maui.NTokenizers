@@ -8,8 +8,8 @@
              Title="Streaming"
              Background="White">
     <ScrollView>
-        <md:MarkdownGraphicsView x:Name="Markdown"
-                                 Stream="{Binding ContentStream}"
-                                 VerticalOptions="Start" />
+        <md:MarkdownView x:Name="Markdown"
+                         Stream="{Binding ContentStream}"
+                         VerticalOptions="Start" />
     </ScrollView>
 </ContentPage>

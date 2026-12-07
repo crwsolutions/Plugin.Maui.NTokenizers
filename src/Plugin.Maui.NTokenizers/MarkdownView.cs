@@ -22,7 +22,7 @@ using GFont = Microsoft.Maui.Graphics.Font;
 /// paints. A resize or the first canvas-backed measurement is a new layout pass over the
 /// full write stream.
 /// </summary>
-public class MarkdownGraphicsView : GraphicsView
+public class MarkdownView : GraphicsView
 {
     private MarkdownStyle _style = new();
     private readonly MarkdownRenderer _renderer;
@@ -68,11 +68,11 @@ public class MarkdownGraphicsView : GraphicsView
         BindableProperty.Create(
             nameof(Stream),
             typeof(Stream),
-            typeof(MarkdownGraphicsView),
+            typeof(MarkdownView),
             null,
             BindingMode.TwoWay,
             propertyChanged: (obj, _, newValue) =>
-                ((MarkdownGraphicsView)obj).OnStreamChanged((Stream?)newValue));
+                ((MarkdownView)obj).OnStreamChanged((Stream?)newValue));
 
     /// <summary>
     /// The Markdown content as a <see cref="Stream"/>. Setting a new stream cancels
@@ -89,10 +89,10 @@ public class MarkdownGraphicsView : GraphicsView
         BindableProperty.Create(
             nameof(Text),
             typeof(string),
-            typeof(MarkdownGraphicsView),
+            typeof(MarkdownView),
             null,
             propertyChanged: (obj, _, newValue) =>
-                ((MarkdownGraphicsView)obj).OnTextChanged((string?)newValue));
+                ((MarkdownView)obj).OnTextChanged((string?)newValue));
 
     /// <summary>
     /// The Markdown content as a <c>string</c>. Bindable — set it from a ViewModel
@@ -109,7 +109,7 @@ public class MarkdownGraphicsView : GraphicsView
         BindableProperty.Create(
             nameof(IsStreaming),
             typeof(bool),
-            typeof(MarkdownGraphicsView),
+            typeof(MarkdownView),
             false,
             BindingMode.OneWayToSource);
 
@@ -127,9 +127,9 @@ public class MarkdownGraphicsView : GraphicsView
         BindableProperty.Create(
             nameof(Font),
             typeof(string),
-            typeof(MarkdownGraphicsView),
+            typeof(MarkdownView),
             string.Empty,
-            propertyChanged: (obj, _, _) => ((MarkdownGraphicsView)obj).OnFontChanged());
+            propertyChanged: (obj, _, _) => ((MarkdownView)obj).OnFontChanged());
 
     /// <summary>
     /// The body font family: the name of a font the app author registered through the
@@ -150,9 +150,9 @@ public class MarkdownGraphicsView : GraphicsView
         BindableProperty.Create(
             nameof(MonospaceFont),
             typeof(string),
-            typeof(MarkdownGraphicsView),
+            typeof(MarkdownView),
             string.Empty,
-            propertyChanged: (obj, _, _) => ((MarkdownGraphicsView)obj).OnFontChanged());
+            propertyChanged: (obj, _, _) => ((MarkdownView)obj).OnFontChanged());
 
     /// <summary>
     /// The monospace font family used for inline code: the name of a font the app author
@@ -184,7 +184,7 @@ public class MarkdownGraphicsView : GraphicsView
         }
     }
 
-    public MarkdownGraphicsView()
+    public MarkdownView()
     {
         _renderer = new MarkdownRenderer(_style, ResolveFamily);
         _sink = new SharedCoreSink(_style, MeasureWidth);
@@ -598,9 +598,9 @@ public class MarkdownGraphicsView : GraphicsView
 
     private sealed class MarkdownDrawable : IDrawable
     {
-        private readonly MarkdownGraphicsView _view;
+        private readonly MarkdownView _view;
 
-        public MarkdownDrawable(MarkdownGraphicsView view)
+        public MarkdownDrawable(MarkdownView view)
         {
             _view = view;
         }
