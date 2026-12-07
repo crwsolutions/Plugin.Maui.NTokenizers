@@ -36,6 +36,9 @@ internal sealed class MarkdownRenderer
         var bottom = scrollOffset + viewHeight * 2;
 
         DrawFrameBands(canvas, lines, viewWidth, scrollOffset, top, bottom);
+        // After the bands: the strip covers the band box's top-padding extension, so
+        // the two-tone strip meets the code box flush.
+        DrawCodeHeaders(canvas, lines, viewWidth, scrollOffset, top, bottom);
         DrawFrameBars(canvas, lines, scrollOffset, top, bottom);
 
         for (var li = 0; li < lines.Count; li++)
@@ -414,6 +417,79 @@ internal sealed class MarkdownRenderer
                 canvas.FillRectangle(band.X, boxTop, barThickness, boxBottom - boxTop);
             }
         }
+    }
+
+    /// <summary>
+    /// Draws the fenced code blocks' header strips: the stamped rectangle (background
+    /// from the stamp, full band width, fixed height) with the language label
+    /// left-aligned and the copy button at its right edge — stamped facts, the
+    /// renderer derives no geometry of its own.
+    /// </summary>
+    private void DrawCodeHeaders(ICanvas canvas, IReadOnlyList<LayoutLine> lines, float viewWidth, float scrollOffset, float top, float bottom)
+    {
+        foreach (var line in lines)
+        {
+            if (line.CodeHeader is not { } header)
+            {
+                continue;
+            }
+
+            var y = line.Y + TopPadding - scrollOffset;
+            if (y + header.Height < top - scrollOffset || y > bottom - scrollOffset)
+            {
+                continue;
+            }
+
+            canvas.FillColor = header.Background;
+            canvas.FillRectangle(header.X, y, MathF.Max(1f, viewWidth - header.X), header.Height);
+
+            // The language label: the body font at body size, left-aligned at its
+            // stamped X and vertically centered — the bounding-box overload pins the
+            // strip's box and the platform centers the glyphs in it.
+            if (header.Label is { Length: > 0 } label)
+            {
+                canvas.FontColor = CodeHeaderColor;
+                canvas.FontSize = (float)style.TextSize;
+                canvas.Font = new GFont(resolveFamily(false), FontWeights.Normal, FontStyleType.Normal);
+                canvas.DrawString(label, header.LabelX, y, MathF.Max(1f, viewWidth - header.LabelX), header.Height, HorizontalAlignment.Left, VerticalAlignment.Center);
+            }
+
+            DrawCopyIcon(canvas, header, header.IconY + TopPadding - scrollOffset);
+        }
+    }
+
+    // The header strip's palette — GitHub's muted foreground gray, shared by the
+    // copy icon and the language label. Fixed constants: like the picture icon,
+    // it is decoration, not styled text, so it carries no MarkdownStyle property
+    // (public API is forever).
+    private static readonly Color CodeHeaderColor = Color.FromArgb("#57606A");
+
+    /// <summary>
+    /// Draws the copy button's vector icon at the sink-stamped rect: two overlapping
+    /// rounded "pages" — the back page stroked, the front page filled with the strip's
+    /// background (hiding the back page's edge under it) and stroked. Geometry only,
+    /// like the picture icon: no font, no glyph.
+    /// </summary>
+    private void DrawCopyIcon(ICanvas canvas, LineHeader header, float y)
+    {
+        var s = header.IconSize;
+        var x = header.IconX;
+        var page = s * 0.66f;      // one page's edge
+        var offset = s - page;     // the front page's diagonal offset
+        const float radius = 1.5f;
+
+        // Back page (top-left): stroke only.
+        canvas.StrokeColor = CodeHeaderColor;
+        canvas.StrokeSize = 1.2f;
+        canvas.DrawRoundedRectangle(x + 0.6f, y + 0.6f, page, page, radius);
+
+        // Front page (bottom-right): filled with the strip's background, then stroked.
+        var frontX = x + offset;
+        var frontY = y + offset;
+        canvas.FillColor = header.Background;
+        canvas.FillRoundedRectangle(frontX, frontY, page, page, radius);
+        canvas.StrokeColor = CodeHeaderColor;
+        canvas.DrawRoundedRectangle(frontX, frontY, page, page, radius);
     }
 
     /// <summary>

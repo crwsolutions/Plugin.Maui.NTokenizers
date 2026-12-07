@@ -6,12 +6,21 @@ This file is the architecture map for agents working in this repo.
 
 ## Repository layout
 
-- `src/Plugin.Maui.NTokenizers` — the control library (`net11.0`).
+- `src/Plugin.Maui.NTokenizers` — the control library (`net11.0`). Public surface:
+  `Views/Markdown/` (`MarkdownView`, `MarkdownStyle`, `CustomContainerPalette`,
+  `LinkClickedEventArgs`) and `Views/Code/` (`CodePalette`, `CodeStyles`,
+  `CodeViewBase`, plus one `<Lang>/` folder per language holding the view + style,
+  ×17). All namespaces stay `Plugin.Maui.NTokenizers`; the shared `GraphicsView`
+  plumbing lives in `Internal/CoreViewBase.cs`.
 - `src/Plugin.Maui.NTokenizers.ShowCase` — demo app (`net11.0-android;net11.0-ios` + `net11.0-windows` on a Windows build machine): streams
   `example_text.md` (repo root, embedded resource) through a `ChunkedStream`
   (`StreamingSimulator`) to simulate AI streaming. Registers Fira Code / JetBrains Mono
   through `ConfigureFonts` and exercises the view's `Font`/`MonospaceFont` properties
-  with a toolbar toggle.
+  with a toolbar toggle. Home/Streaming/Styling pages plus 17 per-language code pages:
+  every page is XAML + MVVM (`Pages/<Lang>Page.xaml` + code-behind, sample source in
+  `ViewModels/<Lang>PageViewModel.cs` — the HTML sample carries `<style>`/`<script>` so
+  the nested sub-parse is exercised); all view models are registered in `MauiProgram.cs`
+  and each page loads its sample from `OnNavigatedTo`.
 - Solution: `Plugin.Maui.NTokenizers.slnx`. Both projects reference `NTokenizers` 10.0.0-local.5 (local build; 10.0.0 delivers a quoted list as one `Blockquote` token, local.3 adds the typographic-replacement emission, local.4 adds `EmojiMetadata.TryGetUnicode`, and local.5 adds the footnote tokens — see the stream quirks below).
 - Console reference — the **source of truth for layout semantics**, do not modify:
   `C:\Users\colin\source\repos\crwsolutions\NTokenizers.Extensions.Spectre.Console`.
@@ -28,7 +37,7 @@ Stream → MarkdownTokenizer.ParseAsync (parse thread)
       → SharedCoreOpQueue            (lock + coalesced notify, one drain per batch)
       → SharedCoreSink               (main thread: frame-stack geometry, emits LayoutLine)
       → MarkdownRenderer             (paints lines, Win2D)
-      → GraphicsView                 (MarkdownView, public control)
+      → CoreViewBase/GraphicsView    (MarkdownView + the 17 code views)
 ```
 
 Key files (all in `src/Plugin.Maui.NTokenizers`):
@@ -62,7 +71,12 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   icon segments paint as vector geometry, link underlines as one continuous run per line.
 - `Internal/LayoutModels.cs` — `LayoutLine`/`TextSegment`. Note: `Microsoft.Maui.Graphics`
   has its own `LayoutLine`/`TextSegment` types — alias the internal ones.
-- `MarkdownView.cs` — the public control: owns the parse `CancellationTokenSource`,
+- `Internal/CoreViewBase.cs` — the shared `GraphicsView` plumbing (ops list, queue,
+  sink, renderer, drawable, canvas-ready rebuild, measure/space-advance, font
+  resolution, height tracking, `ContentHeight`), extracted from `MarkdownView` so the
+  code views share one host. Public only because C# does not let a public derived
+  class extend an internal base; the `Internal` namespace marks it non-API.
+- `Views/Markdown/MarkdownView.cs` — the public control: owns the parse `CancellationTokenSource`,
   the full write stream (`ops`), and the layout passes. `Font`/`MonospaceFont` (string,
   empty = system default) resolve through `IFontRegistrar.GetFont(name)`; on Windows the
   resource is added to the process font table and resolved to the font's true DirectWrite
@@ -146,7 +160,10 @@ fall into its `default` case (skipped today):
 - [x] `ListEnd` — sets the receiving context's pending block separation (list recipe)
 - [x] `CodeInline` — inline code: the raw code text (no backticks) inside a paragraph;
   plain-text style + the monospace family (`MonospaceFont`)
-- [ ] `CodeBlock`
+- [x] `CodeBlock` — fenced code: header strip with a copy button and the fence's
+  language as its label, four-role highlighting from `CodeStyles.<Lang>`;
+  unknown/empty language falls back to the plain preformatted path (see "Fenced code
+  rendering" below)
 - [ ] `Table`
 - [ ] `TableRow`
 - [ ] `TableCell`
@@ -169,7 +186,20 @@ fall into its `default` case (skipped today):
 - [x] `IndentedCodeBlock` — pre block: monospace runs, leading spaces preserved (indented-code recipe)
 
 Quirks observed in the stream (NTokenizers 10.0.0-local.5): a fenced code block arrives
-as a `CodeBlock` container with metadata (still skipped — the default case); an inline
+as a `CodeBlock` container whose metadata streams **language token classes, not
+`MarkdownToken`** — each of the 17 languages has its own metadata type and token enum
+(`CSharpToken`: `Keyword`/`StringValue`/`Comment`/`Number`/`Identifier`/...), and an
+unknown/empty language yields `GenericCodeBlockMetadata` whose sub-document is plain
+`Text` tokens (the indented-code shape). Fences consume their own separator newlines
+(no separator `Text` between or after fences — the recipe sets the pending block
+separation, like indented code) and the generic fence's content has no trailing
+newline token. ```` ```js ```` / ```` ```javascript ```` fold onto
+`TypeScriptCodeBlockMetadata` (the tokenizer maps `js`/`javascript` onto TypeScript).
+HTML is the only language with **nested sub-parses**: `<style>`/`<script>` inside an
+html fence arrive as `StyleElement`/`ScriptElement` container tokens (empty value)
+whose metadata (`CssCodeBlockMetadata`, `TypeScriptCodeBlockMetadata`) the handler
+**must** drive via `ParseInlinesAsync` — skipping it desyncs the shared reader and the
+CSS/JS content gets re-tokenized as HTML. An inline
 code span arrives as a `CodeInline` with the raw code text (no backticks) inside a
 paragraph. `TypographicReplacement` was documented but never emitted until 10.0.0-local.3
 (NTokenizers #75); its emission is limited to that issue's table — `(c)`/`(C)`→©,
@@ -262,6 +292,49 @@ outside the frame, so the band covers exactly the code lines. Pre semantics: the
 preserves the leading spaces of monospace runs — the line-start strip applies to
 proportional text only, because in code a leading space is content.
 
+**Fenced code rendering** (model decisions beyond the console, 2026-12-07): a fence
+renders as a header strip + banded pre block. The strip is a fixed 28 pt line above
+the band in `MarkdownStyle.CodeBlockHeaderBackground` (a step darker than the
+`#F6F8FA` band) with a vector copy icon right-aligned — every fenced block gets one,
+known or unknown language. The recipe (`Blocks/CodeBlock.cs`, the console's
+`WireFencedCode` shape) is a 17-arm pattern switch on the concrete metadata type,
+each arm one line into the language view's internal statics (`WriteFencedAsync`);
+the fallback arm streams `GenericCodeBlockMetadata` through a preformatted child
+context — the indented-code path. The strip carries the fence's language as its
+label — the **raw fence string** (```PY stays 'PY', ```js stays 'js'), read from
+`ICodeBlockMetadata.Language`, so an unknown language carries its raw string too
+and an empty fence carries none — drawn left-aligned at the code's inset and
+vertically centered in the strip (Colin's decision, 2026-12-07: the label belongs
+inside the strip; the earlier quiet first line inside the band read as floating
+below it).
+Highlighting is four roles — keyword `#0000FF`, string `#A31515`, comment `#008000`,
+number `#098658` (`CodePalette.Default`, GitHub/VS-light taste; the console's ANSI
+colors are the artifact this rejects) — identifiers/operators/punctuation stay neutral:
+color carries meaning, grammar gets none. The strip travels as its own output kind —
+the `WriteCodeHeader` op (the second genuinely new op after `WriteIcon`) — stamped as
+`LayoutLine.CodeHeader` (background, height, icon rect, label + label X); the view
+hit-tests clicks against the stamped icon rect and copies the code text of the band
+run below it (source lines joined, a wrap continuation joins without a newline;
+`Clipboard.SetTextAsync`, failures silent — a click mid-stream copies what has
+rendered so far). Verified live 2026-12-07 (the copy click exposed and fixed a
+leading-newline bug in the collector).
+
+**Code views & the style API** (2026-12-07): 17 public standalone views
+(`CSharpView` … `YamlView`, under `Views/Code/<Lang>/`) render one language's source
+on the same core with **no frame** — `CodeViewBase` adds a bindable `Source` string
+(the whole string; re-setting cancels the parse and re-parses, the `MarkdownView.Text`
+pattern) plus an abstract parse hook; the base closes the final line after the parse.
+Each language's rendering knowledge is internal statics **in the view file** (second
+type in the file, the `LayoutModels.cs` pattern): the `ColorFor` mapping switch,
+`WriteFencedAsync` (what the fenced recipe calls) and the standalone tokenizer parse.
+Styles: `CodePalette` (record + `Default`) seeds 17 `*Style` classes (four settable
+role colors each), collected in the `CodeStyles` static registry — the one source of
+truth both the views and the fenced recipe render from, so `CodeStyles.CSharp.Keyword
+= ...` restyles every C# surface. No per-view `Style` property in v1 (app-wide
+override by design); incremental streaming append of a `Source` is out of scope.
+HTML's helper is the exception that drives the nested `<style>`/`<script>` sub-parse
+with the nested language's own mapping and registry style.
+
 **Link rendering** (model decisions beyond the console, 2026-12-06 — the console's
 `MarkdownLinkWriter` emits Spectre OSC 8 hyperlinks, a terminal capability a canvas does
 not have): a `Link` token is self-contained — `LinkMetadata.Url` plus the display `Text`,
@@ -330,9 +403,10 @@ and its gap are measured at the sink, because only the layout pass knows the fon
 no bar level), `HeadingBlock` (a frame that carries only a text scale — no prefix, no
 bar: the console's bigger heading text, ratios in `MarkdownStyle`),
 `CustomContainerBlock` (the quote's frame plus a band — background + accent colors from
-`MarkdownStyle.CustomContainerPalettes`; no bar level) and `IndentedCodeBlock` (a banded
+`MarkdownStyle.CustomContainerPalettes`; no bar level), `IndentedCodeBlock` (a banded
 frame — the gray code background + 8 pt inset, no bar — plus the preformatted content
-state on the context).
+state on the context) and `CodeBlock` (the indented-code band plus the header-strip op,
+the strip's label and the 17-arm metadata dispatch with the generic fallback).
 Model decision beyond
 the console (2026-12-05): every heading level renders bold, and the console's `FinalizeHeading`
 separator line (`=`/`-`) and its level-1 `"** "` text decoration are deliberately not
@@ -370,7 +444,7 @@ only when a second block repeats the same shape.
 
 **Vocabulary rule**: in the core files (`SharedCoreContext.cs`, `SharedCoreOp.cs`,
 `SharedCoreOpQueue.cs`, `SharedCoreSink.cs`, `LayoutModels.cs`, `MarkdownRenderer.cs`,
-`MarkdownView.cs`) the words Quote/quote appear only as data — doc comments
+`CoreViewBase.cs`, `Views/Markdown/MarkdownView.cs`) the words Quote/quote appear only as data — doc comments
 referring to the console model and `MarkdownStyle` style keys — never as branching logic.
 The core speaks generic vocabulary: frames, frame specs, stamped line facts
 (`LayoutLine.BarDepth`). Block-specific meaning lives only in the recipe file and in
@@ -382,7 +456,7 @@ repo with a temporary probe in the view (per line: Y / bar depth / ContentX / fi
 → `%TEMP\ntokenizers_golden.txt`), and take a maui-devflow screenshot. After the
 refactor, re-run and require a byte-identical dump plus a visually identical screenshot.
 
-Planned order after the list: code block → table (region family). Each extraction is
+Planned order after the list: table (region family). Each extraction is
 verified against its own golden dump.
 
 Adding a new block:
@@ -393,7 +467,7 @@ Adding a new block:
 2. If it has left-side decoration (bar, marker, gutter): the recipe declares a
    `FrameSpec` — no core change needed. Only a genuinely new output *kind* (e.g. the
    future region op) adds to `SharedCoreOp.cs`, `SharedCoreSink.cs` and
-   `MarkdownView.Apply`.
+   `CoreViewBase.Apply`.
 3. Match the console reference's behavior, then verify with the golden-dump workflow.
 
 ## Win2D gotchas (the MAUI `ICanvas` on Windows is Win2D, not Skia)
@@ -403,7 +477,7 @@ Adding a new block:
   line box top exactly at `y`.
 - `ICanvas.GetStringSize` strips trailing spaces; derive the real space advance by
   difference (`"a a"` − `"aa"`) and add it back per trailing space (see
-  `MarkdownView.MeasureWidth`/`SpaceAdvance`).
+  `CoreViewBase.MeasureWidth`/`SpaceAdvance`).
 - MAUI 11 `ICanvas` has `GetStringSize`, `Invalidate`, `StrokeSize`; it has no
   `MeasureString`, no `InvalidateVisual`, no `PathF.Closed`.
 

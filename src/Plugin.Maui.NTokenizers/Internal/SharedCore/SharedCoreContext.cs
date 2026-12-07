@@ -25,8 +25,8 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 ///
 /// Currently handled: paragraphs, blockquotes, lists, headings, custom containers, the
 /// inline decorations, inline code, links, the image link-fallback, raw HTML tags,
-/// footnotes and indented code blocks; the other blocks (fenced code, table) are skipped
-/// in the default case until they join the core.
+/// footnotes, indented code and fenced code blocks; the other block (table) is skipped
+/// in the default case until it joins the core.
 /// </summary>
 internal sealed class SharedCoreContext
 {
@@ -404,6 +404,10 @@ internal sealed class SharedCoreContext
                 await IndentedCodeBlock.WriteAsync(this, token);
                 break;
 
+            case MarkdownTokenType.CodeBlock:
+                await CodeBlock.WriteAsync(this, token);
+                break;
+
             case MarkdownTokenType.UnorderedListItem:
                 await ListBlock.WriteItemAsync(this, token, ordered: false);
                 break;
@@ -420,7 +424,7 @@ internal sealed class SharedCoreContext
                 break;
 
             default:
-                // Later blocks of the core (fenced code, table) join here.
+                // The remaining block of the core (table) joins here.
                 break;
         }
     }

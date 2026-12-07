@@ -24,4 +24,90 @@
         ContentTemplate="{DataTemplate pages:StylingPage}"
         Route="styling" />
 
+    <!-- One page per standalone code view (Views/Code). -->
+    <ShellContent
+        Title="C"
+        ContentTemplate="{DataTemplate pages:CPage}"
+        Route="code-c" />
+
+    <ShellContent
+        Title="C++"
+        ContentTemplate="{DataTemplate pages:CppPage}"
+        Route="code-cpp" />
+
+    <ShellContent
+        Title="C#"
+        ContentTemplate="{DataTemplate pages:CSharpPage}"
+        Route="code-csharp" />
+
+    <ShellContent
+        Title="CSS"
+        ContentTemplate="{DataTemplate pages:CssPage}"
+        Route="code-css" />
+
+    <ShellContent
+        Title="Go"
+        ContentTemplate="{DataTemplate pages:GoPage}"
+        Route="code-go" />
+
+    <ShellContent
+        Title="HTML"
+        ContentTemplate="{DataTemplate pages:HtmlPage}"
+        Route="code-html" />
+
+    <ShellContent
+        Title="Java"
+        ContentTemplate="{DataTemplate pages:JavaPage}"
+        Route="code-java" />
+
+    <ShellContent
+        Title="JSON"
+        ContentTemplate="{DataTemplate pages:JsonPage}"
+        Route="code-json" />
+
+    <ShellContent
+        Title="Kotlin"
+        ContentTemplate="{DataTemplate pages:KotlinPage}"
+        Route="code-kotlin" />
+
+    <ShellContent
+        Title="Python"
+        ContentTemplate="{DataTemplate pages:PythonPage}"
+        Route="code-python" />
+
+    <ShellContent
+        Title="Rust"
+        ContentTemplate="{DataTemplate pages:RustPage}"
+        Route="code-rust" />
+
+    <ShellContent
+        Title="SQL"
+        ContentTemplate="{DataTemplate pages:SqlPage}"
+        Route="code-sql" />
+
+    <ShellContent
+        Title="Swift"
+        ContentTemplate="{DataTemplate pages:SwiftPage}"
+        Route="code-swift" />
+
+    <ShellContent
+        Title="TOML"
+        ContentTemplate="{DataTemplate pages:TomlPage}"
+        Route="code-toml" />
+
+    <ShellContent
+        Title="TypeScript"
+        ContentTemplate="{DataTemplate pages:TypeScriptPage}"
+        Route="code-typescript" />
+
+    <ShellContent
+        Title="XML"
+        ContentTemplate="{DataTemplate pages:XmlPage}"
+        Route="code-xml" />
+
+    <ShellContent
+        Title="YAML"
+        ContentTemplate="{DataTemplate pages:YamlPage}"
+        Route="code-yaml" />
+
 </Shell>

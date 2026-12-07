@@ -115,6 +115,20 @@ Four spaces of indentation make a code block. It renders as a pre block — mono
         println!("Hello, indented world!");
     }
 
+## Fenced Code
+
+A fenced block carries its language on the opening fence: the block below highlights the four semantic roles — keyword, string, comment, number — under a header strip that shows the language name and a copy button. A fence without a language — like the one in the earlier code quote — falls back to the plain pre block:
+
+```csharp
+// A fenced C# block: keywords, strings, comments and numbers carry color.
+public static string Greet(string name)
+{
+    const int limit = 42;
+    var greeting = name.Length > limit ? "too long" : "hello";
+    return $"{greeting}, {name}!";
+}
+```
+
 ## Raw HTML
 
 Inline HTML passes through as raw markup: a <br /> or a <kbd>Ctrl</kbd> inside a paragraph renders in monospace with its own accent color - tags are markup, not prose. Inside `inline code` like `<br />` the markup stays literal code. Even an HTML comment <!-- like this --> and a processing instruction <?goes?> take the same path.

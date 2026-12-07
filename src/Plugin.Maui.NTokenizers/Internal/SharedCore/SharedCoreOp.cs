@@ -23,6 +23,9 @@ internal enum SharedCoreOp
     /// <summary>Writes an inline vector icon at the cursor (see <see cref="SharedCoreWriteOp.Icon"/>).</summary>
     WriteIcon,
 
+    /// <summary>Emits the fenced code block's header strip line (its label rides <see cref="SharedCoreWriteOp.Text"/>).</summary>
+    WriteCodeHeader,
+
     /// <summary>Emits a line that carries only the left side (block separation; the bar continues over it).</summary>
     BlankLine,
 
@@ -84,8 +87,9 @@ internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel,
 /// <see cref="Weight"/>, <see cref="Color"/>, <see cref="Monospace"/>, <see cref="Decoration"/>
 /// and <see cref="Href"/> carry meaning only for <see cref="SharedCoreOp.Write"/>,
 /// <see cref="Icon"/> and <see cref="Color"/>/<see cref="Href"/> for <see cref="SharedCoreOp.WriteIcon"/>,
-/// <see cref="Frame"/> for <see cref="SharedCoreOp.PushFrame"/> and <see cref="RuleMaxWidth"/>
-/// for <see cref="SharedCoreOp.HorizontalRule"/>.
+/// <see cref="Frame"/> for <see cref="SharedCoreOp.PushFrame"/>, <see cref="RuleMaxWidth"/>
+/// for <see cref="SharedCoreOp.HorizontalRule"/>, <see cref="Text"/> for
+/// <see cref="SharedCoreOp.WriteCodeHeader"/> (the strip's language label).
 /// </summary>
 internal sealed record SharedCoreWriteOp(
     SharedCoreOp Op,
@@ -128,6 +132,15 @@ internal interface ISharedCoreWriter
     /// <paramref name="href"/> makes the icon part of a link (clickable like the label).
     /// </summary>
     void WriteIcon(InlineIconKind icon, Color color, string? href = null);
+
+    /// <summary>
+    /// Emits the fenced code block's header strip: a fixed-height two-tone strip above
+    /// the code band with the language label left-aligned and the copy button
+    /// right-aligned. The recipe writes the header before pushing the band frame, so
+    /// the band's box starts at the first content line; <paramref name="label"/> is
+    /// the fence's language as written (empty = no label).
+    /// </summary>
+    void WriteCodeHeader(string label = "");
 
     /// <summary>Ends the current line only if it was started.</summary>
     void EnsureNewLine();

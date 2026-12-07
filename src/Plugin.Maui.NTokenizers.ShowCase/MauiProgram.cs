@@ -37,6 +37,23 @@ public static class MauiProgram
         builder.Services.AddTransient<HomeViewModel>();
         builder.Services.AddTransient<StreamingViewModel>();
         builder.Services.AddTransient<StylingViewModel>();
+        builder.Services.AddTransient<CPageViewModel>();
+        builder.Services.AddTransient<CppPageViewModel>();
+        builder.Services.AddTransient<CSharpPageViewModel>();
+        builder.Services.AddTransient<CssPageViewModel>();
+        builder.Services.AddTransient<GoPageViewModel>();
+        builder.Services.AddTransient<HtmlPageViewModel>();
+        builder.Services.AddTransient<JavaPageViewModel>();
+        builder.Services.AddTransient<JsonPageViewModel>();
+        builder.Services.AddTransient<KotlinPageViewModel>();
+        builder.Services.AddTransient<PythonPageViewModel>();
+        builder.Services.AddTransient<RustPageViewModel>();
+        builder.Services.AddTransient<SqlPageViewModel>();
+        builder.Services.AddTransient<SwiftPageViewModel>();
+        builder.Services.AddTransient<TomlPageViewModel>();
+        builder.Services.AddTransient<TypeScriptPageViewModel>();
+        builder.Services.AddTransient<XmlPageViewModel>();
+        builder.Services.AddTransient<YamlPageViewModel>();
 #if DEBUG
         builder.Logging.AddDebug();
 #if WINDOWS

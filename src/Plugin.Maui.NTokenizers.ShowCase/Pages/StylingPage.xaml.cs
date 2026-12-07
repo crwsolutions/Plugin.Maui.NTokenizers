@@ -10,13 +10,13 @@ public partial class StylingPage : ContentPage
         InitializeComponent();
     }
 
-    protected override async void OnNavigatedTo(NavigatedToEventArgs args)
+    protected override void OnNavigatedTo(NavigatedToEventArgs args)
     {
         base.OnNavigatedTo(args);
 
         if (BindingContext is StylingViewModel vm)
         {
-            await vm.LoadAsync();
+            vm.Load();
         }
     }
 }

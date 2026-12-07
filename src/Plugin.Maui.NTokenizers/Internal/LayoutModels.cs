@@ -58,6 +58,59 @@ internal sealed class LayoutLine
     /// composes). Empty for lines without an active band frame.
     /// </summary>
     public List<LineBand> Bands { get; } = new();
+
+    /// <summary>
+    /// The code header strip stamped onto the line by the sink (null for lines without
+    /// one): the fenced code block's two-tone strip above the code band, carrying the
+    /// copy button. Stamped facts — the renderer paints the strip and the icon from
+    /// them, and the view hit-tests clicks against the icon rect.
+    /// </summary>
+    public LineHeader? CodeHeader { get; set; }
+
+    /// <summary>
+    /// Whether this line is a wrap continuation of the previous line (the sink split a
+    /// run that no longer fit), stamped by the sink — not a source line break. The
+    /// copy collector joins a continuation onto its line without a newline.
+    /// </summary>
+    public bool IsWrapContinuation { get; set; }
+}
+
+/// <summary>
+/// The fenced code block's header strip stamped onto a layout line by the sink: a
+/// fixed-height strip above the code band, full band width, with the language label
+/// left-aligned and the copy button right-aligned. A stamped fact — the renderer
+/// paints it from these fields and the view hit-tests clicks against the icon rect
+/// (same coordinates).
+/// </summary>
+internal sealed class LineHeader
+{
+    /// <summary>X offset of the strip's left edge (the composed prefix before the code band frame).</summary>
+    public float X;
+
+    /// <summary>The strip's fixed height (points).</summary>
+    public float Height;
+
+    /// <summary>The strip's background color (a step darker than the code band).</summary>
+    public Microsoft.Maui.Graphics.Color Background = Microsoft.Maui.Graphics.Colors.Black;
+
+    /// <summary>
+    /// The strip's language label — the fence's language as written (null = no label,
+    /// an unknown or empty fence). Drawn left-aligned inside the strip, at
+    /// <see cref="LabelX"/>.
+    /// </summary>
+    public string? Label;
+
+    /// <summary>X offset of the label's text (content coordinates).</summary>
+    public float LabelX;
+
+    /// <summary>X offset of the copy icon's square (right-aligned, content coordinates).</summary>
+    public float IconX;
+
+    /// <summary>Y offset of the copy icon's square (content coordinates).</summary>
+    public float IconY;
+
+    /// <summary>The copy icon's square edge (points).</summary>
+    public float IconSize;
 }
 
 /// <summary>

@@ -39,6 +39,15 @@ internal sealed class SharedCoreSink
 
     private const float MarkerGapMinimum = 12f;
 
+    // The code header strip's geometry (points): a fixed height, the copy icon's square
+    // and its right-edge margin, the label's left inset. The stamp carries the computed
+    // facts, so the renderer and the view's hit-test share one set. The label inset
+    // matches the code band's content inset, so the label sits above the code's column.
+    private const float CodeHeaderHeight = 28f;
+    private const float CodeHeaderIconSize = 14f;
+    private const float CodeHeaderIconMargin = 8f;
+    private const float CodeHeaderLabelInset = 8f;
+
     private readonly MarkdownStyle _style;
     private readonly MeasureWidthFunc _measure;
     private readonly List<Frame> _frames = new();
@@ -286,10 +295,14 @@ internal sealed class SharedCoreSink
             return;
         }
 
+        // The line's stamped height advances the cursor — every line is born with the
+        // composed line height, except the code header strip, which carries its fixed
+        // height and must not advance by the composed one.
+        var height = _lines[^1].Height;
         _lineStarted = false;
         _lineHasContent = false;
         _cursorX = 0;
-        _cursorY += CurrentLineHeight;
+        _cursorY += height;
 
         // Every active frame moves to its continuation (gutter) form (console: EndLine):
         // a marker frame's marker becomes gutter whitespace; a bar frame's band is
@@ -399,6 +412,7 @@ internal sealed class SharedCoreSink
         {
             EndLine();
             StartLine();
+            _lines[^1].IsWrapContinuation = true;
         }
 
         _lines[^1].Segments.Add(new TextSegment
@@ -411,6 +425,34 @@ internal sealed class SharedCoreSink
         });
         _cursorX += advance;
         _lineHasContent = true;
+    }
+
+    /// <summary>
+    /// Emits the fenced code block's header strip line: a fixed-height line stamped as
+    /// a <see cref="LayoutLine.CodeHeader"/> fact (background from the style, the strip's
+    /// full width, the copy icon's rect, the language label). The recipe writes it before
+    /// pushing the band frame, so the band's box starts at the first content line and the
+    /// strip sits exactly above it; <paramref name="label"/> is the fence's language as
+    /// written (empty = no label).
+    /// </summary>
+    public void WriteCodeHeader(string label = "")
+    {
+        EndLine();
+        StartLine();
+        var line = _lines[^1];
+        line.Height = CodeHeaderHeight;
+        line.CodeHeader = new LineHeader
+        {
+            X = line.ContentX,
+            Height = CodeHeaderHeight,
+            Background = _style.CodeBlockHeaderBackground,
+            Label = string.IsNullOrEmpty(label) ? null : label,
+            LabelX = line.ContentX + CodeHeaderLabelInset,
+            IconX = MathF.Max(line.ContentX, _width - CodeHeaderIconSize - CodeHeaderIconMargin),
+            IconY = line.Y + (CodeHeaderHeight - CodeHeaderIconSize) / 2f,
+            IconSize = CodeHeaderIconSize,
+        };
+        EndLine();
     }
 
     /// <summary>Lays out one '\n'-free part into the line(s), word by word.</summary>
@@ -505,6 +547,9 @@ internal sealed class SharedCoreSink
             {
                 EndLine();
                 StartLine();
+                // The fresh line continues the same source line (a wrap, not a break):
+                // stamped so the copy collector joins it without a newline.
+                _lines[^1].IsWrapContinuation = true;
             }
 
             _lines[^1].Segments.Add(new TextSegment
