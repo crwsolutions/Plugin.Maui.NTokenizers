@@ -33,6 +33,7 @@ public sealed class MarkdownStyle
         Heading2To4Scale = 1.35;           // Text-size ratio of level 2-4 headings (console: Level2To4).
         Heading5AndAboveScale = 1.1;       // Text-size ratio of level 5+ headings (console: Level5AndAbove).
         FootnoteColor = Colors.MediumVioletRed; // Footnote reference and definition color (console: Pink1).
+        LinkColor = Color.FromRgb(0x09, 0x69, 0xDA); // Link text color (GitHub's link blue; the console uses terminal Blue).
         FootnoteRuleWidth = 250;           // Max width of the short rule above a footnote definition (points).
         FootnoteRuleThickness = 1.5;       // Thickness of that rule (points) — thinner than the blockquote bar.
         CodeBlockBackground = Color.FromRgb(0xF6, 0xF8, 0xFA); // Light gray behind code blocks (GitHub's code tint).
@@ -76,6 +77,10 @@ public sealed class MarkdownStyle
             // FootnoteDefinition are Pink1; the light-theme equivalent keeps a violet accent).
             [MarkdownTokenType.FootnoteReference] = (FontStyleType.Normal, FontWeights.Normal, FootnoteColor),
             [MarkdownTokenType.FootnoteDefinition] = (FontStyleType.Normal, FontWeights.Normal, FootnoteColor),
+            // Links: the label renders in the link color; the renderer paints the
+            // underline (console: MarkdownStyles.Link is Blue + Underline — the
+            // terminal blue becomes the GitHub link blue, readable on white).
+            [MarkdownTokenType.Link] = (FontStyleType.Normal, FontWeights.Normal, LinkColor),
             // Inline raw HTML: the verbatim tag span, a monospace run in a muted orange
             // accent — raw markup reads as markup, not prose.
             [MarkdownTokenType.HtmlTag] = (FontStyleType.Normal, FontWeights.Normal, Colors.Chocolate),
@@ -153,6 +158,12 @@ public sealed class MarkdownStyle
     /// The console reference styles both Pink1; this violet is the light-theme equivalent
     /// (model decision — see AGENTS.md).</summary>
     public Color FootnoteColor { get; set; }
+
+    /// <summary>Color of link text (<c>[text](url)</c> and autolinks); the renderer
+    /// paints an underline under link runs. The console reference styles links terminal
+    /// Blue; this GitHub link blue keeps the link readable on the white light theme
+    /// (model decision — see AGENTS.md).</summary>
+    public Color LinkColor { get; set; }
 
     /// <summary>Maximum width (points) of the short rule painted above a footnote
     /// definition — the GitHub-style footnote separator, capped so it reads as a marker

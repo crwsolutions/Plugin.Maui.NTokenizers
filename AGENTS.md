@@ -148,7 +148,7 @@ fall into its `default` case (skipped today):
 - [ ] `TableRow`
 - [ ] `TableCell`
 - [ ] `TableAlignments`
-- [ ] `Link`
+- [x] `Link` — label (or the URL for an autolink) in `MarkdownStyle.LinkColor` + underline; the URL rides the segment (`TextSegment.Href`) for click hit-testing
 - [ ] `Image`
 - [x] `Emoji`
 - [x] `Subscript` — smaller font (70%), positioned 2px below baseline using DWrite metrics
@@ -191,7 +191,7 @@ multi-line (newlines kept), not re-parsed, so inline markup inside stays literal
 consecutive definitions arrive without separator whitespace between them, and inside a
 blockquote the quote markers are stripped from the content. An inline HTML span arrives as one `HtmlTag` token whose value is the tag verbatim,
 angle brackets included (`<br />`, `</kbd>`, `<!-- comment -->`, `<?pi?>`); a URI/email
-autolink inside `<…>` arrives as a `Link` token instead (still unhandled). An unclosed
+autolink inside `<…>` arrives as a `Link` token instead. An unclosed
 span (no `>`) stays plain `Text`. A custom container
 (`::: name` … `:::`) arrives as one `CustomContainer` token whose value and metadata name
 (`CustomContainerMetadata.Name`) are the trimmed container name; its content is a full
@@ -249,6 +249,21 @@ pending block separation itself; the separation blank lines are emitted at the p
 outside the frame, so the band covers exactly the code lines. Pre semantics: the sink
 preserves the leading spaces of monospace runs — the line-start strip applies to
 proportional text only, because in code a leading space is content.
+
+**Link rendering** (model decisions beyond the console, 2026-12-06 — the console's
+`MarkdownLinkWriter` emits Spectre OSC 8 hyperlinks, a terminal capability a canvas does
+not have): a `Link` token is self-contained — `LinkMetadata.Url` plus the display `Text`,
+and the label is **not re-parsed** (inline markup inside it stays literal; an autolink's
+Text is the URL). The run renders the label (the URL when the label is absent) in
+`MarkdownStyle.LinkColor` (GitHub's link blue vs the console's terminal Blue) with an
+underline, and carries the URL on the segment (`TextSegment.Href`, stamped on every
+wrapped fragment): the renderer's underline stops at the glyphs (the stamped width
+includes the word's trailing space), and the view hit-tests pointer clicks against the
+link segments — a click (press/release within a few DIPs; a drag is a scroll) raises the
+public `LinkClicked` event and opens the URI via `Launcher.OpenAsync` (failures silent).
+The `PointerGestureRecognizer` never captures, so the parent ScrollView keeps scrolling.
+Reference-style links (`[text][ref]`) are not resolved by the tokenizer (plain `Text`);
+`Image` shares the metadata but is still unhandled.
 
 A document token dump is available from the probe project
 `C:\Users\colin\.alta\scratchpad\ntokenizers-probe`

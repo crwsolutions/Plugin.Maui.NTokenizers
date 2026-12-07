@@ -351,7 +351,7 @@ internal sealed class SharedCoreSink
     /// overflowing line — a canvas does not reflow, so the geometry backend must wrap on
     /// its own (the first real difference between the backends).
     /// </summary>
-    public void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration = SharedCoreDecoration.None)
+    public void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration = SharedCoreDecoration.None, string? href = null)
     {
         if (string.IsNullOrEmpty(text))
         {
@@ -366,7 +366,7 @@ internal sealed class SharedCoreSink
 
             if (part.Length > 0)
             {
-                WritePart(part, fontStyle, weight, color, monospace, decoration);
+                WritePart(part, fontStyle, weight, color, monospace, decoration, href);
             }
             else if (terminated)
             {
@@ -383,7 +383,7 @@ internal sealed class SharedCoreSink
     }
 
     /// <summary>Lays out one '\n'-free part into the line(s), word by word.</summary>
-    private void WritePart(string part, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration)
+    private void WritePart(string part, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration, string? href)
     {
         StartLine();
 
@@ -409,6 +409,7 @@ internal sealed class SharedCoreSink
                 Color = color,
                 Monospace = monospace,
                 Decoration = decoration,
+                Href = href,
             });
             _cursorX += indentWidth;
             _lineHasContent = true;
@@ -485,6 +486,9 @@ internal sealed class SharedCoreSink
                 Color = color,
                 Monospace = monospace,
                 Decoration = decoration,
+                // Every wrapped fragment of a link keeps the target, so a click
+                // hits on whichever line the label landed on.
+                Href = href,
             });
             _cursorX += advance;
             _lineHasContent = true;

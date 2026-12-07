@@ -233,6 +233,24 @@ internal sealed class MarkdownRenderer
             canvas.StrokeSize = 1;
             canvas.DrawLine(x, strikeY, x + seg.Width, strikeY);
         }
+
+        // A link run's underline (console: the link style carries Decoration.Underline).
+        // The line sits just below the baseline (same DWrite metrics as the strike).
+        // Unlike the strike, the width stops at the glyphs: the segment width includes
+        // the word's trailing space, which would run the underline into the word after
+        // the link — the measurement strips it (Win2D strips trailing spaces) and the
+        // segment width clamps it on platforms that do not.
+        if (seg.Href is not null)
+        {
+            var family = resolveFamily(seg.Monospace);
+            var ascent = DWriteTextMetrics.GetBaseline(family, fontSize);
+            var underlineY = ascent > 0 ? segY + ascent + 1 : segY + fontSize * 0.9f;
+            var font = new GFont(family, seg.Weight, seg.FontStyle);
+            var textWidth = MathF.Min(seg.Width, canvas.GetStringSize(seg.Text, font, fontSize).Width);
+            canvas.StrokeColor = seg.Color;
+            canvas.StrokeSize = 1;
+            canvas.DrawLine(x, underlineY, x + textWidth, underlineY);
+        }
     }
 
     /// <summary>

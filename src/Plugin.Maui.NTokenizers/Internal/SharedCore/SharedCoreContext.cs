@@ -24,9 +24,9 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 /// line comes from the pending break, deterministically.
 ///
 /// Currently handled: paragraphs, blockquotes, lists, headings, custom containers, the
-/// inline decorations, inline code, raw HTML tags, footnotes and indented code blocks;
-/// the other blocks (fenced code, table) are skipped in the default case until they join
-/// the core.
+/// inline decorations, inline code, links, raw HTML tags, footnotes and indented code
+/// blocks; the other blocks (fenced code, table) are skipped in the default case until
+/// they join the core.
 /// </summary>
 internal sealed class SharedCoreContext
 {
@@ -282,6 +282,22 @@ internal sealed class SharedCoreContext
 
                 var (codeStyle, codeWeight, codeColor) = style.GetStyle(MarkdownTokenType.Text);
                 writer.Write(token.Value, codeStyle, codeWeight, codeColor, monospace: true);
+                break;
+
+            case MarkdownTokenType.Link:
+                // The token is self-contained: the metadata carries the URL and the display
+                // text, and the label is not re-parsed (inline markup inside it stays literal).
+                // Without a label (an autolink) the URL itself is the display text (console:
+                // MarkdownLinkWriter). The run renders in the link style and carries the URL
+                // (Href) for the view's click hit-test; the renderer paints the underline.
+                if (token.Metadata is not LinkMetadata linkMeta || string.IsNullOrEmpty(linkMeta.Url))
+                {
+                    break;
+                }
+
+                var linkText = string.IsNullOrEmpty(linkMeta.Text) ? linkMeta.Url : linkMeta.Text;
+                var (linkStyle, linkWeight, linkColor) = style.GetStyle(MarkdownTokenType.Link);
+                writer.Write(linkText, linkStyle, linkWeight, linkColor, monospace: false, href: linkMeta.Url);
                 break;
 
             case MarkdownTokenType.HtmlTag:

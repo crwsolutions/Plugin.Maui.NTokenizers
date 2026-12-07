@@ -78,10 +78,10 @@ internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel,
 
 /// <summary>
 /// One <see cref="SharedCoreOp"/> with its payload. <see cref="Text"/>, <see cref="FontStyle"/>,
-/// <see cref="Weight"/>, <see cref="Color"/>, <see cref="Monospace"/> and <see cref="Decoration"/>
-/// carry meaning only for <see cref="SharedCoreOp.Write"/>, <see cref="Frame"/> for
-/// <see cref="SharedCoreOp.PushFrame"/> and <see cref="RuleMaxWidth"/> for
-/// <see cref="SharedCoreOp.HorizontalRule"/>.
+/// <see cref="Weight"/>, <see cref="Color"/>, <see cref="Monospace"/>, <see cref="Decoration"/>
+/// and <see cref="Href"/> carry meaning only for <see cref="SharedCoreOp.Write"/>,
+/// <see cref="Frame"/> for <see cref="SharedCoreOp.PushFrame"/> and <see cref="RuleMaxWidth"/>
+/// for <see cref="SharedCoreOp.HorizontalRule"/>.
 /// </summary>
 internal sealed record SharedCoreWriteOp(
     SharedCoreOp Op,
@@ -91,6 +91,7 @@ internal sealed record SharedCoreWriteOp(
     Color Color,
     bool Monospace,
     SharedCoreDecoration Decoration = SharedCoreDecoration.None,
+    string? Href = null,
     FrameSpec Frame = default,
     float RuleMaxWidth = 0f);
 
@@ -110,9 +111,10 @@ internal interface ISharedCoreWriter
     /// Writes text; '\n' in the text terminates lines (a trailing '\n' ends the text's last
     /// line). <paramref name="monospace"/> selects the monospace family for the run (inline code);
     /// <paramref name="decoration"/> adds a paint decoration (strike, sub/sup shift, mark band)
-    /// to the run.
+    /// to the run; <paramref name="href"/> stamps the run as a link (its target, carried onto
+    /// every fragment when the label wraps).
     /// </summary>
-    void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration = SharedCoreDecoration.None);
+    void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration = SharedCoreDecoration.None, string? href = null);
 
     /// <summary>Ends the current line only if it was started.</summary>
     void EnsureNewLine();

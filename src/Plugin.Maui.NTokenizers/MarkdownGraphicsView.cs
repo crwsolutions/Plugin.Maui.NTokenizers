@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.Maui.ApplicationModel;
 using NTokenizers.Markdown;
 using Plugin.Maui.NTokenizers.Internal;
 using Plugin.Maui.NTokenizers.Internal.SharedCore;
@@ -52,6 +53,13 @@ public class MarkdownGraphicsView : GraphicsView
 
     /// <summary>Raised on the main thread whenever the content height changes.</summary>
     public event Action? ContentHeightChanged;
+
+    /// <summary>
+    /// Raised when a rendered link is clicked, before the default open. The control opens
+    /// the link via <see cref="Launcher"/> regardless — subscribe to react to clicks
+    /// (analytics, an in-app browser), not to take them over.
+    /// </summary>
+    public event EventHandler<LinkClickedEventArgs>? LinkClicked;
 
     /// <summary>The total content height in DIPs.</summary>
     public double ContentHeight => _sink.ContentHeight;
@@ -203,6 +211,100 @@ public class MarkdownGraphicsView : GraphicsView
             }
             Invalidate();
         };
+
+        // Link clicks: the pointer recognizer only reads positions — it never captures
+        // the pointer (MAUI itself attaches one per element for the PointerOver visual
+        // state), so the parent ScrollView keeps scrolling.
+        var pointer = new PointerGestureRecognizer();
+        pointer.PointerPressed += OnPointerPressed;
+        pointer.PointerReleased += OnPointerReleased;
+        GestureRecognizers.Add(pointer);
+    }
+
+    // A release farther than this from its press is a drag (a scroll), not a click.
+    private const float MaxClickDistance = 6f;
+
+    private Microsoft.Maui.Graphics.Point _pointerPress;
+
+    private void OnPointerPressed(object? sender, PointerEventArgs e)
+    {
+        if (e.GetPosition(this) is { } position)
+        {
+            _pointerPress = position;
+        }
+    }
+
+    private void OnPointerReleased(object? sender, PointerEventArgs e)
+    {
+        if (e.GetPosition(this) is not { } release)
+        {
+            return;
+        }
+
+        var dx = release.X - _pointerPress.X;
+        var dy = release.Y - _pointerPress.Y;
+        if (dx * dx + dy * dy > MaxClickDistance * MaxClickDistance)
+        {
+            return; // a drag, not a click
+        }
+
+        var href = HitTestLink(release.X, release.Y);
+        if (href is null || !Uri.TryCreate(href, UriKind.Absolute, out var uri))
+        {
+            return;
+        }
+
+        LinkClicked?.Invoke(this, new LinkClickedEventArgs(uri));
+        TryOpen(uri);
+    }
+
+    /// <summary>
+    /// Finds the link href painted under a view-space point: the sink's line geometry
+    /// in the same coordinates the renderer paints with (top-aligned, the renderer's
+    /// top padding applied — the parent ScrollView scrolls, the view never does).
+    /// </summary>
+    private string? HitTestLink(double x, double y)
+    {
+        foreach (var line in _sink.Lines)
+        {
+            var lineTop = line.Y + MarkdownRenderer.TopPadding;
+            if (y < lineTop || y > lineTop + line.Height)
+            {
+                continue;
+            }
+
+            foreach (var seg in line.Segments)
+            {
+                if (seg.Href is null)
+                {
+                    continue;
+                }
+
+                var segX = line.ContentX + seg.X;
+                if (x >= segX && x <= segX + seg.Width)
+                {
+                    return seg.Href;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The default open: a URI the platform cannot launch (no handler for the scheme,
+    /// no mail app) fails silently — a control must not crash on a click.
+    /// </summary>
+    private static void TryOpen(Uri uri)
+    {
+        try
+        {
+            _ = Launcher.OpenAsync(uri);
+        }
+        catch
+        {
+            // OpenAsync can throw synchronously for an unlaunchable URI.
+        }
     }
 
     private void OnTextChanged(string? newText)
@@ -401,7 +503,7 @@ public class MarkdownGraphicsView : GraphicsView
                 _sink.PopFrame();
                 break;
             case SharedCoreOp.Write:
-                _sink.Write(op.Text, op.FontStyle, op.Weight, op.Color, op.Monospace, op.Decoration);
+                _sink.Write(op.Text, op.FontStyle, op.Weight, op.Color, op.Monospace, op.Decoration, op.Href);
                 break;
             case SharedCoreOp.BlankLine:
                 _sink.BlankLine();

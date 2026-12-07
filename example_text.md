@@ -128,4 +128,8 @@ Inline HTML passes through as raw markup: a <br /> or a <kbd>Ctrl</kbd> inside a
   </body>
 </html>
 
+## Links
+
+Links render in the link color with an underline: a [labeled link](https://example.com), an autolink <https://example.org> and an email <mailto:hello@example.com>. A label long enough to wrap onto another line keeps its underline and its click target on every line it lands on.
+
 This is the end.

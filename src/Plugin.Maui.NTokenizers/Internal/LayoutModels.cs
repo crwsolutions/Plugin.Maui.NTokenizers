@@ -104,4 +104,11 @@ internal sealed class TextSegment
 
     /// <summary>Paint decoration of this run (strike, sub/sup shift, mark band).</summary>
     public SharedCoreDecoration Decoration;
+
+    /// <summary>
+    /// The hyperlink target stamped from a link run (null for plain text). The renderer
+    /// paints the underline; the view hit-tests pointer clicks against it. A label that
+    /// wraps carries the same target on every fragment, so a click hits on any line.
+    /// </summary>
+    public string? Href;
 }
