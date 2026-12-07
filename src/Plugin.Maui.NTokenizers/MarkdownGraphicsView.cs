@@ -505,6 +505,9 @@ public class MarkdownGraphicsView : GraphicsView
             case SharedCoreOp.Write:
                 _sink.Write(op.Text, op.FontStyle, op.Weight, op.Color, op.Monospace, op.Decoration, op.Href);
                 break;
+            case SharedCoreOp.WriteIcon:
+                _sink.WriteIcon(op.Icon!.Value, op.Color, op.Href);
+                break;
             case SharedCoreOp.BlankLine:
                 _sink.BlankLine();
                 break;

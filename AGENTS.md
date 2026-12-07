@@ -58,7 +58,8 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   marker text on its first line (`LayoutLine.Markers`); word-level greedy wrap.
 - `Internal/MarkdownRenderer.cs` — paints `LayoutLine`s; the frame bar is derived from
   `LayoutLine.BarDepth` (the stamped count of active bar-contributing frames) and the
-  background band from `LayoutLine.Bands` (the stamped band frames: left edge + colors).
+  background band from `LayoutLine.Bands` (the stamped band frames: left edge + colors);
+  icon segments paint as vector geometry, link underlines as one continuous run per line.
 - `Internal/LayoutModels.cs` — `LayoutLine`/`TextSegment`. Note: `Microsoft.Maui.Graphics`
   has its own `LayoutLine`/`TextSegment` types — alias the internal ones.
 - `MarkdownGraphicsView.cs` — the public control: owns the parse `CancellationTokenSource`,
@@ -149,7 +150,7 @@ fall into its `default` case (skipped today):
 - [ ] `TableCell`
 - [ ] `TableAlignments`
 - [x] `Link` — label (or the URL for an autolink) in `MarkdownStyle.LinkColor` + underline; the URL rides the segment (`TextSegment.Href`) for click hit-testing
-- [ ] `Image`
+- [x] `Image` — link fallback: a drawn picture-icon marker + label (alt → title → URL) in the link style; the URL rides the segments (`TextSegment.Href`) like a link (see "Image rendering" below)
 - [x] `Emoji`
 - [x] `Subscript` — smaller font (70%), positioned 2px below baseline using DWrite metrics
 - [x] `Superscript` — smaller font (70%), positioned 6px above baseline using DWrite metrics
@@ -201,7 +202,16 @@ runs to end of stream), and the container interrupts an open paragraph like a he
 indented code block (four or more spaces) arrives as one `IndentedCodeBlock` token whose
 sub-document streams plain `Text` tokens with literal newlines kept (no inline parsing, no
 `ParagraphBlockStart`): the first four columns are removed, deeper indentation is kept, the
-trailing blank lines are dropped, and no separator whitespace follows the block.
+trailing blank lines are dropped, and no separator whitespace follows the block. An image
+(one token shape for inline and block-level alike — a "block" image is just a paragraph
+whose only inline content is the `Image`; the same inside quote/list sub-documents) carries
+`LinkMetadata`: no alt leaves `Text` null, a whitespace-only alt makes it `''`, and the
+title survives in `Title`; the token value is the raw `![…](…)` source and is never
+displayed. Reference-style images never become tokens and get mangled into plain `Text`
+(`![ref][id]` emits `Text 'id]'` — the same known limitation as reference links); an image
+inside `**bold**` produces no token (the raw source rides the `Bold` value); inside
+`CodeInline` it stays literal. Data URIs and local paths (`./rel.png`, `/abs/path`,
+`file:///…`) arrive as opaque URL strings.
 
 **Custom container rendering** (model decisions beyond the console, which has no container
 handling — 2026-12-06): the container is a frame-family block (recipe
@@ -257,13 +267,42 @@ and the label is **not re-parsed** (inline markup inside it stays literal; an au
 Text is the URL). The run renders the label (the URL when the label is absent) in
 `MarkdownStyle.LinkColor` (GitHub's link blue vs the console's terminal Blue) with an
 underline, and carries the URL on the segment (`TextSegment.Href`, stamped on every
-wrapped fragment): the renderer's underline stops at the glyphs (the stamped width
-includes the word's trailing space), and the view hit-tests pointer clicks against the
-link segments — a click (press/release within a few DIPs; a drag is a scroll) raises the
-public `LinkClicked` event and opens the URI via `Launcher.OpenAsync` (failures silent).
+wrapped fragment): the renderer paints **one continuous underline per run of consecutive
+link segments** — the fragments' stamped widths include the words' trailing spaces, so
+the spaces inside a link stay underlined instead of breaking the line into per-word
+dashes — stopping at the last fragment's glyphs (a model decision, 2026-12-07: the
+earlier per-segment paint left a gap at every space; the user rejected it). An icon
+segment breaks the run and is never underlined. The view hit-tests pointer clicks
+against the link segments — a click (press/release within a few DIPs; a drag is a
+scroll) raises the public `LinkClicked` event and opens the URI via
+`Launcher.OpenAsync` (failures silent).
 The `PointerGestureRecognizer` never captures, so the parent ScrollView keeps scrolling.
-Reference-style links (`[text][ref]`) are not resolved by the tokenizer (plain `Text`);
-`Image` shares the metadata but is still unhandled.
+Reference-style links (`[text][ref]`) are not resolved by the tokenizer (plain `Text`).
+
+**Image rendering** (model decision beyond the console, 2026-12-07 brainstorm — there is no
+image-loading phase): the `Image` token renders as a **clickable link fallback** — "I see a
+picture here, here is the door to it": a **drawn picture-icon marker** plus the label, in
+the link style. The marker is the renderer's own vector geometry (a framed picture —
+`InlineIconKind.Picture`, painted by `MarkdownRenderer.DrawInlineIcon`), not a text glyph:
+it renders identically under every body font and is never underlined. Its palette is fixed
+constants in the renderer (brown frame #8B5E3C, blue sky #87CEEB, green mountains #4E8F3A,
+golden sun #FFC93C — the emoji's semantics; decoration is not styled text, so no
+`MarkdownStyle` property), and the icon sits 2 px below the line-box center (centered on
+the box it reads high against the text — Colin, 2026-12-07).
+It travels as its own output kind — the `WriteIcon` op (the first genuinely new op since the
+core's creation: `SharedCoreOp.cs`, `ISharedCoreWriter`, the queue, the sink's `WriteIcon`
+and the view's `Apply`) — stamped as an icon `TextSegment` whose width is the icon square
+(the body text size, scaled with the line) plus one measured space of gap; the icon wraps
+like a word. (Marker history: a font-safe `[image] ` text, then a 🖼️ emoji glyph, then the
+drawn icon — Colin's choices, 2026-12-07; the emoji showed the font-dependency and
+underline problems the drawn icon removes.) The label falls back alt (`Text`) → title
+(`Title`) → URL; the URL rides the icon segment and every wrapped label fragment
+(`TextSegment.Href`) so a click opens it exactly like a link (`LinkClicked` →
+`Launcher.OpenAsync`, failures silent — including the opaque data-URI/local-path URLs). No
+new `MarkdownStyle` property (a fixed default; public API is forever), no fetch, no repaint.
+Real image support (pixel fetch + repaint) is deferred to the future region-family block;
+this fallback blocks nothing. The empty-URL guard (`![]()`) skips silently, mirroring the
+Link guard.
 
 A document token dump is available from the probe project
 `C:\Users\colin\.alta\scratchpad\ntokenizers-probe`

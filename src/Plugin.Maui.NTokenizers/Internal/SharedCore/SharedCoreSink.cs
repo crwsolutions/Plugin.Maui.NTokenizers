@@ -382,6 +382,37 @@ internal sealed class SharedCoreSink
         }
     }
 
+    /// <summary>
+    /// Stamps an inline vector icon at the cursor: its square is the body text size,
+    /// the gap after it one measured space (the separation the following run would
+    /// get from a text space). The icon wraps like a word — one indivisible unit.
+    /// </summary>
+    public void WriteIcon(InlineIconKind icon, Color color, string? href = null)
+    {
+        StartLine();
+
+        var size = (float)_style.TextSize;
+        var gap = _measure(" ", FontStyleType.Normal, 0, monospace: false);
+        var advance = (size + gap) * CurrentLineScale;
+        var wrapWidth = (_width - PrefixWidth) * CurrentLineScale;
+        if (_lineHasContent && _cursorX + advance > wrapWidth)
+        {
+            EndLine();
+            StartLine();
+        }
+
+        _lines[^1].Segments.Add(new TextSegment
+        {
+            Icon = icon,
+            X = _cursorX,
+            Width = advance,
+            Color = color,
+            Href = href,
+        });
+        _cursorX += advance;
+        _lineHasContent = true;
+    }
+
     /// <summary>Lays out one '\n'-free part into the line(s), word by word.</summary>
     private void WritePart(string part, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration, string? href)
     {

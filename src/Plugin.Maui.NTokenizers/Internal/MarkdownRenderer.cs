@@ -135,6 +135,8 @@ internal sealed class MarkdownRenderer
                 DrawTextSegment(canvas, seg, seg.X, y, line.Height, textSize, baselineShift, viewWidth);
             }
 
+            DrawLinkUnderlines(canvas, line, y, textSize, baselineShift);
+
             foreach (var seg in line.Segments)
             {
                 DrawTextSegment(canvas, seg, line.ContentX + seg.X, y, line.Height, textSize, baselineShift, viewWidth);
@@ -149,12 +151,111 @@ internal sealed class MarkdownRenderer
     }
 
     /// <summary>
+    /// Paints the underlines of one line: one continuous line per run of consecutive
+    /// link segments (console: the link style carries Decoration.Underline). The run
+    /// spans the fragments' stamped widths — trailing spaces included, which is exactly
+    /// the point: the spaces between a link's words stay underlined instead of breaking
+    /// the line into per-word dashes — and stops at the last fragment's glyphs. An icon
+    /// segment (null text, drawn geometry) breaks the run and is never underlined.
+    /// The line sits just below the baseline (DWrite metrics, like the strike).
+    /// </summary>
+    private void DrawLinkUnderlines(ICanvas canvas, LayoutLine line, float y, float textSize, float baselineShift)
+    {
+        var segs = line.Segments;
+        var i = 0;
+        while (i < segs.Count)
+        {
+            if (segs[i].Href is null || segs[i].Icon is not null)
+            {
+                i++;
+                continue;
+            }
+
+            var start = i;
+            while (i < segs.Count && segs[i].Href is not null && segs[i].Icon is null)
+            {
+                i++;
+            }
+
+            var first = segs[start];
+            var last = segs[i - 1];
+            var family = resolveFamily(first.Monospace);
+            var ascent = DWriteTextMetrics.GetBaseline(family, textSize);
+            var segY = y + (first.Monospace ? baselineShift : 0);
+            var underlineY = ascent > 0 ? segY + ascent + 1 : segY + textSize * 0.9f;
+
+            var font = new GFont(family, last.Weight, last.FontStyle);
+            var lastGlyphWidth = MathF.Min(last.Width, canvas.GetStringSize(last.Text, font, textSize).Width);
+            var startX = line.ContentX + first.X;
+            var endX = line.ContentX + last.X + lastGlyphWidth;
+
+            canvas.StrokeColor = first.Color;
+            canvas.StrokeSize = 1;
+            canvas.DrawLine(startX, underlineY, endX, underlineY);
+        }
+    }
+
+    // The picture icon's palette — the emoji's semantics (brown frame, blue sky, green
+    // mountains, golden sun). Fixed constants: the icon is decoration, not styled text,
+    // so it carries no MarkdownStyle property (public API is forever).
+    private static readonly Color IconFrameColor = Color.FromArgb("#8B5E3C");
+    private static readonly Color IconSkyColor = Color.FromArgb("#87CEEB");
+    private static readonly Color IconSunColor = Color.FromArgb("#FFC93C");
+    private static readonly Color IconMountainColor = Color.FromArgb("#4E8F3A");
+
+    /// <summary>
+    /// Draws an inline vector icon: the stamped square (the body text size, scaled with
+    /// the line) in the line box, in the icon's own palette. The geometry is the
+    /// renderer's own — no font, no emoji fallback — so the marker renders identically
+    /// under every body font.
+    /// </summary>
+    private void DrawInlineIcon(ICanvas canvas, InlineIconKind icon, float x, float y, float lineHeight, float size)
+    {
+        // 2 px below the line-box center: centered on the box the icon reads high
+        // against the text; the drop aligns it optically (Colin, 2026-12-07).
+        var iconY = y + (lineHeight - size) / 2 + 2;
+
+        switch (icon)
+        {
+            case InlineIconKind.Picture:
+                // The sky inside the frame (inset so the frame stroke covers its edge).
+                canvas.FillColor = IconSkyColor;
+                canvas.FillRectangle(x + 1, iconY + 1, size - 2, size - 2);
+                // The sun.
+                canvas.FillColor = IconSunColor;
+                canvas.FillEllipse(x + size * 0.58f, iconY + size * 0.16f, size * 0.17f, size * 0.17f);
+                // The mountains.
+                canvas.StrokeColor = IconMountainColor;
+                canvas.StrokeSize = 1.4f;
+                var mountains = new PathF()
+                    .MoveTo(x + size * 0.10f, iconY + size * 0.80f)
+                    .LineTo(x + size * 0.38f, iconY + size * 0.38f)
+                    .LineTo(x + size * 0.56f, iconY + size * 0.64f)
+                    .LineTo(x + size * 0.70f, iconY + size * 0.48f)
+                    .LineTo(x + size * 0.90f, iconY + size * 0.80f);
+                canvas.DrawPath(mountains);
+                // The frame, on top so its stroke covers the sky's raw edge.
+                canvas.StrokeColor = IconFrameColor;
+                canvas.StrokeSize = 1.4f;
+                canvas.DrawRectangle(x, iconY, size, size);
+                break;
+        }
+    }
+
+    /// <summary>
     /// Draws one text segment at its absolute X: the run's decoration (mark band,
     /// sub/sup shift, strike line) and font handling, shared by content segments and
     /// frame markers.
     /// </summary>
     private void DrawTextSegment(ICanvas canvas, TextSegment seg, float x, float y, float lineHeight, float textSize, float baselineShift, float viewWidth)
     {
+        // An icon segment: draw the vector geometry, never text or an underline.
+        if (seg.Icon is { } icon)
+        {
+            DrawInlineIcon(canvas, icon, x, y, lineHeight, textSize);
+            return;
+        }
+
         // A marked run (==mark==): a highlight band behind the glyphs. The console
         // renders marked text as a yellow foreground on a terminal; on this light
         // theme it is a band with the default text color (the HTML <mark> semantics).
@@ -234,23 +335,9 @@ internal sealed class MarkdownRenderer
             canvas.DrawLine(x, strikeY, x + seg.Width, strikeY);
         }
 
-        // A link run's underline (console: the link style carries Decoration.Underline).
-        // The line sits just below the baseline (same DWrite metrics as the strike).
-        // Unlike the strike, the width stops at the glyphs: the segment width includes
-        // the word's trailing space, which would run the underline into the word after
-        // the link — the measurement strips it (Win2D strips trailing spaces) and the
-        // segment width clamps it on platforms that do not.
-        if (seg.Href is not null)
-        {
-            var family = resolveFamily(seg.Monospace);
-            var ascent = DWriteTextMetrics.GetBaseline(family, fontSize);
-            var underlineY = ascent > 0 ? segY + ascent + 1 : segY + fontSize * 0.9f;
-            var font = new GFont(family, seg.Weight, seg.FontStyle);
-            var textWidth = MathF.Min(seg.Width, canvas.GetStringSize(seg.Text, font, fontSize).Width);
-            canvas.StrokeColor = seg.Color;
-            canvas.StrokeSize = 1;
-            canvas.DrawLine(x, underlineY, x + textWidth, underlineY);
-        }
+        // The link underline is no longer per segment: DrawLinkUnderlines paints one
+        // continuous line per run of link segments (the spaces between the link's words
+        // stay underlined), before the segments are drawn.
     }
 
     /// <summary>

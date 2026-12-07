@@ -24,9 +24,9 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 /// line comes from the pending break, deterministically.
 ///
 /// Currently handled: paragraphs, blockquotes, lists, headings, custom containers, the
-/// inline decorations, inline code, links, raw HTML tags, footnotes and indented code
-/// blocks; the other blocks (fenced code, table) are skipped in the default case until
-/// they join the core.
+/// inline decorations, inline code, links, the image link-fallback, raw HTML tags,
+/// footnotes and indented code blocks; the other blocks (fenced code, table) are skipped
+/// in the default case until they join the core.
 /// </summary>
 internal sealed class SharedCoreContext
 {
@@ -287,7 +287,8 @@ internal sealed class SharedCoreContext
             case MarkdownTokenType.Link:
                 // The token is self-contained: the metadata carries the URL and the display
                 // text, and the label is not re-parsed (inline markup inside it stays literal).
-                // Without a label (an autolink) the URL itself is the display text (console:
+                // An empty label ('[](url)') falls back to the URL itself — autolinks arrive
+                // with Text pre-filled to the URL, so they never reach the fallback (console:
                 // MarkdownLinkWriter). The run renders in the link style and carries the URL
                 // (Href) for the view's click hit-test; the renderer paints the underline.
                 if (token.Metadata is not LinkMetadata linkMeta || string.IsNullOrEmpty(linkMeta.Url))
@@ -298,6 +299,31 @@ internal sealed class SharedCoreContext
                 var linkText = string.IsNullOrEmpty(linkMeta.Text) ? linkMeta.Url : linkMeta.Text;
                 var (linkStyle, linkWeight, linkColor) = style.GetStyle(MarkdownTokenType.Link);
                 writer.Write(linkText, linkStyle, linkWeight, linkColor, monospace: false, href: linkMeta.Url);
+                break;
+
+            case MarkdownTokenType.Image:
+                // The image-as-link fallback (model decision — no pixel loading yet): the
+                // token carries LinkMetadata like a link, but its value is the raw
+                // '![…](…)' source and is never displayed. It renders as a clickable link —
+                // a drawn picture-icon marker (the WriteIcon op: canvas geometry, no font
+                // glyph, never underlined) plus the label — so an image reads as a door
+                // to its URL: the label falls back alt → title → URL (the alt is null for
+                // '![](url)' and empty for '![ ](url)', both covered by IsNullOrEmpty),
+                // and the URL rides both segments for the existing click hit-test. An
+                // empty URL skips silently, mirroring the Link guard.
+                if (token.Metadata is not LinkMetadata imageMeta || string.IsNullOrEmpty(imageMeta.Url))
+                {
+                    break;
+                }
+
+                var imageLabel = !string.IsNullOrEmpty(imageMeta.Text)
+                    ? imageMeta.Text
+                    : !string.IsNullOrEmpty(imageMeta.Title)
+                        ? imageMeta.Title
+                        : imageMeta.Url;
+                var (imageStyle, imageWeight, imageColor) = style.GetStyle(MarkdownTokenType.Link);
+                writer.WriteIcon(InlineIconKind.Picture, imageColor, imageMeta.Url);
+                writer.Write(imageLabel, imageStyle, imageWeight, imageColor, monospace: false, href: imageMeta.Url);
                 break;
 
             case MarkdownTokenType.HtmlTag:

@@ -78,11 +78,29 @@ internal sealed class LineBand
     public Microsoft.Maui.Graphics.Color Accent = Microsoft.Maui.Graphics.Colors.Black;
 }
 
+/// <summary>
+/// The inline vector icons a segment can draw instead of text — the renderer paints
+/// the icon's geometry (no font, no underline). A stamped kind, never a glyph lookup:
+/// the icon renders identically whatever the body font is.
+/// </summary>
+internal enum InlineIconKind
+{
+    /// <summary>A framed picture (the image link-fallback's marker).</summary>
+    Picture,
+}
+
 /// <summary>A run of text with a specific style on a layout line.</summary>
 internal sealed class TextSegment
 {
     /// <summary>The text to draw.</summary>
     public string Text = "";
+
+    /// <summary>
+    /// The vector icon this segment draws instead of text (null = a text run). The
+    /// stamped width is the icon's square plus one space of gap to the following run;
+    /// the renderer draws the icon centered in the line box, never underlined.
+    /// </summary>
+    public InlineIconKind? Icon;
 
     /// <summary>X offset from the start of the line.</summary>
     public float X;

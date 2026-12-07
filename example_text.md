@@ -132,4 +132,17 @@ Inline HTML passes through as raw markup: a <br /> or a <kbd>Ctrl</kbd> inside a
 
 Links render in the link color with an underline: a [labeled link](https://example.com), an autolink <https://example.org> and an email <mailto:hello@example.com>. A label long enough to wrap onto another line keeps its underline and its click target on every line it lands on.
 
+## Images
+
+Images render as a clickable link fallback — a fixed marker plus the label, with the URL on the click target. An inline ![sunset](https://example.com/images/sunset.png) sits inside a paragraph, and a block-level one stands on its own line below:
+
+![A mountain lake](https://example.com/images/lake.png)
+
+The label falls back when the alt is empty — a missing alt ![](https://example.com/images/no-alt.png) and a whitespace-only alt ![ ](https://example.com/images/ws-alt.png) both render the URL — and the title is the next fallback: ![](https://example.com/images/titled.png "A title labels an alt-less image"). A very long URL label wraps like any link: ![](https://example.com/images/a-very-long-image-path-that-wraps/across/several/lines/the/click/target/stays/on/each/fragment.png)
+
+> A quoted image keeps the quote geometry: ![in a quote](https://example.com/images/quoted.png)
+
+- A list item with an image: ![in a list](https://example.com/images/listed.png)
+- Inside `inline code` the image notation stays literal: `![literal](https://example.com/images/literal.png)`
+
 This is the end.

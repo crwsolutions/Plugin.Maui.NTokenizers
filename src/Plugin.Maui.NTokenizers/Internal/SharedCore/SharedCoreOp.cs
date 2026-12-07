@@ -20,6 +20,9 @@ internal enum SharedCoreOp
     /// <summary>Writes text (see <see cref="SharedCoreWriteOp.Text"/>); '\n' terminates lines, as in the console.</summary>
     Write,
 
+    /// <summary>Writes an inline vector icon at the cursor (see <see cref="SharedCoreWriteOp.Icon"/>).</summary>
+    WriteIcon,
+
     /// <summary>Emits a line that carries only the left side (block separation; the bar continues over it).</summary>
     BlankLine,
 
@@ -80,6 +83,7 @@ internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel,
 /// One <see cref="SharedCoreOp"/> with its payload. <see cref="Text"/>, <see cref="FontStyle"/>,
 /// <see cref="Weight"/>, <see cref="Color"/>, <see cref="Monospace"/>, <see cref="Decoration"/>
 /// and <see cref="Href"/> carry meaning only for <see cref="SharedCoreOp.Write"/>,
+/// <see cref="Icon"/> and <see cref="Color"/>/<see cref="Href"/> for <see cref="SharedCoreOp.WriteIcon"/>,
 /// <see cref="Frame"/> for <see cref="SharedCoreOp.PushFrame"/> and <see cref="RuleMaxWidth"/>
 /// for <see cref="SharedCoreOp.HorizontalRule"/>.
 /// </summary>
@@ -93,7 +97,8 @@ internal sealed record SharedCoreWriteOp(
     SharedCoreDecoration Decoration = SharedCoreDecoration.None,
     string? Href = null,
     FrameSpec Frame = default,
-    float RuleMaxWidth = 0f);
+    float RuleMaxWidth = 0f,
+    InlineIconKind? Icon = null);
 
 /// <summary>
 /// The core's output contract. A block context (the parse thread) writes to it; a backend
@@ -115,6 +120,14 @@ internal interface ISharedCoreWriter
     /// every fragment when the label wraps).
     /// </summary>
     void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration = SharedCoreDecoration.None, string? href = null);
+
+    /// <summary>
+    /// Writes an inline vector icon at the cursor: the backend stamps a segment the
+    /// renderer draws as geometry (no font glyph, never underlined). The icon occupies
+    /// its square plus one space of gap, so the following run keeps its separation;
+    /// <paramref name="href"/> makes the icon part of a link (clickable like the label).
+    /// </summary>
+    void WriteIcon(InlineIconKind icon, Color color, string? href = null);
 
     /// <summary>Ends the current line only if it was started.</summary>
     void EnsureNewLine();
