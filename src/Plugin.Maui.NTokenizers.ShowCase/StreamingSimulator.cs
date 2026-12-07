@@ -4,37 +4,37 @@ using System.Threading;
 namespace Plugin.Maui.NTokenizers.ShowCase;
 
 /// <summary>
-/// Feeds the embedded <c>example_text.md</c> resource into a <see cref="ChunkedStream"/>
-/// in small chunks (2-8 characters), simulating an AI token stream. When
-/// <see cref="IsThrottled"/> is set, each chunk is preceded by a ~30 ms delay.
-/// <see cref="Cancel"/> stops the pump and closes the stream mid-run; the
-/// Markdown control sees EOF and keeps the partial document already rendered.
+/// Feeds a sample document into a <see cref="ChunkedStream"/> in small chunks
+/// (2-8 characters), simulating an AI token stream. By default the embedded
+/// <c>example_text.md</c> resource; pass text to the constructor to pump another
+/// document (the C# pages pump <see cref="CSharpSample.Source"/>). Each chunk is preceded by a
+/// ~30 ms delay, simulating the throttled arrival of AI tokens. <see cref="Cancel"/>
+/// stops the pump and closes the stream mid-run; the Markdown control sees EOF and
+/// keeps the partial document already rendered.
 /// </summary>
 public sealed class StreamingSimulator
 {
     private Task? pumpTask;
     private readonly CancellationTokenSource pumpCts = new();
+    private readonly string _text;
 
     public ChunkedStream Stream { get; }
 
-    private volatile bool throttled = true;
+    /// <summary>The full example Markdown document as a string.</summary>
+    public static string ExampleText { get; } = ReadResource("example_text.md");
 
-    /// <summary>Whether the pump awaits a ~30 ms delay before each chunk (default true).</summary>
-    public bool IsThrottled
+    public StreamingSimulator() : this(ExampleText)
     {
-        get => throttled;
-        set => throttled = value;
     }
 
-    /// <summary>The full Markdown document as a string.</summary>
-    public static string ExampleText { get; } = ReadExampleText();
-
-    public StreamingSimulator()
+    /// <param name="text">The document to pump; <c>null</c> falls back to <see cref="ExampleText"/>.</param>
+    public StreamingSimulator(string? text)
     {
+        _text = text ?? ExampleText;
         Stream = new ChunkedStream();
     }
 
-    /// <summary>Start the chunk pump (throttled mode only).</summary>
+    /// <summary>Start the chunk pump.</summary>
     public void StartPump()
     {
         if (pumpTask is not null)
@@ -54,11 +54,11 @@ public sealed class StreamingSimulator
         Stream.Complete();
     }
 
-    private static string ReadExampleText()
+    private static string ReadResource(string name)
     {
         using Stream stream = typeof(StreamingSimulator).Assembly
-            .GetManifestResourceStream("example_text.md")
-            ?? throw new InvalidOperationException("Embedded resource 'example_text.md' not found.");
+            .GetManifestResourceStream(name)
+            ?? throw new InvalidOperationException($"Embedded resource '{name}' not found.");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }
@@ -67,20 +67,17 @@ public sealed class StreamingSimulator
     {
         int i = 0;
         var rng = Random.Shared;
-        int totalLength = ExampleText.Length;
+        int totalLength = _text.Length;
 
         while (i < totalLength && !token.IsCancellationRequested)
         {
-            if (throttled)
-            {
-                await Task.Delay(30, token);
-            }
+            await Task.Delay(30, token);
 
             int chunkSize = rng.Next(2, 9);
             int end = Math.Min(totalLength, i + chunkSize);
             int count = end - i;
             var buffer = new char[count];
-            ExampleText.CopyTo(i, buffer, 0, count);
+            _text.CopyTo(i, buffer, 0, count);
             target.Append(Encoding.UTF8.GetBytes(buffer));
             i = end;
         }

@@ -41,6 +41,16 @@
         Route="code-csharp" />
 
     <ShellContent
+        Title="C# Streaming"
+        ContentTemplate="{DataTemplate pages:CSharpStreamingPage}"
+        Route="csharp-streaming" />
+
+    <ShellContent
+        Title="C# Styling"
+        ContentTemplate="{DataTemplate pages:CSharpStylingPage}"
+        Route="csharp-styling" />
+
+    <ShellContent
         Title="CSS"
         ContentTemplate="{DataTemplate pages:CssPage}"
         Route="code-css" />

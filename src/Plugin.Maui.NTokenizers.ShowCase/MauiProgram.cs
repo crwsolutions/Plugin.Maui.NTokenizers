@@ -40,6 +40,8 @@ public static class MauiProgram
         builder.Services.AddTransient<CPageViewModel>();
         builder.Services.AddTransient<CppPageViewModel>();
         builder.Services.AddTransient<CSharpPageViewModel>();
+        builder.Services.AddTransient<CSharpStreamingViewModel>();
+        builder.Services.AddTransient<CSharpStylingViewModel>();
         builder.Services.AddTransient<CssPageViewModel>();
         builder.Services.AddTransient<GoPageViewModel>();
         builder.Services.AddTransient<HtmlPageViewModel>();

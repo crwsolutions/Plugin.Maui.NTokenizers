@@ -3,9 +3,21 @@ using System.ComponentModel;
 
 namespace Plugin.Maui.NTokenizers.ShowCase.ViewModels;
 
-public sealed partial class StreamingViewModel : ObservableObject, IDisposable
+public partial class StreamingViewModel : ObservableObject, IDisposable
 {
     private StreamingSimulator? _simulator;
+    private readonly string? _sampleText;
+
+    public StreamingViewModel()
+    {
+    }
+
+    /// <param name="sampleText">The document the pump streams; <c>null</c> streams
+    /// <see cref="StreamingSimulator.ExampleText"/>.</param>
+    protected StreamingViewModel(string? sampleText)
+    {
+        _sampleText = sampleText;
+    }
 
     /// <summary>
     /// The chunked stream fed by the <see cref="StreamingSimulator"/> (a fresh throttled
@@ -24,8 +36,7 @@ public sealed partial class StreamingViewModel : ObservableObject, IDisposable
         _simulator = null;
         ContentStream = null;
 
-        var sim = new StreamingSimulator();
-        sim.IsThrottled = true;
+        var sim = new StreamingSimulator(_sampleText);
         sim.StartPump();
         _simulator = sim;
         ContentStream = sim.Stream;

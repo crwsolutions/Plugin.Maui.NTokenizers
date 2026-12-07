@@ -14,10 +14,12 @@ This file is the architecture map for agents working in this repo.
   plumbing lives in `Internal/CoreViewBase.cs`.
 - `src/Plugin.Maui.NTokenizers.ShowCase` — demo app (`net11.0-android;net11.0-ios` + `net11.0-windows` on a Windows build machine): streams
   `example_text.md` (repo root, embedded resource) through a `ChunkedStream`
-  (`StreamingSimulator`) to simulate AI streaming. Registers Fira Code / JetBrains Mono
-  through `ConfigureFonts` and exercises the view's `Font`/`MonospaceFont` properties
-  with a toolbar toggle. Home/Streaming/Styling pages plus 17 per-language code pages:
-  every page is XAML + MVVM (`Pages/<Lang>Page.xaml` + code-behind, sample source in
+  (`StreamingSimulator`) to simulate AI streaming. Registers Fredoka and Fira Code
+  through `ConfigureFonts`. Home/Streaming/Styling pages, 17 per-language code pages, and
+  the C# Streaming / C# Styling demo pages (listed under C# in the flyout — `CSharpView`
+  over the shared C# source sample in `CSharpSample.cs`: streamed through the chunk pump
+  / rendered statically with `MonospaceFont="Fira Code"`). Every page is XAML + MVVM
+  (`Pages/<Lang>Page.xaml` + code-behind, sample source in
   `ViewModels/<Lang>PageViewModel.cs` — the HTML sample carries `<style>`/`<script>` so
   the nested sub-parse is exercised); all view models are registered in `MauiProgram.cs`
   and each page loads its sample from `OnNavigatedTo`.
@@ -321,9 +323,12 @@ leading-newline bug in the collector).
 
 **Code views & the style API** (2026-12-07): 17 public standalone views
 (`CSharpView` … `YamlView`, under `Views/Code/<Lang>/`) render one language's source
-on the same core with **no frame** — `CodeViewBase` adds a bindable `Source` string
-(the whole string; re-setting cancels the parse and re-parses, the `MarkdownView.Text`
-pattern) plus an abstract parse hook; the base closes the final line after the parse.
+on the same core with **no frame** — `CodeViewBase` adds a bindable `Stream` (the source
+of truth: the parse consumes the stream token by token, so a chunked pump renders live),
+the `Source` string convenience mapping onto it (the whole string; re-setting cancels the
+parse and re-parses, the `MarkdownView.Text` pattern) and a bindable `MonospaceFont`
+(empty = the platform monospace default; a font change rebuilds the layout), plus an
+abstract parse hook; the base closes the final line after the parse.
 Each language's rendering knowledge is internal statics **in the view file** (second
 type in the file, the `LayoutModels.cs` pattern): the `ColorFor` mapping switch,
 `WriteFencedAsync` (what the fenced recipe calls) and the standalone tokenizer parse.
@@ -331,7 +336,8 @@ Styles: `CodePalette` (record + `Default`) seeds 17 `*Style` classes (four setta
 role colors each), collected in the `CodeStyles` static registry — the one source of
 truth both the views and the fenced recipe render from, so `CodeStyles.CSharp.Keyword
 = ...` restyles every C# surface. No per-view `Style` property in v1 (app-wide
-override by design); incremental streaming append of a `Source` is out of scope.
+override by design); appending to a rendered `Source` string stays out of scope —
+streaming content goes through `Stream`.
 HTML's helper is the exception that drives the nested `<style>`/`<script>` sub-parse
 with the nested language's own mapping and registry style.
 
