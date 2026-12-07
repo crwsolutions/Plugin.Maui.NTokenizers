@@ -38,6 +38,11 @@ public sealed class MarkdownStyle
         FootnoteRuleThickness = 1.5;       // Thickness of that rule (points) — thinner than the blockquote bar.
         CodeBlockBackground = Color.FromRgb(0xF6, 0xF8, 0xFA); // Light gray behind code blocks (GitHub's code tint).
         CodeBlockHeaderBackground = Color.FromRgb(0xEA, 0xEE, 0xF2); // Header strip above fenced code blocks, a step darker than the band.
+        TableBorderColor = Color.FromRgb(0xDF, 0xE2, 0xE5);     // The table grid's 1px border (NTokenizers ToHtml's table CSS).
+        TableHeaderBackground = Color.FromRgb(0xF6, 0xF8, 0xFA); // Background of the header row (ToHtml's th).
+        TableZebraBackground = Color.FromRgb(0xF6, 0xF8, 0xFA); // Background of the zebra body rows (ToHtml's tr:nth-child(even)).
+        TableCellPaddingX = 13;                                   // Horizontal cell padding (points; ToHtml's td/th padding).
+        TableCellPaddingY = 6;                                    // Vertical cell padding (points).
 
         // The custom-container palettes (model decision beyond the console, which has no
         // container handling): the built-in set mirrors the NTokenizers ToHtml callout
@@ -188,6 +193,31 @@ public sealed class MarkdownStyle
     /// two-tone strip and the code band read as one unit. The strip hosts the copy
     /// button. Model decision — see AGENTS.md.</summary>
     public Color CodeBlockHeaderBackground { get; set; }
+
+    /// <summary>Color of the table's 1px grid — the outer rect and the column/row
+    /// separators (border-collapse: one shared line between neighbours). #DFE2E5 by
+    /// default, the NTokenizers ToHtml table border. The 1px width is a renderer
+    /// constant. Model decision — see AGENTS.md.</summary>
+    public Color TableBorderColor { get; set; }
+
+    /// <summary>Background color of a table's header row (the first row) — #F6F8FA by
+    /// default, the ToHtml <c>th</c> tint. The header additionally renders bold. Model
+    /// decision — see AGENTS.md.</summary>
+    public Color TableHeaderBackground { get; set; }
+
+    /// <summary>Background color of the zebra table body rows (every second body row,
+    /// ToHtml's <c>tr:nth-child(even)</c>) — #F6F8FA by default. Model decision — see
+    /// AGENTS.md.</summary>
+    public Color TableZebraBackground { get; set; }
+
+    /// <summary>Horizontal padding inside a table cell, in points (13 by default — the
+    /// ToHtml <c>td/th</c> padding). It counts toward every column's natural width. Model
+    /// decision — see AGENTS.md.</summary>
+    public double TableCellPaddingX { get; set; }
+
+    /// <summary>Vertical padding inside a table cell, in points (6 by default — the
+    /// ToHtml <c>td/th</c> padding). Model decision — see AGENTS.md.</summary>
+    public double TableCellPaddingY { get; set; }
 
     /// <summary>
     /// The palettes the custom containers (<c>::: name</c>) paint with, keyed by the

@@ -68,6 +68,15 @@ internal sealed class MarkdownRenderer
             var monoBaseline = DWriteTextMetrics.GetBaseline(resolveFamily(true), textSize);
             var baselineShift = bodyBaseline > 0 && monoBaseline > 0 ? bodyBaseline - monoBaseline : 0f;
 
+            // A region line (the table): the stamped table model is the line's whole
+            // content — painted from the stamp alone, then done (same stamped-fact
+            // dispatch as IsRule/CodeHeader).
+            if (line.Table is not null)
+            {
+                DrawTable(canvas, line, y, textSize, baselineShift, viewWidth);
+                continue;
+            }
+
             // A horizontal-rule line: one bar across the content area (from the
             // composed left side to the view width), as thick as a blockquote bar.
             // Drawn as a plain FillRectangle (sharp edges, no antialiasing along the
@@ -155,16 +164,23 @@ internal sealed class MarkdownRenderer
 
     /// <summary>
     /// Paints the underlines of one line: one continuous line per run of consecutive
-    /// link segments (console: the link style carries Decoration.Underline). The run
-    /// spans the fragments' stamped widths — trailing spaces included, which is exactly
-    /// the point: the spaces between a link's words stay underlined instead of breaking
-    /// the line into per-word dashes — and stops at the last fragment's glyphs. An icon
-    /// segment (null text, drawn geometry) breaks the run and is never underlined.
-    /// The line sits just below the baseline (DWrite metrics, like the strike).
+    /// link segments (console: the link style carries Decoration.Underline). Delegates
+    /// to the segment-list overload — table cells paint their underlines the same way.
     /// </summary>
     private void DrawLinkUnderlines(ICanvas canvas, LayoutLine line, float y, float textSize, float baselineShift)
+        => DrawLinkUnderlines(canvas, line.Segments, line.ContentX, y, textSize, baselineShift);
+
+    /// <summary>
+    /// Paints the underlines of one run list: one continuous line per run of consecutive
+    /// link segments. The run spans the fragments' stamped widths — trailing spaces
+    /// included, which is exactly the point: the spaces between a link's words stay
+    /// underlined instead of breaking the line into per-word dashes — and stops at the
+    /// last fragment's glyphs. An icon segment (null text, drawn geometry) breaks the
+    /// run and is never underlined. The line sits just below the baseline (DWrite
+    /// metrics, like the strike).
+    /// </summary>
+    private void DrawLinkUnderlines(ICanvas canvas, List<TextSegment> segs, float originX, float y, float textSize, float baselineShift)
     {
-        var segs = line.Segments;
         var i = 0;
         while (i < segs.Count)
         {
@@ -189,12 +205,87 @@ internal sealed class MarkdownRenderer
 
             var font = new GFont(family, last.Weight, last.FontStyle);
             var lastGlyphWidth = MathF.Min(last.Width, canvas.GetStringSize(last.Text, font, textSize).Width);
-            var startX = line.ContentX + first.X;
-            var endX = line.ContentX + last.X + lastGlyphWidth;
+            var startX = originX + first.X;
+            var endX = originX + last.X + lastGlyphWidth;
 
             canvas.StrokeColor = first.Color;
             canvas.StrokeSize = 1;
             canvas.DrawLine(startX, underlineY, endX, underlineY);
+        }
+    }
+
+    /// <summary>
+    /// Paints a stamped table region: the row backgrounds (header, zebra), the 1px grid
+    /// (border-collapse — one shared line between neighbours, painted as hairline fill
+    /// rects) and the wrapped cell runs through <see cref="DrawTextSegment"/> — bold,
+    /// monospace, strike, sub/sup, icons and colors all work unchanged — plus one
+    /// continuous link-underline run per cell line. Everything comes from the stamped
+    /// model; the renderer derives no geometry of its own.
+    /// </summary>
+    private void DrawTable(ICanvas canvas, LayoutLine line, float y, float textSize, float baselineShift, float viewWidth)
+    {
+        var table = line.Table!;
+        var originX = line.ContentX;
+        var grid = SharedCore.TableLayoutEngine.GridLine;
+
+        // The row backgrounds: the header row and the zebra body rows — one rect per row
+        // across the table's stamped width.
+        foreach (var row in table.Rows)
+        {
+            if (row.Cells.Count == 0)
+            {
+                continue;
+            }
+            var rowTop = row.Cells[0].Y;
+            if (row.IsHeader)
+            {
+                canvas.FillColor = style.TableHeaderBackground;
+                canvas.FillRectangle(originX, y + rowTop, table.Width, row.Height);
+            }
+            else if (row.IsZebra)
+            {
+                canvas.FillColor = style.TableZebraBackground;
+                canvas.FillRectangle(originX, y + rowTop, table.Width, row.Height);
+            }
+        }
+
+        // The 1px grid: the table's top edge, then per row its bottom line (shared with
+        // the next row's top — border-collapse) and the column boundaries at its cell
+        // edges plus the table's right edge (the first cell's left edge is the outer left).
+        canvas.FillColor = style.TableBorderColor;
+        canvas.FillRectangle(originX, y, table.Width, grid);
+        foreach (var row in table.Rows)
+        {
+            if (row.Cells.Count == 0)
+            {
+                continue;
+            }
+            var rowTop = row.Cells[0].Y;
+            canvas.FillRectangle(originX, y + rowTop + row.Height - grid, table.Width, grid);
+            foreach (var cell in row.Cells)
+            {
+                canvas.FillRectangle(originX + cell.X, y + rowTop, grid, row.Height);
+            }
+            canvas.FillRectangle(originX + table.Width - grid, y + rowTop, grid, row.Height);
+        }
+
+        // The cell text: each wrapped line's runs, then its link underlines (the same
+        // continuous-run rule as the body lines), both from the stamped coordinates.
+        foreach (var row in table.Rows)
+        {
+            foreach (var cell in row.Cells)
+            {
+                foreach (var cellLine in cell.Lines)
+                {
+                    var lineY = y + cellLine.Y;
+                    var lineX = originX + cell.X + cellLine.X;
+                    DrawLinkUnderlines(canvas, cellLine.Segments, lineX, lineY, textSize, baselineShift);
+                    foreach (var seg in cellLine.Segments)
+                    {
+                        DrawTextSegment(canvas, seg, lineX + seg.X, lineY, cellLine.Height, textSize, baselineShift, viewWidth);
+                    }
+                }
+            }
         }
     }
 

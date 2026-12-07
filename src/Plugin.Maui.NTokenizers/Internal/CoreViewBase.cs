@@ -227,6 +227,8 @@ public abstract class CoreViewBase : GraphicsView
         {
             Apply(op);
         }
+        // The region family's deferred layout: one pass per batch, not per op.
+        Sink.Flush();
         UpdateHeight();
         Invalidate();
     }
@@ -249,6 +251,9 @@ public abstract class CoreViewBase : GraphicsView
                 break;
             case SharedCoreOp.WriteCodeHeader:
                 Sink.WriteCodeHeader(op.Text);
+                break;
+            case SharedCoreOp.TableEvent:
+                Sink.TableEvent(op.TableEventKind, op.Alignments);
                 break;
             case SharedCoreOp.BlankLine:
                 Sink.BlankLine();
@@ -277,6 +282,8 @@ public abstract class CoreViewBase : GraphicsView
         {
             Apply(op);
         }
+        // The replay's open region is laid out at the new width before the height update.
+        Sink.Flush();
         UpdateHeight();
     }
 

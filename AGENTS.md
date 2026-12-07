@@ -121,9 +121,13 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   box top; after a heading (whose sub-document context drops its paragraph separation, so the
   rule line follows directly, its 6 pt bottom margin inside the heading box) the bar centers in
   the gap below the heading's margin — comfortable breathing room either way.
-- The op stream is forward-only: lines are never mutated. A resize or the first
-  canvas-backed measurement is a **new layout pass** that replays the full op stream
-  into a clean sink at the new width (`ops` + `Rebuild()`).
+- The op stream is forward-only: lines are never mutated. One sanctioned exception: the
+  **open** region line (the region family's exclusive slot) is refreshed — stamped facts
+  and `Height`, never content mutation — until its `Close` seals it; that repaint **is**
+  the region family's reason to exist. A resize or the first canvas-backed measurement is
+  a **new layout pass** that replays the full op stream into a clean sink at the new width
+  (`ops` + `Rebuild()`) — table events are ordinary ops, so the replay re-lays the table
+  exactly.
 - The `Stream` setter must clear the queue **and** the op list — forgetting the op list
   makes an in-app restart render the old document under the new one.
 - Mixed-font runs share one baseline: the bounding-box `DrawString` overload pins each
@@ -166,10 +170,12 @@ fall into its `default` case (skipped today):
   language as its label, four-role highlighting from `CodeStyles.<Lang>`;
   unknown/empty language falls back to the plain preformatted path (see "Fenced code
   rendering" below)
-- [ ] `Table`
-- [ ] `TableRow`
-- [ ] `TableCell`
-- [ ] `TableAlignments`
+- [x] `Table` — the first region-family block: a live table region that grows as tokens
+  stream in (see "Table rendering" below)
+- [x] `TableRow` — a row event inside the table region (row 0 is the header)
+- [x] `TableCell` — cell content streams through a frameless child context into the
+  region's current cell; ragged rows pad/grow, nothing is dropped
+- [x] `TableAlignments` — per-column alignment stamped on the wrapped cell lines
 - [x] `Link` — label (or the URL for an autolink) in `MarkdownStyle.LinkColor` + underline; the URL rides the segment (`TextSegment.Href`) for click hit-testing
 - [x] `Image` — link fallback: a drawn picture-icon marker + label (alt → title → URL) in the link style; the URL rides the segments (`TextSegment.Href`) like a link (see "Image rendering" below)
 - [x] `Emoji`
@@ -245,7 +251,14 @@ displayed. Reference-style images never become tokens and get mangled into plain
 (`![ref][id]` emits `Text 'id]'` — the same known limitation as reference links); an image
 inside `**bold**` produces no token (the raw source rides the `Bold` value); inside
 `CodeInline` it stays literal. Data URIs and local paths (`./rel.png`, `/abs/path`,
-`file:///…`) arrive as opaque URL strings.
+`file:///…`) arrive as opaque URL strings. A table arrives as one `Table` container token
+(`TableMetadata`) and fires **only on lines starting with `|`** (pipe-less GFM tables are
+never tokenized); its `TableRow`/`TableCell` rows stream through the metadata's
+`ParseInlinesAsync` only — skipping it stalls the shared reader — and cells carry inline
+tokens only, no blocks and no newlines. `TableAlignments` arrives after the header row (or
+never — no alignment row means all columns left), and `TableMetadata.Alignments` is already
+set by then. The table consumes its own separator newlines: no separator `Text` follows it
+(like fences and indented code — the recipe sets the pending block separation).
 
 **Custom container rendering** (model decisions beyond the console, which has no container
 handling — 2026-12-06): the container is a frame-family block (recipe
@@ -341,6 +354,42 @@ streaming content goes through `Stream`.
 HTML's helper is the exception that drives the nested `<style>`/`<script>` sub-parse
 with the nested language's own mapping and registry style.
 
+**Table rendering** (the first **region-family** block, 2026-12-07 — the console's
+`MarkdownTableWriter` live region translated to a canvas): a table renders as a real table —
+1px grid, bold header row on a tinted background, zebra striping, per-column alignment — and
+**grows while it streams**: every drain batch re-lays the whole table out from its origin
+(`TableLayoutEngine`, run by the sink's `Flush`) and the renderer repaints it. The region is
+**one `LayoutLine`** stamped with `Table` (a `TableLayout` of rows/cells/wrapped segment
+lines) and `Height` — viewport culling and the resize replay work unchanged, and the region
+line is born like any line (composed prefix, `BarDepth`, `Bands`), so a table inside a
+blockquote or container inherits its bar/band for free. Columns are **content-sized** (the
+console semantics, Colin's decision — ToHtml's `width: 100%` is deliberately not ported):
+natural width = the cell's measured words + `2 × TableCellPaddingX`; on overflow columns
+shrink proportionally toward a floor (widest word + padding) and a word wider than its floor
+overflows unsplit — the sink's established rule. Cells wrap greedily per column; alignment
+per column (Left/Center/Right from `TableAlignments`) is stamped as each wrapped line's X
+offset (centered lines measured on glyph extent — the last word's trailing space and any
+trailing space-only segments excluded; a cell keeps every source padding space as its own
+segment, and measuring on the raw line width makes the line start at the alignment edge).
+Ragged rows: column count = the max cells seen in any row; short rows pad empty, wider rows
+grow the table (no data dropped — ToHtml renders extras too). Header = row 0 (the tokenizer
+does not mark it), its runs stamped bold unless already bold; zebra = body rows at odd
+zero-based index (ToHtml's `tr:nth-child(even)` within the tbody). Style: `MarkdownStyle`
+`TableBorderColor` (#DFE2E5), `TableHeaderBackground`/`TableZebraBackground` (#F6F8FA),
+`TableCellPaddingX` (13) / `TableCellPaddingY` (6); the 1px grid width is a renderer
+constant and the grid is border-collapse — neighbours share one hairline. Links inside cells
+are clickable and underlined like body links (`HitTestLink` walks the cell segments with the
+renderer's coordinate math). The recipe (`Blocks/TableBlock.cs`) stamps one new op kind —
+`TableEvent` (`Open`/`Row`/`Cell`/`Alignments`/`Close`, the third new op after `WriteIcon`
+and `WriteCodeHeader`) — around the sub-parse, and the cell content rides the existing
+`Write`/`WriteIcon` ops that the sink routes into the open region's current cell: zero
+duplicated inline logic. Layout is re-measured once per drain batch (the flush), not per op.
+Known limitations: a marker frame with a table as its item's first content stamps the marker
+on the line after the region (exotic; documented, not solved), and a table **inside a
+blockquote** is split per line by the tokenizer (one `Table` token per quoted line — the
+same artifact lists had before 10.0.0-local.2), so each line becomes its own region with
+the quote's bar/indent; a lone alignment line renders as an empty, height-0 region.
+
 **Link rendering** (model decisions beyond the console, 2026-12-06 — the console's
 `MarkdownLinkWriter` emits Spectre OSC 8 hyperlinks, a terminal capability a canvas does
 not have): a `Link` token is self-contained — `LinkMetadata.Url` plus the display `Text`,
@@ -411,8 +460,11 @@ bar: the console's bigger heading text, ratios in `MarkdownStyle`),
 `CustomContainerBlock` (the quote's frame plus a band — background + accent colors from
 `MarkdownStyle.CustomContainerPalettes`; no bar level), `IndentedCodeBlock` (a banded
 frame — the gray code background + 8 pt inset, no bar — plus the preformatted content
-state on the context) and `CodeBlock` (the indented-code band plus the header-strip op,
-the strip's label and the 17-arm metadata dispatch with the generic fallback).
+state on the context), `CodeBlock` (the indented-code band plus the header-strip op,
+the strip's label and the 17-arm metadata dispatch with the generic fallback) and
+`TableBlock` (the first region-family recipe — no frame: it stamps `TableEvent` lifecycle
+ops around the sub-parse; the geometry lives in the sink's region slot and
+`TableLayoutEngine`).
 Model decision beyond
 the console (2026-12-05): every heading level renders bold, and the console's `FinalizeHeading`
 separator line (`=`/`-`) and its level-1 `"** "` text decoration are deliberately not
@@ -438,11 +490,14 @@ its console behavior is that continuation state, which the item wrapper owns.
 
 - *Frame family* (quote, list item, code block) — owns a left-side `FrameSpec`; the
   context pushes it on open and pops it on commit.
-- *Region family* (table, future) — owns an exclusive output region with an internal
-  sub-layout and repaint (a wider cell re-lays the table out without touching the outer
-  line stream). Deliberately **not built yet**: tables will be the first region-family
-  block, and the region op vocabulary (a future "replace region" op) is designed at that
-  time. Do not add anything now that would block it — the op stream stays forward-only.
+- *Region family* (table — built 2026-12-07) — owns an exclusive output region with an
+  internal sub-layout and repaint. The sink carries at most **one open region** (the
+  region slot): the region line is born like any line, the accumulated cell runs are
+  re-laid by the layout engine once per drain batch (`Flush`), and the stamped result
+  refreshes the line's `Height` + model until `Close` seals it — the forward-only
+  invariant's one sanctioned exception (stamped facts, never content mutation). A future
+  second region block reuses the slot; the table's own vocabulary stays in the recipe and
+  the engine.
 
 **Graduation rule** (the console's): small blocks (Text, Paragraph, HorizontalRule) stay
 private cases in `SharedCoreContext`; there is no block registry or interface — abstract
@@ -462,8 +517,8 @@ repo with a temporary probe in the view (per line: Y / bar depth / ContentX / fi
 → `%TEMP\ntokenizers_golden.txt`), and take a maui-devflow screenshot. After the
 refactor, re-run and require a byte-identical dump plus a visually identical screenshot.
 
-Planned order after the list: table (region family). Each extraction is
-verified against its own golden dump.
+Each extraction is verified against its own golden dump. Tables (the region family)
+landed 2026-12-07; no block family remains unchecked.
 
 Adding a new block:
 

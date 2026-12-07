@@ -1,5 +1,6 @@
 using Microsoft.Maui.Graphics;
 using NTokenizers.Markdown;
+using NTokenizers.Markdown.Metadata;
 using Plugin.Maui.NTokenizers.Internal;
 
 namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
@@ -23,6 +24,11 @@ using TextSegment = Plugin.Maui.NTokenizers.Internal.TextSegment;
 /// frame's FirstLine segment) and gutter whitespace of the same width thereafter.
 ///
 /// A word wider than the full line overflows unsplit.
+///
+/// The forward-only invariant has one documented exception — the sanctioned repaint the
+/// region family was reserved for: the <b>open</b> region line is refreshed until its
+/// block closes (stamped facts — the layout model and the height — never content
+/// mutation). See <see cref="TableLayoutEngine"/> for the table region's geometry.
 /// </summary>
 internal sealed class SharedCoreSink
 {
@@ -48,6 +54,22 @@ internal sealed class SharedCoreSink
     private const float CodeHeaderIconMargin = 8f;
     private const float CodeHeaderLabelInset = 8f;
 
+    /// <summary>
+    /// The open region (the region family's exclusive output slot — at most one): the
+    /// line the region was born as, the accumulated cell runs (rows → cells → word
+    /// segments), the column alignments, and the seal. All block-specific meaning of
+    /// the region lives in the recipe that opened it and the layout engine that stamps
+    /// it — the sink only owns the slot and routes writes into it.
+    /// </summary>
+    private sealed class Region
+    {
+        public LayoutLine Line = null!;
+        public List<List<List<TextSegment>>> Rows = new();
+        public IReadOnlyList<Justify>? Alignments;
+        public List<TextSegment>? CurrentCell;
+        public bool Closed;
+    }
+
     private readonly MarkdownStyle _style;
     private readonly MeasureWidthFunc _measure;
     private readonly List<Frame> _frames = new();
@@ -58,6 +80,7 @@ internal sealed class SharedCoreSink
     private float _cursorY;
     private bool _lineStarted;
     private bool _lineHasContent;
+    private Region? _region;
 
     public IReadOnlyList<LayoutLine> Lines => _lines;
 
@@ -130,6 +153,118 @@ internal sealed class SharedCoreSink
         _cursorY = 0;
         _lineStarted = false;
         _lineHasContent = false;
+        _region = null;
+    }
+
+    // -- The region slot (the region family's exclusive output) --------------------------
+
+    /// <summary>
+    /// Dispatches one table-region lifecycle event (see <see cref="TableLayoutEngine"/>
+    /// for the geometry). Open ends the current line and births the region line with
+    /// the composed left side (a table inside a quote or container inherits its
+    /// bar/band for free); Row/Cell/Alignments accumulate the runs; Write/WriteIcon
+    /// while the region is open route into the current cell; Close seals the region
+    /// and advances the cursor past it, so the separation blank line and later blocks
+    /// start below it.
+    /// </summary>
+    public void TableEvent(SharedCoreTableEventKind kind, IReadOnlyList<Justify>? alignments = null)
+    {
+        switch (kind)
+        {
+            case SharedCoreTableEventKind.Open:
+                if (_region is { Closed: false })
+                {
+                    break; // a second Open while open: ignore (defensive)
+                }
+                EndLine();
+                StartLine();
+                var line = _lines[^1];
+                line.Height = 0; // the flush stamps the table's height
+                _lineStarted = false; // content rides the cells, never the line
+                _region = new Region { Line = line };
+                break;
+
+            case SharedCoreTableEventKind.Row:
+                if (_region is { Closed: false })
+                {
+                    _region.Rows.Add(new List<List<TextSegment>>());
+                }
+                break;
+
+            case SharedCoreTableEventKind.Cell:
+                if (_region is { Closed: false })
+                {
+                    if (_region.Rows.Count == 0)
+                    {
+                        _region.Rows.Add(new List<List<TextSegment>>());
+                    }
+                    _region.CurrentCell = new List<TextSegment>();
+                    _region.Rows[^1].Add(_region.CurrentCell);
+                }
+                break;
+
+            case SharedCoreTableEventKind.Alignments:
+                if (_region is { Closed: false })
+                {
+                    _region.Alignments = alignments;
+                }
+                break;
+
+            case SharedCoreTableEventKind.Close:
+                if (_region is not { Closed: false })
+                {
+                    break;
+                }
+                FlushRegion();
+                _region.Closed = true;
+                _cursorY = _region.Line.Y + _region.Line.Height;
+                _lineStarted = false;
+                _lineHasContent = false;
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Lays out the open region once per drain batch (and once after a replay): the
+    /// deferred layout keeps the re-measure cost at one pass per batch instead of per
+    /// op. No-op when no region is open (the common case — existing blocks are unperturbed).
+    /// </summary>
+    public void Flush()
+    {
+        if (_region is { Closed: false })
+        {
+            FlushRegion();
+        }
+    }
+
+    /// <summary>Runs the layout engine over the accumulated runs and stamps the result on the region line.</summary>
+    private void FlushRegion()
+    {
+        var region = _region;
+        if (region is null)
+        {
+            return;
+        }
+        var available = MathF.Max(1f, _width - region.Line.ContentX);
+        var layout = TableLayoutEngine.Layout(region.Rows, region.Alignments, _style, _measure, available);
+        region.Line.Table = layout;
+        region.Line.Height = layout.Height;
+    }
+
+    /// <summary>The region's current cell, creating one lazily when a write arrives without a Cell event.</summary>
+    private List<TextSegment> CurrentCellOrAdd()
+    {
+        var region = _region!;
+        if (region.CurrentCell is null)
+        {
+            if (region.Rows.Count == 0)
+            {
+                region.Rows.Add(new List<List<TextSegment>>());
+            }
+            region.CurrentCell = new List<TextSegment>();
+            region.Rows[^1].Add(region.CurrentCell);
+        }
+        return region.CurrentCell;
     }
 
     // -- The left side (frame stack) ---------------------------------------------------
@@ -371,6 +506,15 @@ internal sealed class SharedCoreSink
             return;
         }
 
+        // While a region is open, cell content rides this op: the run is split into
+        // words (the same word semantics as WritePart) and accumulated into the current
+        // cell — the flush lays the table out from there.
+        if (_region is { Closed: false })
+        {
+            WriteCellText(text, fontStyle, weight, color, monospace, decoration, href);
+            return;
+        }
+
         var parts = text.Split('\n');
         for (var i = 0; i < parts.Length; i++)
         {
@@ -402,6 +546,22 @@ internal sealed class SharedCoreSink
     /// </summary>
     public void WriteIcon(InlineIconKind icon, Color color, string? href = null)
     {
+        // A region's cell content: the icon is one indivisible word — its square is the
+        // body text size plus one measured space of gap (the table never scales its runs).
+        if (_region is { Closed: false })
+        {
+            var cellSize = (float)_style.TextSize;
+            var cellGap = _measure(" ", FontStyleType.Normal, 0, monospace: false);
+            CurrentCellOrAdd().Add(new TextSegment
+            {
+                Icon = icon,
+                Width = cellSize + cellGap,
+                Color = color,
+                Href = href,
+            });
+            return;
+        }
+
         StartLine();
 
         var size = (float)_style.TextSize;
@@ -453,6 +613,68 @@ internal sealed class SharedCoreSink
             IconSize = CodeHeaderIconSize,
         };
         EndLine();
+    }
+
+    /// <summary>
+    /// Accumulates one cell run as word segments (no wrapping — the flush decides the
+    /// column widths): the same word semantics as <see cref="WritePart"/> — a trailing
+    /// space travels with the word — and the same line-start strip (a cell never starts
+    /// with a separation space; monospace is exempt, pre semantics).
+    /// </summary>
+    private void WriteCellText(string text, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration, string? href)
+    {
+        var cell = CurrentCellOrAdd();
+        var scriptScale = (float)_style.ScriptScale;
+        var start = 0;
+        var len = text.Length;
+
+        while (start < len)
+        {
+            if (text[start] == '\r')
+            {
+                start++;
+                continue;
+            }
+            if (cell.Count == 0 && !monospace)
+            {
+                while (start < len && text[start] == ' ')
+                {
+                    start++;
+                }
+                if (start >= len)
+                {
+                    break;
+                }
+            }
+
+            var wordStart = start;
+            while (start < len && text[start] != ' ' && text[start] != '\r')
+            {
+                start++;
+            }
+            if (start < len && text[start] == ' ')
+            {
+                start++; // the trailing space travels with the word
+            }
+
+            var word = text[wordStart..start];
+            var w = _measure(word, fontStyle, weight, monospace);
+            if (decoration is SharedCoreDecoration.Subscript or SharedCoreDecoration.Superscript)
+            {
+                w *= scriptScale;
+            }
+            cell.Add(new TextSegment
+            {
+                Text = word,
+                Width = w,
+                FontStyle = fontStyle,
+                Weight = weight,
+                Color = color,
+                Monospace = monospace,
+                Decoration = decoration,
+                Href = href,
+            });
+        }
     }
 
     /// <summary>Lays out one '\n'-free part into the line(s), word by word.</summary>

@@ -276,6 +276,39 @@ public class MarkdownView : CoreViewBase
                 continue;
             }
 
+            // A table region: the whole table is this one line — the hit-test walks the
+            // stamped cell lines with the same coordinate math the renderer paints with.
+            if (line.Table is { } table)
+            {
+                foreach (var row in table.Rows)
+                {
+                    foreach (var cell in row.Cells)
+                    {
+                        foreach (var cellLine in cell.Lines)
+                        {
+                            var cellLineTop = lineTop + cellLine.Y;
+                            if (y < cellLineTop || y > cellLineTop + cellLine.Height)
+                            {
+                                continue;
+                            }
+                            foreach (var seg in cellLine.Segments)
+                            {
+                                if (seg.Href is null)
+                                {
+                                    continue;
+                                }
+                                var segX = line.ContentX + cell.X + cellLine.X + seg.X;
+                                if (x >= segX && x <= segX + seg.Width)
+                                {
+                                    return seg.Href;
+                                }
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
+
             foreach (var seg in line.Segments)
             {
                 if (seg.Href is null)

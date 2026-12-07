@@ -159,4 +159,18 @@ The label falls back when the alt is empty — a missing alt ![](https://example
 - A list item with an image: ![in a list](https://example.com/images/listed.png)
 - Inside `inline code` the image notation stays literal: `![literal](https://example.com/images/literal.png)`
 
+## Tables
+
+A table needs a leading `|` — the tokenizer only fires on lines that start with one.
+Column alignment comes from the separator row (`:---` left, `:---:` center, `---:` right),
+the header row is bold on a tinted background, body rows stripe, and cells carry inline
+markup: `code`, **bold** and [links](https://example.com/table) stay clickable.
+
+| Left-aligned | Centered | Right-aligned |
+|:-------------|:--------:|--------------:|
+| plain cell   | `code`   | 1             |
+| **bold**     | *italic* | 22            |
+| [a link](https://example.com/table) | mixed **bold** and `code` | 333 |
+| a cell whose content is long enough to wrap onto more than one line, so the column keeps its width and the text re-flows inside it | x | 4444 |
+
 This is the end.

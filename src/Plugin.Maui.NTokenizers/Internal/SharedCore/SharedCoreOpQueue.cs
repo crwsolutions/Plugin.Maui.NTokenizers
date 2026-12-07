@@ -1,5 +1,6 @@
 using Microsoft.Maui.Dispatching;
 using Microsoft.Maui.Graphics;
+using NTokenizers.Markdown.Metadata;
 
 namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 
@@ -41,6 +42,9 @@ internal sealed class SharedCoreOpQueue : ISharedCoreWriter
 
     public void WriteCodeHeader(string label = "") =>
         Enqueue(new SharedCoreWriteOp(SharedCoreOp.WriteCodeHeader, label, FontStyleType.Normal, 0, Colors.Black, false));
+
+    public void TableEvent(SharedCoreTableEventKind kind, IReadOnlyList<Justify>? alignments = null) =>
+        Enqueue(new SharedCoreWriteOp(SharedCoreOp.TableEvent, string.Empty, FontStyleType.Normal, 0, Colors.Black, false, TableEventKind: kind, Alignments: alignments));
 
     public void EnsureNewLine() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.EnsureNewLine, string.Empty, FontStyleType.Normal, 0, Colors.Black, false));
 

@@ -1,4 +1,5 @@
 using Microsoft.Maui.Graphics;
+using NTokenizers.Markdown.Metadata;
 
 namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 
@@ -25,6 +26,14 @@ internal enum SharedCoreOp
 
     /// <summary>Emits the fenced code block's header strip line (its label rides <see cref="SharedCoreWriteOp.Text"/>).</summary>
     WriteCodeHeader,
+
+    /// <summary>
+    /// Carries one table-region event (see <see cref="SharedCoreWriteOp.TableEventKind"/> and
+    /// <see cref="SharedCoreWriteOp.Alignments"/>): the region-family block's lifecycle on the
+    /// otherwise forward-only stream — Open/Row/Cell/Alignments/Close. Cell content rides the
+    /// regular <see cref="Write"/>/<see cref="WriteIcon"/> ops while the region is open.
+    /// </summary>
+    TableEvent,
 
     /// <summary>Emits a line that carries only the left side (block separation; the bar continues over it).</summary>
     BlankLine,
@@ -83,13 +92,41 @@ internal enum SharedCoreOp
 internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel, string? Marker = null, float? LineScale = null, float BottomMargin = 0f, Color? BandBackground = null, Color? BandAccent = null);
 
 /// <summary>
+/// The lifecycle events of a table region (<see cref="SharedCoreOp.TableEvent"/>): the
+/// region opens when the table token arrives, one event per row and per cell as the
+/// sub-parse streams, the column alignments when the alignment row arrives (or not at
+/// all — then every column is left), and the region closes when the sub-parse ends.
+/// Cell content is not an event: it rides the regular <see cref="SharedCoreOp.Write"/>
+/// and <see cref="SharedCoreOp.WriteIcon"/> ops while the region is open.
+/// </summary>
+internal enum SharedCoreTableEventKind
+{
+    /// <summary>The table region opens (the line is born at the current cursor).</summary>
+    Open,
+
+    /// <summary>A new row starts.</summary>
+    Row,
+
+    /// <summary>A new cell starts in the current row.</summary>
+    Cell,
+
+    /// <summary>The column alignments arrive (per column; may be null — all left).</summary>
+    Alignments,
+
+    /// <summary>The table region closes; the content after it starts below it.</summary>
+    Close,
+}
+
+/// <summary>
 /// One <see cref="SharedCoreOp"/> with its payload. <see cref="Text"/>, <see cref="FontStyle"/>,
 /// <see cref="Weight"/>, <see cref="Color"/>, <see cref="Monospace"/>, <see cref="Decoration"/>
 /// and <see cref="Href"/> carry meaning only for <see cref="SharedCoreOp.Write"/>,
 /// <see cref="Icon"/> and <see cref="Color"/>/<see cref="Href"/> for <see cref="SharedCoreOp.WriteIcon"/>,
 /// <see cref="Frame"/> for <see cref="SharedCoreOp.PushFrame"/>, <see cref="RuleMaxWidth"/>
 /// for <see cref="SharedCoreOp.HorizontalRule"/>, <see cref="Text"/> for
-/// <see cref="SharedCoreOp.WriteCodeHeader"/> (the strip's language label).
+/// <see cref="SharedCoreOp.WriteCodeHeader"/> (the strip's language label), and
+/// <see cref="TableEventKind"/>/<see cref="Alignments"/> for
+/// <see cref="SharedCoreOp.TableEvent"/>.
 /// </summary>
 internal sealed record SharedCoreWriteOp(
     SharedCoreOp Op,
@@ -102,7 +139,9 @@ internal sealed record SharedCoreWriteOp(
     string? Href = null,
     FrameSpec Frame = default,
     float RuleMaxWidth = 0f,
-    InlineIconKind? Icon = null);
+    InlineIconKind? Icon = null,
+    SharedCoreTableEventKind TableEventKind = SharedCoreTableEventKind.Open,
+    IReadOnlyList<Justify>? Alignments = null);
 
 /// <summary>
 /// The core's output contract. A block context (the parse thread) writes to it; a backend
@@ -141,6 +180,17 @@ internal interface ISharedCoreWriter
     /// the fence's language as written (empty = no label).
     /// </summary>
     void WriteCodeHeader(string label = "");
+
+    /// <summary>
+    /// Emits one table-region lifecycle event (the region family's exclusive output slot):
+    /// the region opens, rows and cells start as the sub-parse streams, the column
+    /// alignments arrive, and the region closes. While the region is open, cell content
+    /// rides <see cref="Write"/>/<see cref="WriteIcon"/> and the backend routes it into
+    /// the current cell.
+    /// </summary>
+    /// <param name="kind">The lifecycle event.</param>
+    /// <param name="alignments">For <see cref="SharedCoreTableEventKind.Alignments"/>: the per-column alignment (null = all left).</param>
+    void TableEvent(SharedCoreTableEventKind kind, IReadOnlyList<Justify>? alignments = null);
 
     /// <summary>Ends the current line only if it was started.</summary>
     void EnsureNewLine();

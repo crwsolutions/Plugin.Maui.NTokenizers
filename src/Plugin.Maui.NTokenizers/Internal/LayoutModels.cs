@@ -73,6 +73,93 @@ internal sealed class LayoutLine
     /// copy collector joins a continuation onto its line without a newline.
     /// </summary>
     public bool IsWrapContinuation { get; set; }
+
+    /// <summary>
+    /// The table layout stamped onto the line by the region family (null for lines
+    /// without one): the whole table is this one line's content — the line's
+    /// <see cref="Height"/> is the table's stamped height, and the renderer paints the
+    /// table from the stamped model alone. Refreshed while the region is open (the
+    /// sanctioned repaint), sealed on close.
+    /// </summary>
+    public TableLayout? Table { get; set; }
+}
+
+/// <summary>
+/// The laid-out table stamped onto a region line by the table layout engine (via the
+/// sink): rows of positioned cells with their wrapped, aligned, styled lines. A stamped
+/// fact — the renderer paints it from these fields and derives no geometry of its own.
+/// </summary>
+internal sealed class TableLayout
+{
+    /// <summary>The laid-out rows, in source order; row 0 is the header.</summary>
+    public List<TableRowLayout> Rows { get; } = new();
+
+    /// <summary>Total table width (content-sized, capped by the available width).</summary>
+    public float Width;
+
+    /// <summary>Total table height — stamped onto the region line's Height.</summary>
+    public float Height;
+}
+
+/// <summary>One laid-out table row: its cells plus the row's decoration facts.</summary>
+internal sealed class TableRowLayout
+{
+    /// <summary>The row's cells, left to right (ragged rows pad with empty cells).</summary>
+    public List<TableCellLayout> Cells { get; } = new();
+
+    /// <summary>The row's height, including the trailing 1px grid line.</summary>
+    public float Height;
+
+    /// <summary>Whether this is the header row (row 0): bold runs, header background.</summary>
+    public bool IsHeader;
+
+    /// <summary>Whether this row paints the zebra background (every second body row).</summary>
+    public bool IsZebra;
+}
+
+/// <summary>
+/// One laid-out table cell: its position/size within the table and its wrapped lines.
+/// </summary>
+internal sealed class TableCellLayout
+{
+    /// <summary>X offset of the cell's left edge (table coordinates).</summary>
+    public float X;
+
+    /// <summary>Y offset of the cell's top edge (table coordinates).</summary>
+    public float Y;
+
+    /// <summary>The cell's width (the column width, grid line included).</summary>
+    public float Width;
+
+    /// <summary>The cell's height (the row height, grid line included).</summary>
+    public float Height;
+
+    /// <summary>The cell's wrapped lines, top to bottom.</summary>
+    public List<TableCellLineLayout> Lines { get; } = new();
+}
+
+/// <summary>
+/// One wrapped line of a table cell: the alignment offset inside the cell and the
+/// run fragments, positioned like a layout line's segments (X relative to the line's
+/// start). Stamp-only facts — the renderer paints the segments at
+/// cell.X + line.X + seg.X.
+/// </summary>
+internal sealed class TableCellLineLayout
+{
+    /// <summary>Y offset of the line box (table coordinates, content-aligned).</summary>
+    public float Y;
+
+    /// <summary>The line box height (the body line height).</summary>
+    public float Height;
+
+    /// <summary>X offset of the line inside the cell (the alignment offset, padding included).</summary>
+    public float X;
+
+    /// <summary>The line's total width (the fragments' stamped widths, trailing spaces included).</summary>
+    public float Width;
+
+    /// <summary>The run fragments of the line, left to right.</summary>
+    public List<TextSegment> Segments { get; } = new();
 }
 
 /// <summary>
