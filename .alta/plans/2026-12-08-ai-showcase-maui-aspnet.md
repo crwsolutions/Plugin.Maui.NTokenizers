@@ -1,6 +1,6 @@
 ---
 title: AI chat showcase — MAUI frontend (Plugin.Maui.NTokenizers) + ASP.NET Core backend
-status: in-progress
+status: done
 created: 2026-12-08
 summary: Two new projects replicate the NTokenizers.ShowCase.ToHtml.AiChat demo — a streaming AI chat — but the MAUI frontend renders the token stream with the MarkdownView control instead of server-side HTML, porting the demo's specific autoscroll and input-box behaviour.
 ---
