@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:Plugin.Maui.NTokenizers.Maui.App"
+             x:Class="Plugin.Maui.NTokenizers.Maui.App.ChatPage"
+             Title="AI Chat Showcase"
+             Background="#F6F9F5">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- Header: same title and colour as the browser demo -->
+        <Border Grid.Row="0"
+                Background="#2E803E"
+                StrokeThickness="0"
+                Padding="24,18">
+            <Label TextColor="White" FontSize="26">
+                <Label.FormattedText>
+                    <FormattedString>
+                        <Span Text="CRW" FontAttributes="Bold" />
+                        <Span Text=" | NTokenizers | AI Chat Showcase" />
+                    </FormattedString>
+                </Label.FormattedText>
+            </Label>
+        </Border>
+
+        <Grid Grid.Row="1">
+
+            <!-- Chat state: bubbles above, the input pinned to the bottom -->
+            <Grid x:Name="ChatState"
+                  RowDefinitions="*,Auto"
+                  IsVisible="False">
+                <ScrollView x:Name="ChatScroll" Grid.Row="0">
+                    <VerticalStackLayout x:Name="ChatStack"
+                                         Padding="24,24,24,8"
+                                         Spacing="16" />
+                </ScrollView>
+                <Grid x:Name="InputDock"
+                      Grid.Row="1"
+                      Padding="24,8,24,24" />
+            </Grid>
+
+            <!-- Initial state: welcome centred, the input box centred with it -->
+            <Grid x:Name="InitialState">
+                <VerticalStackLayout x:Name="InitialStack"
+                                     VerticalOptions="Center"
+                                     Spacing="36"
+                                     Padding="24,0">
+                    <Label Text="What are we going to do today?"
+                           FontSize="24"
+                           TextColor="#224529"
+                           HorizontalOptions="Center"
+                           HorizontalTextAlignment="Center" />
+
+                    <!-- The input bar: the same control in both states — on the first
+                         send it is reparented into the chat state's InputDock -->
+                    <Border x:Name="InputBar"
+                            Background="White"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 16"
+                            Padding="16,12">
+                        <Border.Shadow>
+                            <Shadow Brush="#33000000" Offset="0,4" Radius="16" Opacity="0.5" />
+                        </Border.Shadow>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <local:ChatEditor x:Name="PromptEditor" Margin="0,8,0,0"
+                                              Placeholder="Type your message..."
+                                              FontSize="15"
+                                              AutoSize="TextChanges"
+                                              MaximumHeightRequest="120"
+                                              VerticalTextAlignment="Start" />
+                            <Button x:Name="SendButton"
+                                    Grid.Column="1"
+                                    Text="Send"
+                                    Clicked="OnSendClicked"
+                                    BackgroundColor="#2E803E"
+                                    TextColor="White"
+                                    FontAttributes="Bold"
+                                    CornerRadius="8"
+                                    Padding="24,12" />
+                        </Grid>
+                    </Border>
+                </VerticalStackLayout>
+            </Grid>
+
+        </Grid>
+    </Grid>
+
+</ContentPage>

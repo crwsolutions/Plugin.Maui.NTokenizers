@@ -6,4 +6,6 @@
 		<Deploy />
 	</Project>
 	<Project Path="src\Plugin.Maui.NTokenizers\Plugin.Maui.NTokenizers.csproj" />
+	<Project Path="src\Plugin.Maui.NTokenizers.AiChat.Api\Plugin.Maui.NTokenizers.AiChat.Api.csproj" />
+	<Project Path="src\Plugin.Maui.NTokenizers.Maui.App\Plugin.Maui.NTokenizers.Maui.App.csproj" />
 </Solution>
