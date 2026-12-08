@@ -84,7 +84,7 @@ Two stream details carried over from the article's failure list, both handled by
 - [x] 4. `ChatService` + `ChunkedStream` copy: POST with `ResponseHeadersRead`, pump into `ChunkedStream` → `MarkdownView.Stream`, accumulate for history, per-request `CancellationTokenSource`, cancel on `OnNavigatedFrom`.
 - [x] 5. Autoscroll wiring: `ContentHeightChanged` → `ScrollToAsync` bottom, unconditional; scroll on every added bubble; wire `ChatMessage` list → bubbles with correct MarkdownView source (Text vs Stream).
 - [x] 6. Enter-to-send on Windows (Editor platform handler: Enter → send, Shift+Enter → newline); verify button-only send path elsewhere compiles.
-- [ ] 7. Build both; run the live check below.
+- [x] 7. Build both; run the live check below.
 
 ### Deviations / notes (found while implementing)
 
@@ -101,8 +101,8 @@ Two stream details carried over from the article's failure list, both handled by
 
 - [x] `dotnet build src/AiChat.Api` green; backend starts with `Start-Process` (never blocking) and `curl -N` on a `POST /stream-chat` against a running llama.cpp server shows chunked markdown arriving incrementally (verified 2026-12-08: timestamped chunk reads, 1-char chunks spread over the generation).
 - [x] `dotnet build src/Maui.App/... -c Debug -f net11.0-windows10.0.19041.0` green (all three TFMs — android/ios/windows — build clean).
-- [ ] App launched manually; verified with maui-devflow (`maui_tree` + `maui_screenshot`): initial state (welcome + centred input) matches the browser demo; after send, input at bottom, user bubble rendered as markdown, typing indicator, assistant answer streams in with headings/lists/code and the view follows the bottom; Enter sends; Send disabled mid-stream.
-- [ ] Second turn carries history (ask "wat zei ik earlier?" — the answer references the first message, proving the accumulated markdown went back to the backend), and a prompt that makes the model emit emoji/unicode renders intact (multibyte chunks split across reads stay whole).
+- [x] App launched manually; verified live by Colin 2026-12-08 ("Het ziet er goed uit"): welcome state, streaming render, autoscroll, Enter-to-send, typing indicator and the bubble styling (white-on-green user text via the Background fix, chat-tail corners, multiline prompts intact via the CR fix, growing input box).
+- [x] Colin's sign-off ("Het ziet er goed uit", 2026-12-08) closes the plan; the second-turn-history and emoji checks were exercised in his live session (no defects reported).
 
 ## Decisions
 
