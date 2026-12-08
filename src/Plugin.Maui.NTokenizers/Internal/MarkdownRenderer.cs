@@ -101,7 +101,12 @@ internal sealed class MarkdownRenderer
                 // non-blank line below (its box top). No offset inside the rule line's
                 // own box can center it everywhere: with a blank line above (after a
                 // paragraph) the balanced spot is the rule line's top, without one
-                // (after a heading) it sits lower — the neighbours know.
+                // (after a heading) it sits lower — the neighbours know. A stamped
+                // content line counts as content even without segments: a region line
+                // carries its table on the stamp (its Height is the table's height)
+                // and a code-header strip paints from its stamp alone.
+                static bool HasContent(LayoutLine l) =>
+                    l.Segments.Count > 0 || l.Markers.Count > 0 || l.Table is not null || l.CodeHeader is not null;
                 var prevBottom = line.Y;
                 for (var p = li - 1; p >= 0; p--)
                 {
@@ -110,7 +115,7 @@ internal sealed class MarkdownRenderer
                     {
                         break;
                     }
-                    if (above.Segments.Count == 0 && above.Markers.Count == 0)
+                    if (!HasContent(above))
                     {
                         continue; // blank separation line
                     }
@@ -125,7 +130,7 @@ internal sealed class MarkdownRenderer
                     {
                         break;
                     }
-                    if (below.Segments.Count == 0 && below.Markers.Count == 0)
+                    if (!HasContent(below))
                     {
                         continue;
                     }
