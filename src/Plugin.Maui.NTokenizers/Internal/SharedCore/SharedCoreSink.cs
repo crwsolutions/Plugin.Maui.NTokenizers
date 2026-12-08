@@ -515,10 +515,18 @@ internal sealed class SharedCoreSink
             return;
         }
 
+        // Normalize every line-ending form ('\r\n', '\n' and a lone '\r' — the WinUI
+        // TextBox emits bare '\r', a documented MAUI Windows quirk) onto '\n', so a
+        // lone '\r' terminates the line instead of being stripped away.
+        if (text.Contains('\r'))
+        {
+            text = text.Replace("\r\n", "\n").Replace('\r', '\n');
+        }
+
         var parts = text.Split('\n');
         for (var i = 0; i < parts.Length; i++)
         {
-            var part = parts[i].Replace("\r", "");
+            var part = parts[i];
             var terminated = i < parts.Length - 1;
 
             if (part.Length > 0)

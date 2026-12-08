@@ -373,8 +373,11 @@ public abstract class CoreViewBase : GraphicsView
                 _view.UpdateHeight();
             }
 
-            // Always render from the top — the parent ScrollView handles the offset.
-            _view._renderer.Paint(canvas, _view.Sink.Lines, _view._viewWidth, (float)_view.Height, 0);
+            // Always render from the top — the parent ScrollView handles the offset. The
+            // paper fill is the view's Background (white by default), so a transparent
+            // background lets the host's own background show through.
+            var background = (_view.Background as SolidColorBrush)?.Color ?? Colors.White;
+            _view._renderer.Paint(canvas, _view.Sink.Lines, _view._viewWidth, (float)_view.Height, 0, background);
         }
     }
 }

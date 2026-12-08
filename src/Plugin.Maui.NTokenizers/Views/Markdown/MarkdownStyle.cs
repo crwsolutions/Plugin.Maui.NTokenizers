@@ -117,10 +117,13 @@ public sealed class MarkdownStyle
     /// source line renders as one empty line of that height, which is what separates paragraphs.</summary>
     public double LineSpacing { get; set; }
 
-    /// <summary>Default text color.</summary>
+    /// <summary>Default text color. The body-family tokens (Text, Bold, BoldItalic)
+    /// resolve through this property, so an app can restyle the body text (e.g. white on a
+    /// colored chat bubble) by setting it before the content renders.</summary>
     public Color Foreground { get; set; }
 
-    /// <summary>Italic text color.</summary>
+    /// <summary>Italic text color. The Italic token resolves through this property,
+    /// like <see cref="Foreground"/> does for the body-family tokens.</summary>
     public Color ItalicColor { get; set; }
 
     /// <summary>Blockquote accent-bar color.</summary>
@@ -249,7 +252,16 @@ public sealed class MarkdownStyle
         {
             spec = inlineStyles[MarkdownTokenType.Text];
         }
-        return spec;
+        // The settable color properties are the live source for the body-family tokens —
+        // the constructor's colors are only their defaults, so the properties were dead
+        // until they resolved here. Defaults render identically.
+        return type switch
+        {
+            MarkdownTokenType.Italic => (spec.Style, spec.Weight, ItalicColor),
+            MarkdownTokenType.Text or MarkdownTokenType.Bold or MarkdownTokenType.BoldItalic
+                => (spec.Style, spec.Weight, Foreground),
+            _ => spec,
+        };
     }
 
     /// <summary>

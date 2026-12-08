@@ -27,9 +27,11 @@ internal sealed class MarkdownRenderer
     /// <summary>Top padding so the first line is never clipped by the ScrollView.</summary>
     internal const float TopPadding = 8;
 
-    public void Paint(ICanvas canvas, IReadOnlyList<LayoutLine> lines, float viewWidth, float viewHeight, float scrollOffset)
+    public void Paint(ICanvas canvas, IReadOnlyList<LayoutLine> lines, float viewWidth, float viewHeight, float scrollOffset, Color background)
     {
-        canvas.FillColor = Colors.White;
+        // The fill is the host view's Background — a transparent background paints
+        // nothing so the host's own (e.g. colored bubble) background shows through.
+        canvas.FillColor = background;
         canvas.FillRectangle(0, 0, viewWidth, viewHeight);
 
         var top = scrollOffset - viewHeight;
