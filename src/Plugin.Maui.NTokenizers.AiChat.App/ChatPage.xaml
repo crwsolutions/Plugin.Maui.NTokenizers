@@ -3,9 +3,91 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:Plugin.Maui.NTokenizers.AiChat.App"
+             xmlns:vm="clr-namespace:Plugin.Maui.NTokenizers.AiChat.App.ViewModels"
+             xmlns:md="clr-namespace:Plugin.Maui.NTokenizers"
              x:Class="Plugin.Maui.NTokenizers.AiChat.App.ChatPage"
+             x:DataType="vm:ChatPageViewModel"
              Title="AI Chat Showcase"
              Background="#F6F9F5">
+
+    <Page.Resources>
+        <local:InvertedBooleanConverter x:Key="Invert" />
+
+        <!-- The assistant bubble's shell: white, shadowed, tail bottom-right. The
+             corners point away from each sender (Colin's choice, 2026-12-08): the
+             user's square corner is bottom-left, the assistant's bottom-right. -->
+        <Style x:Key="AssistantBubble" TargetType="Border">
+            <Setter Property="StrokeThickness" Value="0" />
+            <Setter Property="Padding" Value="16,10" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="HorizontalOptions" Value="Start" />
+            <Setter Property="StrokeShape">
+                <Setter.Value>
+                    <RoundRectangle CornerRadius="20,20,0,20" />
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Shadow">
+                <Setter.Value>
+                    <Shadow Brush="Black" Offset="0,1" Radius="6" Opacity="0.12" />
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- The bubble templates (picked by the page's BubbleTemplateSelector: a
+             DataTemplate's root cannot bind, so the variants are separate
+             templates, not IsVisible branches). -->
+        <DataTemplate x:Key="UserBubbleTemplate" x:DataType="vm:ChatBubbleViewModel">
+            <Border StrokeThickness="0"
+                    Padding="16,10,16,20"
+                    Background="#2E803E"
+                    HorizontalOptions="End">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="20,20,20,0" />
+                </Border.StrokeShape>
+                <!-- Hosted at the content height like the streaming bubble (the page
+                     clamps every template view's host), so a short prompt is not
+                     400 px tall (the control's HeightRequest floor). The page sets
+                     the view's width, style (white text) and text when the bubble
+                     materialises: XAML's Style keyword routes to the View style
+                     system (IStyle), not to MarkdownView's MarkdownStyle. -->
+                <Grid HeightRequest="1">
+                    <md:MarkdownView Background="Transparent"
+                                     VerticalOptions="Start" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="AssistantBubbleTemplate" x:DataType="vm:ChatBubbleViewModel">
+            <Border Style="{StaticResource AssistantBubble}">
+                <Grid HeightRequest="1">
+                    <md:MarkdownView Background="Transparent"
+                                     VerticalOptions="Start"
+                                     Text="{Binding Content}" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ErrorBubbleTemplate" x:DataType="vm:ChatBubbleViewModel">
+            <Border Style="{StaticResource AssistantBubble}">
+                <!-- Explicit black: the implicit Label style follows the system
+                     theme (white in dark), and the bubble is hardcoded white. -->
+                <Label Text="{Binding Content}" FontSize="14" TextColor="Black" />
+            </Border>
+        </DataTemplate>
+
+        <!-- The input bar's shell -->
+        <Style x:Key="InputBarStyle" TargetType="Border">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="StrokeThickness" Value="0" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 16" />
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="Shadow">
+                <Setter.Value>
+                    <Shadow Brush="#33000000" Offset="0,4" Radius="16" Opacity="0.5" />
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Page.Resources>
 
     <Grid RowDefinitions="Auto,*">
 
@@ -29,19 +111,57 @@
             <!-- Chat state: bubbles above, the input pinned to the bottom -->
             <Grid x:Name="ChatState"
                   RowDefinitions="*,Auto"
-                  IsVisible="False">
+                  IsVisible="{Binding IsChatStarted}">
                 <ScrollView x:Name="ChatScroll" Grid.Row="0">
                     <VerticalStackLayout x:Name="ChatStack"
                                          Padding="24,24,24,8"
-                                         Spacing="16" />
+                                         Spacing="16">
+
+                        <!-- Completed bubbles (user and assistant), oldest first -->
+                        <BindableLayout.ItemsSource>
+                            <Binding Path="Bubbles" />
+                        </BindableLayout.ItemsSource>
+                        <!-- The item templates live in Page.Resources: a DataTemplate's
+                             root cannot bind IsVisible, so the page's BubbleTemplateSelector
+                             picks per item kind (user / assistant / error). -->
+
+                        <!-- Typing indicator: the page shows it while the view model
+                             streams and no source stream has landed yet; the
+                             streaming bubble takes its place when headers arrive -->
+                        <Border x:Name="TypingBubble"
+                                Style="{StaticResource AssistantBubble}"
+                                IsVisible="False">
+                            <Label x:Name="TypingLabel"
+                                   Text="…"
+                                   FontSize="24"
+                                   TextColor="#2E803E" />
+                        </Border>
+
+                        <!-- The streaming bubble: the dedicated MarkdownView bound to the
+                             response stream. At EOF the view model adds the answer as a
+                             completed bubble and clears the stream; this hides again. -->
+                        <Border x:Name="StreamingBubble"
+                                Style="{StaticResource AssistantBubble}"
+                                IsVisible="False">
+                            <Grid x:Name="StreamingHost" HeightRequest="1">
+                                <md:MarkdownView x:Name="StreamingMarkdown"
+                                                 Background="Transparent"
+                                                 VerticalOptions="Start"
+                                                 Stream="{Binding StreamingSource}" />
+                            </Grid>
+                        </Border>
+                    </VerticalStackLayout>
                 </ScrollView>
+
+                <!-- The input dock: the reparenting target of the chat state -->
                 <Grid x:Name="InputDock"
                       Grid.Row="1"
                       Padding="24,8,24,24" />
             </Grid>
 
             <!-- Initial state: welcome centred, the input box centred with it -->
-            <Grid x:Name="InitialState">
+            <Grid x:Name="InitialState"
+                  IsVisible="{Binding IsChatStarted, Converter={StaticResource Invert}}">
                 <VerticalStackLayout x:Name="InitialStack"
                                      VerticalOptions="Center"
                                      Spacing="36"
@@ -54,25 +174,19 @@
 
                     <!-- The input bar: the same control in both states — on the first
                          send it is reparented into the chat state's InputDock -->
-                    <Border x:Name="InputBar"
-                            Background="White"
-                            StrokeThickness="0"
-                            StrokeShape="RoundRectangle 16"
-                            Padding="16,12">
-                        <Border.Shadow>
-                            <Shadow Brush="#33000000" Offset="0,4" Radius="16" Opacity="0.5" />
-                        </Border.Shadow>
+                    <Border x:Name="InputBar" Style="{StaticResource InputBarStyle}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                            <local:ChatEditor x:Name="PromptEditor" Margin="0,8,0,0"
+                            <local:ChatEditor x:Name="PromptEditor"
+                                              Margin="0,8,0,0"
                                               Placeholder="Type your message..."
                                               FontSize="15"
                                               AutoSize="TextChanges"
                                               MaximumHeightRequest="120"
-                                              VerticalTextAlignment="Start" />
-                            <Button x:Name="SendButton"
-                                    Grid.Column="1"
+                                              VerticalTextAlignment="Start"
+                                              Text="{Binding PromptText}" />
+                            <Button Grid.Column="1"
                                     Text="Send"
-                                    Clicked="OnSendClicked"
+                                    Command="{Binding SendCommand}"
                                     BackgroundColor="#2E803E"
                                     TextColor="White"
                                     FontAttributes="Bold"

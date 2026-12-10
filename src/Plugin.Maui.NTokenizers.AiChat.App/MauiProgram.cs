@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Plugin.Maui.NTokenizers.AiChat.App.ViewModels;
 
 #if WINDOWS
 using Microsoft.Maui.Handlers;
@@ -20,8 +21,11 @@ public static class MauiProgram
 				fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
 			});
 
+		// The backend client outlives the chat (its HttpClient is built once);
+		// the chat page and its view model are per-navigation.
 		builder.Services.AddSingleton<ChatService>();
-		builder.Services.AddSingleton<ChatPage>();
+		builder.Services.AddTransient<ChatPageViewModel>();
+		builder.Services.AddTransient<ChatPage>();
 		builder.Services.AddSingleton<AppWindow>();
 
 #if WINDOWS
@@ -48,20 +52,20 @@ public static class MauiProgram
             var transparentBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
             var blackBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Black);
 
-            // 1. Achtergrond transparant maken (voor alle states)
+            // 1. Transparent background (all states)
             handler.PlatformView.Background = transparentBrush;
             handler.PlatformView.Resources["TextControlBackground"] = transparentBrush;
             handler.PlatformView.Resources["TextControlBackgroundPointerOver"] = transparentBrush;
             handler.PlatformView.Resources["TextControlBackgroundFocused"] = transparentBrush;
             handler.PlatformView.Resources["TextControlBackgroundDisabled"] = transparentBrush;
 
-            // 2. Tekstkleur op zwart zetten (voor alle states)
+            // 2. Black text colour (all states)
             handler.PlatformView.Foreground = blackBrush;
             handler.PlatformView.Resources["TextControlForeground"] = blackBrush;
             handler.PlatformView.Resources["TextControlForegroundPointerOver"] = blackBrush;
             handler.PlatformView.Resources["TextControlForegroundFocused"] = blackBrush;
 
-            // 3. Onderlijn en randen volledig verwijderen
+            // 3. Remove the underline and borders entirely
             handler.PlatformView.BorderThickness = new Microsoft.UI.Xaml.Thickness(0);
             handler.PlatformView.BorderBrush = transparentBrush;
             handler.PlatformView.Resources["TextControlBorderBrush"] = transparentBrush;

@@ -1,239 +1,193 @@
-using Microsoft.Maui.Controls.Shapes;
-using Plugin.Maui.NTokenizers;
+using Plugin.Maui.NTokenizers.AiChat.App.ViewModels;
 
 namespace Plugin.Maui.NTokenizers.AiChat.App;
 
 /// <summary>
-/// The streaming AI chat, ported state-for-state from the browser demo
-/// (NTokenizers.ShowCase.ToHtml.AiChat): welcome screen with a centred input box,
-/// user/assistant bubbles, a pulsing typing indicator, and unconditional
-/// follow-the-stream autoscroll. The bubbles are dynamic views with live streams
-/// rather than bindable state, so the page is XAML + code-behind plus a ChatService.
+/// The streaming AI chat's page: presentation policy over the view model. State and
+/// orchestration live in <see cref="ChatPageViewModel"/>; this page keeps only what
+/// needs the visual tree — the welcome-to-chat input reparenting, the typing
+/// indicator's pulse, the bubbles' content-height clamps, and the unconditional
+/// follow-the-stream autoscroll.
 /// </summary>
 public partial class ChatPage : ContentPage
 {
-    // The demo's palette: the green of the header/bubble/button, the welcome heading.
-    private static readonly Color BubbleGreen = Color.FromRgb(0x2E, 0x80, 0x3E);
-
     // The control keeps a 400 DIP minimum HeightRequest (a Win2D surface floor), so
     // each bubble's MarkdownView lives in a host whose fixed height clamps the view
     // to its actual content — otherwise every short bubble would be 400 px tall.
     // The buffer stands in for the renderer's internal top padding (8 pt).
     private const double HeightBuffer = 10;
 
-    private readonly ChatService chatService;
-    private readonly List<ChatMessage> history = [];
-    private bool isStreaming;
-    private bool chatStarted;
-    private CancellationTokenSource? requestCts;
+    private CancellationTokenSource? pulseCts;
 
-    public ChatPage(ChatService chatService)
+    public ChatPage(ChatPageViewModel viewModel)
     {
-        this.chatService = chatService;
+        BindingContext = viewModel;
         InitializeComponent();
 
+        // The view model needs the streaming control's SourceTask — hand it over.
+        // The page is transient, so the reference dies with it.
+        viewModel.StreamingView = StreamingMarkdown;
+
         // Enter sends on Windows (the platform handler in MauiProgram); Shift+Enter
-        // inserts a newline. Other platforms send through the Send button.
-        PromptEditor.SendRequested += (_, _) => _ = SendAsync();
+        // inserts a newline. Other platforms send through the Send button. The
+        // reparented bar keeps this subscription — it moves, it is not rebuilt.
+        PromptEditor.SendRequested += (_, _) =>
+        {
+            if (viewModel.SendCommand.CanExecute(null))
+            {
+                viewModel.SendCommand.Execute(null);
+            }
+        };
+
+        // Every bubble's MarkdownView: the control has no content-width measurement
+        // (a GraphicsView measures 0 wide), so the page gives each one the demo's
+        // fixed 80 % bubble width, and clamps it to its content height (see
+        // HeightBuffer). One hook covers every templated bubble; the dedicated
+        // streaming bubble is wired in its own line below.
+        ChatStack.DescendantAdded += OnDescendantAdded;
+        StreamingMarkdown.WidthRequest = BubbleWidth;
+
+        // DataTemplates have no binding context of their own, so the bubble's root
+        // cannot bind IsVisible — the page wires the template selector instead.
+        BindableLayout.SetItemTemplateSelector(
+            ChatStack,
+            new BubbleTemplateSelector
+            {
+                UserTemplate = (DataTemplate)Resources["UserBubbleTemplate"],
+                AssistantTemplate = (DataTemplate)Resources["AssistantBubbleTemplate"],
+                ErrorTemplate = (DataTemplate)Resources["ErrorBubbleTemplate"],
+            });
+
+        // Follow-the-stream, as the demo: every height change scrolls to the bottom
+        // (the ShowCase's pin-release variant stays an option if this turns out
+        // annoying in practice). The stack hook covers a completed bubble landing;
+        // the streaming hook covers the growing answer.
+        ChatStack.SizeChanged += (_, _) => ScrollToBottom();
+        StreamingMarkdown.ContentHeightChanged += ScrollToBottom;
+
+        viewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
 
     protected override void OnNavigatedFrom(NavigatedFromEventArgs args)
     {
         base.OnNavigatedFrom(args);
-        requestCts?.Cancel();
+        if (BindingContext is ChatPageViewModel vm)
+        {
+            vm.CancelRequest();
+        }
+        pulseCts?.Cancel();
     }
 
-    private async void OnSendClicked(object? sender, EventArgs e) => await SendAsync();
+    // The demo's max-width 80 %: a fixed 80 % of the chat width (the control has
+    // no content-width measurement). The page's width is used (not the scroll's) —
+    // it is laid out from the first send, before the chat state has measured.
+    private double BubbleWidth => Math.Max(200, (Width > 0 ? Width - 48 : 320) * 0.8);
 
-    private async Task SendAsync()
+    private void OnDescendantAdded(object? sender, ElementEventArgs e)
     {
-        var prompt = PromptEditor.Text?.Trim();
-        if (string.IsNullOrEmpty(prompt) || isStreaming)
+        if (e.Element is not MarkdownView markdown)
+        {
+            return;
+        }
+        markdown.WidthRequest = BubbleWidth;
+
+        // XAML's Style keyword routes to the View style system (IStyle), not to
+        // MarkdownView's MarkdownStyle — so the user bubble's white text is set
+        // here, before the text starts parsing (the parse's ops capture the style
+        // at write time, so a late style change would not recolour anything).
+        if (FindBubbleItem(markdown) is ChatBubbleViewModel { Kind: BubbleKind.User } item)
+        {
+            markdown.Style = new MarkdownStyle { Foreground = Colors.White };
+            markdown.Text = item.Content;
+        }
+
+        if (markdown.Parent is Grid host)
+        {
+            markdown.ContentHeightChanged += () =>
+                host.HeightRequest = Math.Max(1, markdown.ContentHeight + HeightBuffer);
+        }
+    }
+
+    // Walks up to the templated bubble's root and returns its item.
+    private static ChatBubbleViewModel? FindBubbleItem(Element element)
+    {
+        while (element is not null)
+        {
+            if (element.BindingContext is ChatBubbleViewModel vm)
+            {
+                return vm;
+            }
+            element = element.Parent;
+        }
+        return null;
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (BindingContext is not ChatPageViewModel vm)
         {
             return;
         }
 
-        isStreaming = true;
-        SendButton.IsEnabled = false;
-        PromptEditor.Text = string.Empty;
-        history.Add(new ChatMessage("user", prompt));
+        switch (e.PropertyName)
+        {
+            case nameof(ChatPageViewModel.IsChatStarted):
+                // The first send: the input bar moves from the centred welcome
+                // stack to the chat's bottom dock.
+                if (vm.IsChatStarted)
+                {
+                    InitialStack.Children.Remove(InputBar);
+                    InputDock.Children.Add(InputBar);
+                }
+                break;
+            case nameof(ChatPageViewModel.IsStreaming):
+            case nameof(ChatPageViewModel.StreamingSource):
+                UpdateStreamingChrome(vm);
+                ScrollToBottom();
+                break;
+        }
+    }
 
-        EnterChatState();
-        AddUserBubble(prompt);
+    // The typing indicator shows while the view model streams and no source stream
+    // has landed yet; the streaming bubble (bound to the stream) takes its place
+    // the moment the response headers arrive. The pulse runs with the indicator.
+    private void UpdateStreamingChrome(ChatPageViewModel vm)
+    {
+        TypingBubble.IsVisible = vm.IsStreaming && vm.StreamingSource is null;
+        StreamingBubble.IsVisible = vm.StreamingSource is not null;
 
-        var indicator = AddTypingIndicator();
-        requestCts = new CancellationTokenSource();
+        if (TypingBubble.IsVisible)
+        {
+            pulseCts?.Cancel();
+            pulseCts = new CancellationTokenSource();
+            _ = PulseAsync(TypingLabel, pulseCts.Token);
+        }
+        else
+        {
+            pulseCts?.Cancel();
+            pulseCts = null;
+        }
+    }
 
+    // The demo's pulse: opacity oscillates 1 ↔ 0.2 on a 0.5 s half-cycle; the loop
+    // stops once the indicator goes away.
+    private static async Task PulseAsync(Label label, CancellationToken token)
+    {
         try
         {
-            using var response = await chatService.PostAsync(history, requestCts.Token);
-
-            // The response headers arrived: the streaming bubble takes the place of
-            // the typing indicator. Assign the response stream itself — the control
-            // reads it synchronously on its parse thread as bytes land, and the
-            // stream's end is the parse's EOF: no pump, no ChunkedStream, no
-            // Complete() to forget. The control captures the model's raw markdown as
-            // it reads, so the client keeps no buffer of its own.
-            RemoveTypingIndicator(indicator);
-            var streaming = AddAssistantBubble();
-            streaming.ContentHeightChanged += ScrollToBottom;
-            streaming.Stream = await response.Content.ReadAsStreamAsync(requestCts.Token);
-            var source = streaming.SourceTask;
-
-            // Awaiting the source keeps the response (and its stream) alive until the
-            // parse reaches EOF. The raw markdown the model produced goes back as the
-            // history entry — never rendered output; the model must see its own words
-            // next turn.
-            history.Add(new ChatMessage("assistant", await source));
-        }
-        catch (Exception ex)
-        {
-            // Same error bubble as the browser demo.
-            RemoveTypingIndicator(indicator);
-            AddErrorBubble(ex.Message);
+            while (label.Parent is not null && !token.IsCancellationRequested)
+            {
+                var target = label.Opacity > 0.5 ? 0.2 : 1.0;
+                await label.FadeToAsync(target, 500, Easing.Linear);
+            }
         }
         finally
         {
-            requestCts?.Dispose();
-            requestCts = null;
-            isStreaming = false;
-            SendButton.IsEnabled = true;
+            label.Opacity = 1.0;
         }
     }
 
-    // The first send switches the page from the welcome state to the chat state;
-    // the very same input bar moves from the centred stack to the bottom dock.
-    private void EnterChatState()
-    {
-        if (chatStarted)
-        {
-            return;
-        }
-        chatStarted = true;
-        InitialState.IsVisible = false;
-        ChatState.IsVisible = true;
-        InitialStack.Children.Remove(InputBar);
-        InputDock.Children.Add(InputBar);
-    }
-
-    private void AddUserBubble(string markdown)
-    {
-        var view = new MarkdownView
-        {
-            Background = Colors.Transparent,
-            // White body text on the green bubble — the demo's `.message.user` colour.
-            Style = new MarkdownStyle { Foreground = Colors.White },
-            VerticalOptions = LayoutOptions.Start,
-        };
-        var bubble = CreateBubble(isUser: true);
-        bubble.Content = CreateBubbledContent(view);
-        ChatStack.Children.Add(bubble);
-        view.ContentHeightChanged += ScrollToBottom;
-        view.Text = markdown;
-        ScrollToBottom();
-    }
-
-    private MarkdownView AddAssistantBubble()
-    {
-        var view = new MarkdownView
-        {
-            Background = Colors.Transparent,
-            VerticalOptions = LayoutOptions.Start,
-        };
-        var bubble = CreateBubble(isUser: false);
-        bubble.Content = CreateBubbledContent(view);
-        ChatStack.Children.Add(bubble);
-        ScrollToBottom();
-        return view;
-    }
-
-    private Border AddTypingIndicator()
-    {
-        var label = new Label
-        {
-            Text = "…",
-            FontSize = 24,
-            TextColor = BubbleGreen,
-        };
-        var bubble = CreateBubble(isUser: false);
-        bubble.Content = label;
-        ChatStack.Children.Add(bubble);
-        PulseAsync(label);
-        ScrollToBottom();
-        return bubble;
-    }
-
-    private void AddErrorBubble(string message)
-    {
-        var bubble = CreateBubble(isUser: false);
-        bubble.Content = new Label
-        {
-            Text = $"Error: {message}",
-            FontSize = 14,
-            TextColor = Colors.Black,
-        };
-        ChatStack.Children.Add(bubble);
-        ScrollToBottom();
-    }
-
-    // The typing indicator always lives in the chat stack.
-    private void RemoveTypingIndicator(Border indicator) => ChatStack.Children.Remove(indicator);
-
-    // The demo's pulse: opacity oscillates 1 ↔ 0.2 on a 0.5 s half-cycle; the loop
-    // stops once the bubble leaves the tree.
-    private static async void PulseAsync(Label label)
-    {
-        while (label.Parent is not null)
-        {
-            var target = label.Opacity > 0.5 ? 0.2 : 1.0;
-            await label.FadeToAsync(target, 500, Easing.Linear);
-        }
-    }
-
-    private Border CreateBubble(bool isUser)
-    {
-        var bubble = new Border
-        {
-            StrokeThickness = 0,
-            // The user bubble gets extra breathing room at the bottom (the content
-            // host clamps the MarkdownView, whose own bottom edge hugs the text).
-            Padding = isUser ? new Thickness(16, 10, 16, 20) : new Thickness(16, 10),
-            // The chat-bubble tail: three rounded corners, one square (Colin's choice,
-            // 2026-12-08): the user's square corner is bottom-left, the assistant's
-            // bottom-right — the corners point away from each sender.
-            StrokeShape = new RoundRectangle
-            {
-                CornerRadius = isUser
-                    ? new CornerRadius(20, 20, 20, 0)
-                    : new CornerRadius(20, 20, 0, 20),
-            },
-            Background = isUser ? BubbleGreen : Colors.White,
-            // The demo's max-width 80 %: the control has no content-width measurement, so
-            // the bubble takes a fixed 80 % of the chat width (user right, assistant left).
-            // The page's width is used (not the scroll's) — it is laid out from the first
-            // send, before the chat state has measured.
-            WidthRequest = Math.Max(200, (Width > 0 ? Width - 48 : 320) * 0.8),
-            HorizontalOptions = isUser ? LayoutOptions.End : LayoutOptions.Start,
-        };
-        if (!isUser)
-        {
-            bubble.Shadow = new Shadow { Brush = Colors.Black, Offset = new Point(0, 1), Radius = 6, Opacity = 0.12f };
-        }
-        return bubble;
-    }
-
-    // Hosts the bubble's MarkdownView at its actual content height (see HeightBuffer).
-    private Grid CreateBubbledContent(MarkdownView view)
-    {
-        var host = new Grid { HeightRequest = 1 };
-        host.Children.Add(view);
-        view.ContentHeightChanged += () => host.HeightRequest = Math.Max(1, view.ContentHeight + HeightBuffer);
-        return host;
-    }
-
-    // Unconditional follow-the-stream, as the demo: every height change and every
-    // added bubble scrolls to the bottom. (The ShowCase's pin-release variant stays
-    // an option if this turns out annoying in practice.)
+    // Unconditional follow-the-stream, as the demo.
     private void ScrollToBottom() =>
         _ = ChatScroll.ScrollToAsync(0, Math.Max(0, ChatStack.Height - ChatScroll.Height), animated: false);
 }

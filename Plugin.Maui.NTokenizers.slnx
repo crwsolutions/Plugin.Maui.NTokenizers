@@ -1,11 +1,14 @@
 <Solution>
 	<Folder Name="/src/">
+		<File Path=".editorconfig" />
 		<File Path="AGENTS.md" />
 	</Folder>
+	<Project Path="src\Plugin.Maui.NTokenizers.AiChat.Api\Plugin.Maui.NTokenizers.AiChat.Api.csproj" />
+	<Project Path="src\Plugin.Maui.NTokenizers.AiChat.App\Plugin.Maui.NTokenizers.AiChat.App.csproj">
+		<Deploy Solution="Debug|*" />
+	</Project>
 	<Project Path="src\Plugin.Maui.NTokenizers.ShowCase\Plugin.Maui.NTokenizers.ShowCase.csproj">
 		<Deploy />
 	</Project>
 	<Project Path="src\Plugin.Maui.NTokenizers\Plugin.Maui.NTokenizers.csproj" />
-	<Project Path="src\Plugin.Maui.NTokenizers.AiChat.Api\Plugin.Maui.NTokenizers.AiChat.Api.csproj" />
-	<Project Path="src\Plugin.Maui.NTokenizers.AiChat.App\Plugin.Maui.NTokenizers.AiChat.App.csproj" />
 </Solution>
