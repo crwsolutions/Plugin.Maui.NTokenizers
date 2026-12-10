@@ -6,12 +6,12 @@ namespace Plugin.Maui.NTokenizers.AiChat.App.ViewModels;
 
 /// <summary>
 /// The chat's state and orchestration: the prompt, the completed bubbles, and the
-/// one streaming slot. A send posts the history and returns as soon as the response
-/// headers arrive; the response's content stream is then handed straight to the
+/// one streaming slot. A send starts the turn and returns as soon as the model's
+/// first word lands; the client's decoded stream is then handed straight to the
 /// bound <see cref="MarkdownView.Stream"/> — the control reads it as the model
-/// streams and captures the raw markdown itself, so the client keeps no buffer of
-/// its own. Awaiting the control's <see cref="MarkdownView.SourceTask"/> yields the
-/// history entry: the model's own words, never rendered output.
+/// streams and captures the raw markdown itself, so no buffer is kept in between.
+/// Awaiting the control's <see cref="MarkdownView.SourceTask"/> yields the history
+/// entry: the model's own words, never rendered output.
 /// </summary>
 public partial class ChatPageViewModel : ObservableObject
 {
@@ -51,10 +51,11 @@ public partial class ChatPageViewModel : ObservableObject
     public ObservableCollection<ChatBubbleViewModel> Bubbles { get; } = [];
 
     /// <summary>
-    /// The stream the bound <see cref="MarkdownView"/> reads: the live HTTP response
-    /// content stream while the model streams, <see langword="null"/> otherwise (the
-    /// typing indicator shows in its place). Assigned once the response headers
-    /// arrive; the control's parse end (EOF) marks the end of the stream.
+    /// The stream the bound <see cref="MarkdownView"/> reads: the client's pump
+    /// stream, fed by the streamed updates while the model streams,
+    /// <see langword="null"/> otherwise (the typing indicator shows in its place).
+    /// Assigned once the model's first word lands; the control's parse end (EOF)
+    /// marks the end of the stream.
     /// </summary>
     [ObservableProperty]
     public partial Stream? StreamingSource { get; set; }
@@ -81,13 +82,11 @@ public partial class ChatPageViewModel : ObservableObject
 
         try
         {
-            using var response = await chatService.PostAsync(history, requestCts.Token);
-
-            // The headers arrived: the streaming bubble takes the place of the
-            // typing indicator. Assign the response stream itself — the control
-            // reads it synchronously on its parse thread as bytes land, and the
-            // stream's end is the parse's EOF.
-            StreamingSource = await response.Content.ReadAsStreamAsync(requestCts.Token);
+            // The first word landed: the streaming bubble takes the place of the
+            // typing indicator. The pump stream blocks its reader until the next
+            // update lands — the control reads it on its parse thread as bytes
+            // arrive, and the stream's end is the parse's EOF.
+            StreamingSource = await chatService.StreamAsync(history, requestCts.Token);
             var source = StreamingView?.SourceTask
                 ?? throw new InvalidOperationException("The streaming MarkdownView is not attached.");
 

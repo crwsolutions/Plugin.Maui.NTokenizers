@@ -1,4 +1,9 @@
+using System.ClientModel;
+using System.Diagnostics;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using OpenAI;
 using Plugin.Maui.NTokenizers.AiChat.App.ViewModels;
 
 #if WINDOWS
@@ -21,8 +26,27 @@ public static class MauiProgram
 				fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
 			});
 
-		// The backend client outlives the chat (its HttpClient is built once);
-		// the chat page and its view model are per-navigation.
+		// The LLM config points at a local llama.cpp server — it speaks the OpenAI
+		// chat-completions protocol and requires an API key value but ignores it;
+		// the endpoint is the server's base URL (the SDK appends the path), so
+		// swapping in OpenAI is "https://api.openai.com/v1/" plus a real key and
+		// model. Android emulator note: the host's localhost is 10.0.2.2 from inside
+		// the emulator.
+		var endpoint = "http://localhost:8080/";
+		var modelId = "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:Q6_K";
+		Debug.WriteLine($"Requested model: {modelId}");
+
+		builder.Services.AddChatClient(new OpenAIClient(
+					new ApiKeyCredential("dummy"), // llama.cpp requires one, value ignored
+					new OpenAIClientOptions { Endpoint = new Uri(endpoint) })
+			.GetChatClient(modelId)
+			.AsIChatClient()
+			.AsBuilder()
+				.UseFunctionInvocation()
+				.Build());
+
+		// The chat service (resolving the chat client above) outlives the chat; the
+		// chat page and its view model are per-navigation.
 		builder.Services.AddSingleton<ChatService>();
 		builder.Services.AddTransient<ChatPageViewModel>();
 		builder.Services.AddTransient<ChatPage>();

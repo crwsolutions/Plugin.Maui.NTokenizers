@@ -3,7 +3,6 @@
 		<File Path=".editorconfig" />
 		<File Path="AGENTS.md" />
 	</Folder>
-	<Project Path="src\Plugin.Maui.NTokenizers.AiChat.Api\Plugin.Maui.NTokenizers.AiChat.Api.csproj" />
 	<Project Path="src\Plugin.Maui.NTokenizers.AiChat.App\Plugin.Maui.NTokenizers.AiChat.App.csproj">
 		<Deploy Solution="Debug|*" />
 	</Project>
