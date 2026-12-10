@@ -1,6 +1,6 @@
 using Foundation;
 
-namespace Plugin.Maui.NTokenizers.Maui.App;
+namespace Plugin.Maui.NTokenizers.AiChat.App;
 
 [Register("SceneDelegate")]
 public class SceneDelegate : MauiUISceneDelegate

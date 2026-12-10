@@ -90,6 +90,19 @@ public class MarkdownView : CoreViewBase
         set => SetValue(IsStreamingProperty, value);
     }
 
+    // The source captured by the current parse; replaced on every new Stream.
+    private Task<string> sourceTask = Task.FromResult(string.Empty);
+
+    /// <summary>
+    /// The Markdown source of the current <see cref="Stream"/>, captured verbatim by
+    /// the parse as it reads the stream (NTokenizers' recording entry point). The task
+    /// completes with the full source when the parse reaches end of stream and cancels
+    /// with the parse when the stream is replaced. The render path never reads the
+    /// captured text: consumers that need the source itself (a chat history entry, an
+    /// export) await this instead of buffering the stream beside the control.
+    /// </summary>
+    public Task<string> SourceTask => sourceTask;
+
     public static readonly BindableProperty FontProperty =
         BindableProperty.Create(
             nameof(Font),
@@ -411,17 +424,25 @@ public class MarkdownView : CoreViewBase
         // The root context dispatches the root-level tokens; block sub-documents
         // recurse into child contexts (the frame stack is per-parse, never shared).
         var root = new SharedCoreContext(Queue, Style);
-        _ = Task.Run(() =>
+        // The parse is the recording entry point: it captures the source verbatim as
+        // it reads, surfaced through SourceTask. The task now runs to completion
+        // before IsStreaming flips (it used to be dropped, flipping immediately).
+        sourceTask = Task.Run(async () =>
         {
-            var tokenizer = MarkdownTokenizer.Create();
-            tokenizer.ParseAsync(stream, Encoding.UTF8, token, root.WriteTokenAsync);
-            Dispatcher.Dispatch(() =>
+            try
+            {
+                var tokenizer = MarkdownTokenizer.Create();
+                return await tokenizer
+                    .ParseAndReturnSourceAsync(stream, Encoding.UTF8, token, root.WriteTokenAsync)
+                    .ConfigureAwait(false);
+            }
+            finally
             {
                 if (!token.IsCancellationRequested)
                 {
-                    SetValue(IsStreamingProperty, false);
+                    Dispatcher.Dispatch(() => SetValue(IsStreamingProperty, false));
                 }
-            });
+            }
         }, token);
     }
 }

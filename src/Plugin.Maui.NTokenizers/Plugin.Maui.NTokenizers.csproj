@@ -1,7 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFramework>net11.0</TargetFramework>
+		<!-- The neutral asset serves iOS/Windows consumers; the android asset carries the
+		     monospace measure bypass (Internal/PlatformMonoMeasure.cs). -->
+		<TargetFrameworks>net11.0;net11.0-android</TargetFrameworks>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<UseMaui>true</UseMaui>

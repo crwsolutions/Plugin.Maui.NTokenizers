@@ -1,7 +1,7 @@
 using ObjCRuntime;
 using UIKit;
 
-namespace Plugin.Maui.NTokenizers.Maui.App;
+namespace Plugin.Maui.NTokenizers.AiChat.App;
 
 public class Program
 {

@@ -1,4 +1,4 @@
-namespace Plugin.Maui.NTokenizers.Maui.App;
+namespace Plugin.Maui.NTokenizers.AiChat.App;
 
 /// <summary>
 /// The chat input's Editor. Raises <see cref="SendRequested"/> when the platform's

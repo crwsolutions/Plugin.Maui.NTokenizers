@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Plugin.Maui.NTokenizers.Maui.App;
+namespace Plugin.Maui.NTokenizers.AiChat.App;
 
 public partial class App : Application
 {

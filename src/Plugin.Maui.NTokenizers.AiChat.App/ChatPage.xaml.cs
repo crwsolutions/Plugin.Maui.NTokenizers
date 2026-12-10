@@ -1,8 +1,7 @@
-using System.Text;
 using Microsoft.Maui.Controls.Shapes;
 using Plugin.Maui.NTokenizers;
 
-namespace Plugin.Maui.NTokenizers.Maui.App;
+namespace Plugin.Maui.NTokenizers.AiChat.App;
 
 /// <summary>
 /// The streaming AI chat, ported state-for-state from the browser demo
@@ -63,8 +62,6 @@ public partial class ChatPage : ContentPage
         AddUserBubble(prompt);
 
         var indicator = AddTypingIndicator();
-        var chunked = new ChunkedStream();
-        var accumulated = new StringBuilder();
         requestCts = new CancellationTokenSource();
 
         try
@@ -72,17 +69,22 @@ public partial class ChatPage : ContentPage
             using var response = await chatService.PostAsync(history, requestCts.Token);
 
             // The response headers arrived: the streaming bubble takes the place of
-            // the typing indicator, and the control starts parsing as bytes land.
+            // the typing indicator. Assign the response stream itself — the control
+            // reads it synchronously on its parse thread as bytes land, and the
+            // stream's end is the parse's EOF: no pump, no ChunkedStream, no
+            // Complete() to forget. The control captures the model's raw markdown as
+            // it reads, so the client keeps no buffer of its own.
             RemoveTypingIndicator(indicator);
             var streaming = AddAssistantBubble();
             streaming.ContentHeightChanged += ScrollToBottom;
-            streaming.Stream = chunked;
+            streaming.Stream = await response.Content.ReadAsStreamAsync(requestCts.Token);
+            var source = streaming.SourceTask;
 
-            await chatService.PumpAsync(response, chunked, accumulated, requestCts.Token);
-
-            // The raw markdown the model produced goes back as the history entry —
-            // never rendered output; the model must see its own words next turn.
-            history.Add(new ChatMessage("assistant", accumulated.ToString()));
+            // Awaiting the source keeps the response (and its stream) alive until the
+            // parse reaches EOF. The raw markdown the model produced goes back as the
+            // history entry — never rendered output; the model must see its own words
+            // next turn.
+            history.Add(new ChatMessage("assistant", await source));
         }
         catch (Exception ex)
         {
@@ -92,9 +94,6 @@ public partial class ChatPage : ContentPage
         }
         finally
         {
-            // EOF must always be signalled: without Complete() the MarkdownView's
-            // parse thread waits on Read forever and the bubble never finalises.
-            chunked.Complete();
             requestCts?.Dispose();
             requestCts = null;
             isStreaming = false;

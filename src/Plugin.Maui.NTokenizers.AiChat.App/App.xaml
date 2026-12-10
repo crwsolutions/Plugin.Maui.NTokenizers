@@ -1,5 +1,5 @@
-<Application xmlns:local="clr-namespace:Plugin.Maui.NTokenizers.Maui.App"
-             x:Class="Plugin.Maui.NTokenizers.Maui.App.App">
+<Application xmlns:local="clr-namespace:Plugin.Maui.NTokenizers.AiChat.App"
+             x:Class="Plugin.Maui.NTokenizers.AiChat.App.App">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>

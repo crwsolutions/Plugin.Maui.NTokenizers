@@ -2,8 +2,8 @@
 
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:local="clr-namespace:Plugin.Maui.NTokenizers.Maui.App"
-             x:Class="Plugin.Maui.NTokenizers.Maui.App.ChatPage"
+             xmlns:local="clr-namespace:Plugin.Maui.NTokenizers.AiChat.App"
+             x:Class="Plugin.Maui.NTokenizers.AiChat.App.ChatPage"
              Title="AI Chat Showcase"
              Background="#F6F9F5">
 

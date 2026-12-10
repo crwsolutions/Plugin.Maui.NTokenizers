@@ -1,6 +1,6 @@
 using Microsoft.Maui.Devices;
 
-namespace Plugin.Maui.NTokenizers.Maui.App;
+namespace Plugin.Maui.NTokenizers.AiChat.App;
 
 /// <summary>
 /// The app window: a chat, so the initial window is portrait and modest — sized in

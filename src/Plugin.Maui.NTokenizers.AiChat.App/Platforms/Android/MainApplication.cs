@@ -1,7 +1,7 @@
 using Android.App;
 using Android.Runtime;
 
-namespace Plugin.Maui.NTokenizers.Maui.App;
+namespace Plugin.Maui.NTokenizers.AiChat.App;
 
 [Application]
 public class MainApplication : MauiApplication

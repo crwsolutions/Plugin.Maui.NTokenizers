@@ -23,7 +23,7 @@ This file is the architecture map for agents working in this repo.
   `ViewModels/<Lang>PageViewModel.cs` — the HTML sample carries `<style>`/`<script>` so
   the nested sub-parse is exercised); all view models are registered in `MauiProgram.cs`
   and each page loads its sample from `OnNavigatedTo`.
-- Solution: `Plugin.Maui.NTokenizers.slnx`. Both projects reference `NTokenizers` 10.0.0-local.5 (local build; 10.0.0 delivers a quoted list as one `Blockquote` token, local.3 adds the typographic-replacement emission, local.4 adds `EmojiMetadata.TryGetUnicode`, and local.5 adds the footnote tokens — see the stream quirks below).
+- Solution: `Plugin.Maui.NTokenizers.slnx`. Both projects reference `NTokenizers` 10.0.0-local.7 (local build — see the stream quirks below).
 - Console reference — the **source of truth for layout semantics**, do not modify:
   `C:\Users\colin\source\repos\crwsolutions\NTokenizers.Extensions.Spectre.Console`.
   Its `Writers/MarkdownStream.cs` + `MarkdownBlockContext` (ANSI backend) is the
@@ -53,12 +53,11 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   `Commit`. It carries no block-specific branching.
 - `Internal/SharedCore/Blocks/QuoteBlock.cs` — the blockquote block recipe: the
   sub-document dispatch (child context via `CreateChild` + `ParseInlinesAsync`), the
-  frame declaration computed from `MarkdownStyle`, and the commit. The first recipe;
-  every heavy block family gets its own file here.
+  frame declaration computed from `MarkdownStyle`, and the commit. Every heavy block
+  family gets its own file here.
 - `Internal/SharedCore/Blocks/ListBlock.cs` — the list block recipe: the same frame-family
   shape with a marker gutter instead of a bar (`FrameSpec.Marker`, `ContributesBarLevel = false`),
   per-item sub-document dispatch, and the nested-list continuation its item wrapper owns.
-  The second recipe.
 - `Internal/SharedCore/SharedCoreOpQueue.cs` — the MAUI backend of the contract
   (parse thread enqueues under a lock; at most one main-thread drain per batch, so the
   tokenizer throttles itself to the UI exactly like the console throttles to the ANSI
@@ -79,16 +78,19 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   code views share one host. Public only because C# does not let a public derived
   class extend an internal base; the `Internal` namespace marks it non-API.
 - `Views/Markdown/MarkdownView.cs` — the public control: owns the parse `CancellationTokenSource`,
-  the full write stream (`ops`), and the layout passes. `Font`/`MonospaceFont` (string,
+  the full write stream (`ops`), and the layout passes. The parse is NTokenizers'
+  recording entry point (`ParseAndReturnSourceAsync`): it captures the source verbatim
+  and surfaces it as `SourceTask` (completes at EOF, cancels with the parse) — a
+  consumer that needs the markdown text (the AI chat's history entry) awaits that
+  instead of buffering the stream beside the control; the render path never reads
+  the captured text. `IsStreaming` flips false when the parse task completes. `Font`/`MonospaceFont` (string,
   empty = system default) resolve through `IFontRegistrar.GetFont(name)`; on Windows the
   resource is added to the process font table and resolved to the font's true DirectWrite
   family name (`Internal/WindowsFontLoader` — never broadcast `WM_FONTCHANGE` for it: a
   synchronous session-wide broadcast from the UI thread hangs the app while any window in
   the session does not answer). Fonts register lazily at the first layout that needs
-  them — no startup preload step: verified on Windows 2026-12-07 that the app's custom
-  fonts render correctly and instantly this way (the earlier
-  `MarkdownFontLoader.PreloadFonts` startup hook was removed after that check). An
-  unregistered name passes through and the platform falls back silently.
+  them — no startup preload step. An unregistered name passes through and the platform
+  falls back silently.
   A font change is a new layout pass plus an instant scroll of the parent
   `ScrollView` to the top.
 
@@ -96,13 +98,16 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
 
 - Every block ends its content with exactly one line break (`FinishLine`).
 - A block that follows a closed paragraph is preceded by exactly one blank line
-  (the pending block break). Newline/whitespace-only `Text` tokens are block separation,
-  not content: they are consumed, never written. At the root the separator's own
-  whitespace never triggers the break (or the document's trailing newline would add a
-  blank line at the end).
-- Where the tokenizer drops newlines (it does at a blockquote's true end, the
-  depth `d1 → d0` transition), the pending break still emits the blank line
-  deterministically — never rely on incoming newline tokens for block separation.
+  (the pending block break). Under the tokenizer's block-separator whitespace contract
+  every input line ending reaches the stream exactly once as whitespace-only `Text`
+  right after the tokens of the line it ends — no block parser eats it, blank-line
+  counts are never collapsed, `\r\n` normalizes to `\n`, and end of stream is not
+  special. A box renderer does not write separators: whitespace-only `Text` is consumed
+  everywhere (the contract's single consumer rule), the pending break waits for the next
+  content token or is dropped at `Commit` (so the document's trailing newline never adds
+  a blank line at the end), and every recipe sets the separation it needs itself — the
+  blank line comes from the pending break, deterministically, never from incoming
+  whitespace.
 - A marker frame (list item) contributes its marker text on the item's first line and
   gutter whitespace of the same width on continuation lines (console: `PushItem`);
   markers contribute no bar level. The gutter is a **fixed cell** — the measured width
@@ -142,14 +147,14 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   measured at 14 px, Consolas advances 7.70 px for both 'H' and ' ' (ratio 1.000),
   while a Segoe UI space is 3.83 px (0.386 of its character). One monospace space is
   therefore ≈ 2× a proportional space, so inline code reads looser and its spaces can
-  look "doubled" next to body text — the monospace contract (terminal semantics),
-  accepted 2026-12-04; not spacing drift, do not compress it.
+  look "doubled" next to body text — the monospace contract (terminal semantics); not
+  spacing drift, do not compress it.
 
-### What is handled / not handled yet
+### Token coverage
 
-Every `MarkdownTokenType` (NTokenizers 9, `Languages/Markdown/MarkdownTokenType.cs`)
-in enum order; the ☑ are dispatched in `SharedCoreContext.WriteTokenAsync`, the rest
-fall into its `default` case (skipped today):
+Every `MarkdownTokenType` (NTokenizers 10, `Languages/Markdown/MarkdownTokenType.cs`)
+in enum order, each with its handling in `SharedCoreContext.WriteTokenAsync` (dispatched,
+or intentionally left in the `default` case):
 
 - [x] `Text` — inline content; whitespace-only outside a paragraph is block separation
 - [x] `Bold`
@@ -170,7 +175,7 @@ fall into its `default` case (skipped today):
   language as its label, four-role highlighting from `CodeStyles.<Lang>`;
   unknown/empty language falls back to the plain preformatted path (see "Fenced code
   rendering" below)
-- [x] `Table` — the first region-family block: a live table region that grows as tokens
+- [x] `Table` — the region-family block: a live table region that grows as tokens
   stream in (see "Table rendering" below)
 - [x] `TableRow` — a row event inside the table region (row 0 is the header)
 - [x] `TableCell` — cell content streams through a frameless child context into the
@@ -193,15 +198,15 @@ fall into its `default` case (skipped today):
 - [x] `ParagraphBlockEnd` — paragraph state (closes it, sets the pending break)
 - [x] `IndentedCodeBlock` — pre block: monospace runs, leading spaces preserved (indented-code recipe)
 
-Quirks observed in the stream (NTokenizers 10.0.0-local.5): a fenced code block arrives
+Quirks observed in the stream (NTokenizers 10.0.0-local.6): a fenced code block arrives
 as a `CodeBlock` container whose metadata streams **language token classes, not
 `MarkdownToken`** — each of the 17 languages has its own metadata type and token enum
 (`CSharpToken`: `Keyword`/`StringValue`/`Comment`/`Number`/`Identifier`/...), and an
 unknown/empty language yields `GenericCodeBlockMetadata` whose sub-document is plain
-`Text` tokens (the indented-code shape). Fences consume their own separator newlines
-(no separator `Text` between or after fences — the recipe sets the pending block
-separation, like indented code) and the generic fence's content has no trailing
-newline token. ```` ```js ```` / ```` ```javascript ```` fold onto
+`Text` tokens (the indented-code shape). The fence's closing line ending and any
+following blank lines arrive as whitespace-only `Text` after the fence token (the
+renderer ignores separator whitespace and sets the pending block separation itself);
+the generic fence's content has no trailing newline token inside it. ```` ```js ```` / ```` ```javascript ```` fold onto
 `TypeScriptCodeBlockMetadata` (the tokenizer maps `js`/`javascript` onto TypeScript).
 HTML is the only language with **nested sub-parses**: `<style>`/`<script>` inside an
 html fence arrive as `StyleElement`/`ScriptElement` container tokens (empty value)
@@ -209,28 +214,26 @@ whose metadata (`CssCodeBlockMetadata`, `TypeScriptCodeBlockMetadata`) the handl
 **must** drive via `ParseInlinesAsync` — skipping it desyncs the shared reader and the
 CSS/JS content gets re-tokenized as HTML. An inline
 code span arrives as a `CodeInline` with the raw code text (no backticks) inside a
-paragraph. `TypographicReplacement` was documented but never emitted until 10.0.0-local.3
-(NTokenizers #75); its emission is limited to that issue's table — `(c)`/`(C)`→©,
-`(r)`/`(R)`→®, `(tm)`/`(TM)`→™, `(p)`/`(P)`→§, `+-`→± — with the replacement character as
-the token value; ellipses, exclamation/question runs, dashes and smart-quotes stay plain
+paragraph. `TypographicReplacement` is emitted for `(c)`/`(C)`→©, `(r)`/`(R)`→®,
+`(tm)`/`(TM)`→™, `(p)`/`(P)`→§, `+-`→± — with the replacement character as the token
+value; ellipses, exclamation/question runs, dashes and smart-quotes stay plain
 `Text`. An emoji shortcode arrives as an `Emoji`
 token whose value is the bare name without the `:` markers; `:name:` inside inline code
 stays `CodeInline`. `EmojiMetadata.TryGetUnicode` resolves a partial popular-shortcode
 registry (~240 names) to the emoji character — well-known names like `alien`/`ok_hand`
-resolve, `avocado` does not — so the renderer keeps the `:name:` text fallback. A list inside a blockquote used to be split per line into consecutive
-single-item `Blockquote` tokens (NTokenizers ≤ 9.0.0 — one token per `> item` line,
-items streaming inline-only without a nested-list continuation); 10.0.0-local.2 fixes
-it: the whole quoted block is one `Blockquote` token whose sub-document carries the
-complete `ListStart … ListEnd` structure, items paragraph-wrapped like any list item,
-nested lists inside the item's sub-parse. The console reference (≤ 9.0.0 streams)
-shows the split artifact — a blank line and a border gap per item.
-A footnote reference (10.0.0-local.5) arrives as a `FootnoteReference` token inline in
-the paragraph, its value the identifier without the `[^ ]` markers (also in
-`FootnoteMetadata.Id`). A footnote definition arrives as one line-start
-`FootnoteDefinition` token — not paragraph-wrapped — whose value is the raw content:
-multi-line (newlines kept), not re-parsed, so inline markup inside stays literal;
-consecutive definitions arrive without separator whitespace between them, and inside a
-blockquote the quote markers are stripped from the content. An inline HTML span arrives as one `HtmlTag` token whose value is the tag verbatim,
+resolve, `avocado` does not — so the renderer keeps the `:name:` text fallback. A list inside a blockquote is one `Blockquote` token whose sub-document carries the
+complete `ListStart … ListEnd` structure, items paragraph-wrapped like any list item, nested lists inside the item's sub-parse. (The console reference runs on the
+NTokenizers 9.0.0 stream, where this construct splits per quoted line — a blank line and a border gap per item — an old-stream artifact this renderer does not
+reproduce.)
+A footnote reference arrives as a `FootnoteReference` token inline in the paragraph,
+its value the identifier without the `[^ ]` markers (also in `FootnoteMetadata.Id`).
+A footnote definition is a line-start `FootnoteDefinition` token with an empty value,
+whose `FootnoteDefinitionMetadata` lazily streams the content as a full markdown
+sub-document through `ParseInlinesAsync` (paragraphs, lists, inline markup, nested
+constructs), ending at a blank line, the start of the next definition, or end of
+stream. Consecutive definitions arrive without separator whitespace between them (the
+definition recipe synthesizes the separation), and inside a blockquote the content
+reader strips the quote markers from the content lines. An inline HTML span arrives as one `HtmlTag` token whose value is the tag verbatim,
 angle brackets included (`<br />`, `</kbd>`, `<!-- comment -->`, `<?pi?>`); a URI/email
 autolink inside `<…>` arrives as a `Link` token instead. An unclosed
 span (no `>`) stays plain `Text`. A custom container
@@ -241,14 +244,18 @@ nested containers), the tokenizer stops at the closing `:::` line (an unclosed c
 runs to end of stream), and the container interrupts an open paragraph like a heading. An
 indented code block (four or more spaces) arrives as one `IndentedCodeBlock` token whose
 sub-document streams plain `Text` tokens with literal newlines kept (no inline parsing, no
-`ParagraphBlockStart`): the first four columns are removed, deeper indentation is kept, the
-trailing blank lines are dropped, and no separator whitespace follows the block. An image
+`ParagraphBlockStart`): the first four columns are removed, deeper indentation is kept, and
+the trailing blank lines are dropped. The block's last line ending is not part of its
+content: it arrives as whitespace-only `Text` after the block (ignored by the renderer,
+which sets the pending separation itself). An image
 (one token shape for inline and block-level alike — a "block" image is just a paragraph
 whose only inline content is the `Image`; the same inside quote/list sub-documents) carries
 `LinkMetadata`: no alt leaves `Text` null, a whitespace-only alt makes it `''`, and the
 title survives in `Title`; the token value is the raw `![…](…)` source and is never
-displayed. Reference-style images never become tokens and get mangled into plain `Text`
-(`![ref][id]` emits `Text 'id]'` — the same known limitation as reference links); an image
+displayed. An unresolved reference-style image (`![alt][id]`, `![alt][]`, the shortcut
+`![alt]`) never becomes a token: the parser validates the inline-image shape with
+lookahead before consuming, so the raw source passes through verbatim as plain `Text`
+(the same treatment reference-style links get); an image
 inside `**bold**` produces no token (the raw source rides the `Bold` value); inside
 `CodeInline` it stays literal. Data URIs and local paths (`./rel.png`, `/abs/path`,
 `file:///…`) arrive as opaque URL strings. A table arrives as one `Table` container token
@@ -257,11 +264,15 @@ never tokenized); its `TableRow`/`TableCell` rows stream through the metadata's
 `ParseInlinesAsync` only — skipping it stalls the shared reader — and cells carry inline
 tokens only, no blocks and no newlines. `TableAlignments` arrives after the header row (or
 never — no alignment row means all columns left), and `TableMetadata.Alignments` is already
-set by then. The table consumes its own separator newlines: no separator `Text` follows it
-(like fences and indented code — the recipe sets the pending block separation).
+set by then. A table inside a blockquote is one `Table` token spanning all quoted rows,
+with `TableAlignments` in the same position the top-level parse produces
+(`TableMetadata.BlockquoteDepth` carries the nesting to the table sub-tokenizer); the
+delimiter row produces no token of its own. The table's last row ending arrives as
+separator whitespace `Text` after the table token (the row grid itself stays structure);
+the renderer ignores it and the recipe sets the pending block separation itself.
 
 **Custom container rendering** (model decisions beyond the console, which has no container
-handling — 2026-12-06): the container is a frame-family block (recipe
+handling): the container is a frame-family block (recipe
 `Blocks/CustomContainerBlock.cs`) with the quote's left-side geometry (indent + bar +
 padding, so a container's content column matches a quote's) plus a **band** — the frame
 mechanism's extension for a background: `FrameSpec.BandBackground`/`BandAccent`, stamped
@@ -279,21 +290,28 @@ paints its bar at the uniform depth-X position (the pre-existing `DrawFrameBars`
 simplification, same as a quote inside a list item) — it lands on the container's accent
 bar instead of the container's content edge.
 
-**Footnote rendering** (model decisions beyond the console, 2026-12-06 — the console has
-no dedicated footnote handling, only Pink1 styles): a reference renders the bracketed id
-`[id]` as a superscript run — the caret is stripped from the source notation (the console's
-`MarkdownFootnoteWriter` keeps the `[^id]` text; both the caret-free notation and the
-superscript paint are this renderer's — a reference is a marker, not body text). A
-definition renders as a block: a short rule above it (the GitHub-style footnote separator:
-width capped by `MarkdownStyle.FootnoteRuleWidth`, default 250 pt, clamped by the sink to
-the available content area; thickness `MarkdownStyle.FootnoteRuleThickness`, default 1.5 pt —
-thinner than the blockquote bar; the horizontal-rule op carries the cap, 0 = full width),
-then the `[id]:` marker (caret stripped, like the reference) and the raw content in
-`MarkdownStyle.FootnoteColor` (console Pink1 → light-theme violet). The definition sets the pending block separation itself, because the
-tokenizer's newlines around definitions are not reliable separators (consecutive
-definitions have none).
+**Footnote rendering** (model decisions beyond the console — the console has no
+dedicated footnote handling, only Pink1 styles): a reference renders the bracketed id
+`[id]` as a superscript run — the caret is stripped from the source notation (the
+console's `MarkdownFootnoteWriter` keeps the `[^id]` text; both the caret-free notation
+and the superscript paint are this renderer's — a reference is a marker, not body text).
+A definition renders as a block (recipe
+`Blocks/FootnoteDefinitionBlock.cs`): a short rule above it (the GitHub-style footnote
+separator: width capped by `MarkdownStyle.FootnoteRuleWidth`, default 250 pt, clamped by
+the sink to the available content area; thickness `MarkdownStyle.FootnoteRuleThickness`,
+default 1.5 pt — thinner than the blockquote bar; the horizontal-rule op carries the cap,
+0 = full width), then the `[id]:` marker (caret stripped, like the reference) on a
+marker-gutter frame — the list-item frame shape — the marker painted in the definition's
+color via `FrameSpec.MarkerColor`, and the content in `MarkdownStyle.FootnoteColor`
+(console Pink1 → light-theme violet). The definition's content is a real markdown
+sub-document — paragraphs, lists and inline markup parse normally — and the definition's
+color cascades through the whole sub-document via the context's content color (the way a
+container's color cascades in HTML); links keep the link color. The definition sets the
+pending block separation itself, because consecutive definitions
+arrive without separator whitespace between them (the content reader hands the next
+definition line to the parent).
 
-**Indented code rendering** (model decisions beyond the console — 2026-12-06): the block
+**Indented code rendering** (model decisions beyond the console): the block
 renders as a pre block — monospace runs in the body color on a light gray band
 (`MarkdownStyle.CodeBlockBackground`, GitHub's code tint #F6F8FA; the band's accent falls
 back to the background, so the box has no edge bar) with the content inset 8 pt. No bar
@@ -307,7 +325,7 @@ outside the frame, so the band covers exactly the code lines. Pre semantics: the
 preserves the leading spaces of monospace runs — the line-start strip applies to
 proportional text only, because in code a leading space is content.
 
-**Fenced code rendering** (model decisions beyond the console, 2026-12-07): a fence
+**Fenced code rendering** (model decisions beyond the console): a fence
 renders as a header strip + banded pre block. The strip is a fixed 28 pt line above
 the band in `MarkdownStyle.CodeBlockHeaderBackground` (a step darker than the
 `#F6F8FA` band) with a vector copy icon right-aligned — every fenced block gets one,
@@ -319,22 +337,19 @@ context — the indented-code path. The strip carries the fence's language as it
 label — the **raw fence string** (```PY stays 'PY', ```js stays 'js'), read from
 `ICodeBlockMetadata.Language`, so an unknown language carries its raw string too
 and an empty fence carries none — drawn left-aligned at the code's inset and
-vertically centered in the strip (Colin's decision, 2026-12-07: the label belongs
-inside the strip; the earlier quiet first line inside the band read as floating
-below it).
+vertically centered in the strip (the label belongs inside the strip).
 Highlighting is four roles — keyword `#0000FF`, string `#A31515`, comment `#008000`,
 number `#098658` (`CodePalette.Default`, GitHub/VS-light taste; the console's ANSI
 colors are the artifact this rejects) — identifiers/operators/punctuation stay neutral:
 color carries meaning, grammar gets none. The strip travels as its own output kind —
-the `WriteCodeHeader` op (the second genuinely new op after `WriteIcon`) — stamped as
-`LayoutLine.CodeHeader` (background, height, icon rect, label + label X); the view
-hit-tests clicks against the stamped icon rect and copies the code text of the band
+the `WriteCodeHeader` op — stamped as `LayoutLine.CodeHeader` (background, height, icon
+rect, label + label X); the view hit-tests clicks against the stamped icon rect and
+copies the code text of the band
 run below it (source lines joined, a wrap continuation joins without a newline;
 `Clipboard.SetTextAsync`, failures silent — a click mid-stream copies what has
-rendered so far). Verified live 2026-12-07 (the copy click exposed and fixed a
-leading-newline bug in the collector).
+rendered so far).
 
-**Code views & the style API** (2026-12-07): 17 public standalone views
+**Code views & the style API**: 17 public standalone views
 (`CSharpView` … `YamlView`, under `Views/Code/<Lang>/`) render one language's source
 on the same core with **no frame** — `CodeViewBase` adds a bindable `Stream` (the source
 of truth: the parse consumes the stream token by token, so a chunked pump renders live),
@@ -354,8 +369,8 @@ streaming content goes through `Stream`.
 HTML's helper is the exception that drives the nested `<style>`/`<script>` sub-parse
 with the nested language's own mapping and registry style.
 
-**Table rendering** (the first **region-family** block, 2026-12-07 — the console's
-`MarkdownTableWriter` live region translated to a canvas): a table renders as a real table —
+**Table rendering** (the **region-family** block — the console's `MarkdownTableWriter`
+live region translated to a canvas): a table renders as a real table —
 1px grid, bold header row on a tinted background, zebra striping, per-column alignment — and
 **grows while it streams**: every drain batch re-lays the whole table out from its origin
 (`TableLayoutEngine`, run by the sink's `Flush`) and the renderer repaints it. The region is
@@ -380,17 +395,15 @@ zero-based index (ToHtml's `tr:nth-child(even)` within the tbody). Style: `Markd
 constant and the grid is border-collapse — neighbours share one hairline. Links inside cells
 are clickable and underlined like body links (`HitTestLink` walks the cell segments with the
 renderer's coordinate math). The recipe (`Blocks/TableBlock.cs`) stamps one new op kind —
-`TableEvent` (`Open`/`Row`/`Cell`/`Alignments`/`Close`, the third new op after `WriteIcon`
-and `WriteCodeHeader`) — around the sub-parse, and the cell content rides the existing
-`Write`/`WriteIcon` ops that the sink routes into the open region's current cell: zero
+`TableEvent` (`Open`/`Row`/`Cell`/`Alignments`/`Close`) — around the sub-parse, and the
+cell content rides the existing `Write`/`WriteIcon` ops that the sink routes into the
+open region's current cell: zero
 duplicated inline logic. Layout is re-measured once per drain batch (the flush), not per op.
 Known limitations: a marker frame with a table as its item's first content stamps the marker
-on the line after the region (exotic; documented, not solved), and a table **inside a
-blockquote** is split per line by the tokenizer (one `Table` token per quoted line — the
-same artifact lists had before 10.0.0-local.2), so each line becomes its own region with
-the quote's bar/indent; a lone alignment line renders as an empty, height-0 region.
+on the line after the region (exotic; documented, not solved), and a lone alignment line
+renders as an empty, height-0 region.
 
-**Link rendering** (model decisions beyond the console, 2026-12-06 — the console's
+**Link rendering** (model decisions beyond the console — the console's
 `MarkdownLinkWriter` emits Spectre OSC 8 hyperlinks, a terminal capability a canvas does
 not have): a `Link` token is self-contained — `LinkMetadata.Url` plus the display `Text`,
 and the label is **not re-parsed** (inline markup inside it stays literal; an autolink's
@@ -400,17 +413,16 @@ underline, and carries the URL on the segment (`TextSegment.Href`, stamped on ev
 wrapped fragment): the renderer paints **one continuous underline per run of consecutive
 link segments** — the fragments' stamped widths include the words' trailing spaces, so
 the spaces inside a link stay underlined instead of breaking the line into per-word
-dashes — stopping at the last fragment's glyphs (a model decision, 2026-12-07: the
-earlier per-segment paint left a gap at every space; the user rejected it). An icon
-segment breaks the run and is never underlined. The view hit-tests pointer clicks
+dashes — stopping at the last fragment's glyphs. An icon segment breaks the run and is
+never underlined. The view hit-tests pointer clicks
 against the link segments — a click (press/release within a few DIPs; a drag is a
 scroll) raises the public `LinkClicked` event and opens the URI via
 `Launcher.OpenAsync` (failures silent).
 The `PointerGestureRecognizer` never captures, so the parent ScrollView keeps scrolling.
 Reference-style links (`[text][ref]`) are not resolved by the tokenizer (plain `Text`).
 
-**Image rendering** (model decision beyond the console, 2026-12-07 brainstorm — there is no
-image-loading phase): the `Image` token renders as a **clickable link fallback** — "I see a
+**Image rendering** (model decision beyond the console — there is no image-loading
+phase): the `Image` token renders as a **clickable link fallback** — "I see a
 picture here, here is the door to it": a **drawn picture-icon marker** plus the label, in
 the link style. The marker is the renderer's own vector geometry (a framed picture —
 `InlineIconKind.Picture`, painted by `MarkdownRenderer.DrawInlineIcon`), not a text glyph:
@@ -418,16 +430,12 @@ it renders identically under every body font and is never underlined. Its palett
 constants in the renderer (brown frame #8B5E3C, blue sky #87CEEB, green mountains #4E8F3A,
 golden sun #FFC93C — the emoji's semantics; decoration is not styled text, so no
 `MarkdownStyle` property), and the icon sits 2 px below the line-box center (centered on
-the box it reads high against the text — Colin, 2026-12-07).
-It travels as its own output kind — the `WriteIcon` op (the first genuinely new op since the
-core's creation: `SharedCoreOp.cs`, `ISharedCoreWriter`, the queue, the sink's `WriteIcon`
-and the view's `Apply`) — stamped as an icon `TextSegment` whose width is the icon square
-(the body text size, scaled with the line) plus one measured space of gap; the icon wraps
-like a word. (Marker history: a font-safe `[image] ` text, then a 🖼️ emoji glyph, then the
-drawn icon — Colin's choices, 2026-12-07; the emoji showed the font-dependency and
-underline problems the drawn icon removes.) The label falls back alt (`Text`) → title
-(`Title`) → URL; the URL rides the icon segment and every wrapped label fragment
-(`TextSegment.Href`) so a click opens it exactly like a link (`LinkClicked` →
+the box it reads high against the text). It travels as its own output kind — the
+`WriteIcon` op — stamped as an icon `TextSegment` whose width is the icon square (the
+body text size, scaled with the line) plus one measured space of gap; the icon wraps
+like a word. The label falls back alt (`Text`) → title (`Title`) → URL; the URL rides
+the icon segment and every wrapped label fragment (`TextSegment.Href`) so a click opens
+it exactly like a link (`LinkClicked` →
 `Launcher.OpenAsync`, failures silent — including the opaque data-URI/local-path URLs). No
 new `MarkdownStyle` property (a fixed default; public API is forever), no fetch, no repaint.
 Real image support (pixel fetch + repaint) is deferred to the future region-family block;
@@ -438,22 +446,23 @@ A document token dump is available from the probe project
 `C:\Users\colin\.alta\scratchpad\ntokenizers-probe`
 (`dotnet run -- <doc.md>` → `%TEMP\ntokenizers_stream_dump.txt`).
 
-### Block recipes (block-recipe architecture, step 1 extracted 2026-12-05 with the quote)
+### Block recipes (block-recipe architecture)
 
 Each heavy block family gets exactly one file under `Internal/SharedCore/Blocks/`. A
 recipe owns three things:
 
 1. **Sub-document dispatch** — the metadata check, the child `SharedCoreContext`
    (`context.CreateChild(frameSpec)`), the `ParseInlinesAsync` recursion, and the
-   parent's pending-break rule where the tokenizer drops the block's final newlines
-   (`context.RequestBlockSeparation()`).
+   block's pending block separation (`context.RequestBlockSeparation()` — a layout
+   policy: separator whitespace is ignored, so every recipe synthesizes its own
+   separation).
 2. **Frame declaration** — the `FrameSpec` (prefix width, bar level, optional marker
-   text) computed from `MarkdownStyle`. The core carries the spec, never the block's
-   geometry knowledge.
+   text + marker color) computed from `MarkdownStyle`. The core carries the spec, never
+   the block's geometry knowledge.
 3. **Commit semantics** — for a frame-family block: finish the line, pop the frame,
    expressed generically through `Commit()` on the child context.
 
-Recipes so far: `QuoteBlock` (bar frame), `ListBlock` (marker gutter — the fixed cell
+Recipes: `QuoteBlock` (bar frame), `ListBlock` (marker gutter — the fixed cell
 and its gap are measured at the sink, because only the layout pass knows the font metrics;
 no bar level), `HeadingBlock` (a frame that carries only a text scale — no prefix, no
 bar: the console's bigger heading text, ratios in `MarkdownStyle`),
@@ -461,12 +470,14 @@ bar: the console's bigger heading text, ratios in `MarkdownStyle`),
 `MarkdownStyle.CustomContainerPalettes`; no bar level), `IndentedCodeBlock` (a banded
 frame — the gray code background + 8 pt inset, no bar — plus the preformatted content
 state on the context), `CodeBlock` (the indented-code band plus the header-strip op,
-the strip's label and the 17-arm metadata dispatch with the generic fallback) and
-`TableBlock` (the first region-family recipe — no frame: it stamps `TableEvent` lifecycle
+the strip's label and the 17-arm metadata dispatch with the generic fallback),
+`TableBlock` (the region-family recipe — no frame: it stamps `TableEvent` lifecycle
 ops around the sub-parse; the geometry lives in the sink's region slot and
-`TableLayoutEngine`).
+`TableLayoutEngine`) and `FootnoteDefinitionBlock` (a marker-gutter frame for the
+`[id]:` marker in the definition's color, plus the definition's content-color cascade
+through the sub-document).
 Model decision beyond
-the console (2026-12-05): every heading level renders bold, and the console's `FinalizeHeading`
+the console: every heading level renders bold, and the console's `FinalizeHeading`
 separator line (`=`/`-`) and its level-1 `"** "` text decoration are deliberately not
 ported — the size scale plus the bold weight carry the heading. Heading lines also declare
 a small bottom margin (`FrameSpec.BottomMargin`, 6 pt): a scaled line box otherwise leaves
@@ -477,20 +488,20 @@ wrap test, the stamped width and the cursor must agree or words overlap.
 A heading is the one block whose plain-`Text` style depends on state (heading vs body):
 the context carries that heading state (set by the recipe, console: `InitializeHeading`)
 and resolves it in its Text case — the console does the same via `StyleForContent`.
-The list recipe also owns the console's nested-list continuation: its item contexts are
-created with `continuations: true`, so the pending separation defers across the separation
-whitespace, and a nested `ListStart` after the item's own closed paragraph ends the item's
-line (`ContinueLine()`) instead of emitting the blank line. `ListStart` is not dispatched —
-its console behavior is that continuation state, which the item wrapper owns.
+The list recipe also owns the console's nested-list continuation: the item wrapper
+tracks the item's own closed paragraph, and a nested `ListStart` after it ends the item's
+line (`ContinueLine()`) instead of emitting the blank line — the separation whitespace
+in between never fires the pending break. `ListStart` is not dispatched — its console
+behavior is that continuation state, which the item wrapper owns.
 
 `SharedCoreContext` keeps a one-line delegation in its switch
 (`case MarkdownTokenType.Blockquote: await QuoteBlock.WriteAsync(this, token);`).
 
 **Two block families** (the console model):
 
-- *Frame family* (quote, list item, code block) — owns a left-side `FrameSpec`; the
-  context pushes it on open and pops it on commit.
-- *Region family* (table — built 2026-12-07) — owns an exclusive output region with an
+- *Frame family* (quote, list item, footnote definition, code block) — owns a left-side
+  `FrameSpec`; the context pushes it on open and pops it on commit.
+- *Region family* (table) — owns an exclusive output region with an
   internal sub-layout and repaint. The sink carries at most **one open region** (the
   region slot): the region line is born like any line, the accumulated cell runs are
   re-laid by the layout engine once per drain batch (`Flush`), and the stamped result
@@ -517,9 +528,6 @@ repo with a temporary probe in the view (per line: Y / bar depth / ContentX / fi
 → `%TEMP\ntokenizers_golden.txt`), and take a maui-devflow screenshot. After the
 refactor, re-run and require a byte-identical dump plus a visually identical screenshot.
 
-Each extraction is verified against its own golden dump. Tables (the region family)
-landed 2026-12-07; no block family remains unchecked.
-
 Adding a new block:
 
 1. Dispatch its token in `SharedCoreContext.WriteTokenAsync` as a one-line delegation to
@@ -527,7 +535,7 @@ Adding a new block:
    `ParseInlinesAsync` into a child context created with `CreateChild`.
 2. If it has left-side decoration (bar, marker, gutter): the recipe declares a
    `FrameSpec` — no core change needed. Only a genuinely new output *kind* (e.g. the
-   future region op) adds to `SharedCoreOp.cs`, `SharedCoreSink.cs` and
+   table's `TableEvent`) adds to `SharedCoreOp.cs`, `SharedCoreSink.cs` and
    `CoreViewBase.Apply`.
 3. Match the console reference's behavior, then verify with the golden-dump workflow.
 
