@@ -117,13 +117,20 @@
                                          Padding="24,24,24,8"
                                          Spacing="16">
 
-                        <!-- Completed bubbles (user and assistant), oldest first -->
-                        <BindableLayout.ItemsSource>
-                            <Binding Path="Bubbles" />
-                        </BindableLayout.ItemsSource>
-                        <!-- The item templates live in Page.Resources: a DataTemplate's
-                             root cannot bind IsVisible, so the page's BubbleTemplateSelector
-                             picks per item kind (user / assistant / error). -->
+                        <!-- Completed bubbles (user and assistant), oldest first.
+                             BindableLayout owns its layout's children exclusively —
+                             it replaces or clears them by item index — so the bubbles
+                             live in a dedicated container and the typing/streaming
+                             bubbles below are static siblings outside it. The item
+                             templates live in Page.Resources: a DataTemplate's
+                             root cannot bind IsVisible, so the page's
+                             BubbleTemplateSelector picks per item kind
+                             (user / assistant / error). -->
+                        <VerticalStackLayout x:Name="BubbleStack" Spacing="16">
+                            <BindableLayout.ItemsSource>
+                                <Binding Path="Bubbles" />
+                            </BindableLayout.ItemsSource>
+                        </VerticalStackLayout>
 
                         <!-- Typing indicator: the page shows it while the view model
                              streams and no source stream has landed yet; the

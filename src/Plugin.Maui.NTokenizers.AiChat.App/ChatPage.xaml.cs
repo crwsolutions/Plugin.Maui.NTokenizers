@@ -42,15 +42,26 @@ public partial class ChatPage : ContentPage
         // Every bubble's MarkdownView: the control has no content-width measurement
         // (a GraphicsView measures 0 wide), so the page gives each one the demo's
         // fixed 80 % bubble width, and clamps it to its content height (see
-        // HeightBuffer). One hook covers every templated bubble; the dedicated
-        // streaming bubble is wired in its own line below.
+        // HeightBuffer). The hook covers every generated (templated) bubble; the
+        // dedicated streaming bubble is a static sibling that predates the hook,
+        // so it is wired explicitly below.
         ChatStack.DescendantAdded += OnDescendantAdded;
-        StreamingMarkdown.WidthRequest = BubbleWidth;
+        // The streaming bubble's width comes from the page's first measured size,
+        // not from the constructor: the page has no width yet there, so BubbleWidth
+        // would still be the pre-layout fallback and the streaming view would render
+        // narrower than every completed (history) bubble. The subscription also
+        // keeps it in step if the window is resized.
+        SizeChanged += (_, _) => StreamingMarkdown.WidthRequest = BubbleWidth;
+        StreamingMarkdown.ContentHeightChanged += () =>
+            StreamingHost.HeightRequest = Math.Max(1, StreamingMarkdown.ContentHeight + HeightBuffer);
 
         // DataTemplates have no binding context of their own, so the bubble's root
         // cannot bind IsVisible — the page wires the template selector instead.
+        // The selector belongs to the bubbles' dedicated container: BindableLayout
+        // owns its layout's children exclusively, so the static typing/streaming
+        // bubbles must not share it with the item collection.
         BindableLayout.SetItemTemplateSelector(
-            ChatStack,
+            BubbleStack,
             new BubbleTemplateSelector
             {
                 UserTemplate = (DataTemplate)Resources["UserBubbleTemplate"],
@@ -150,7 +161,7 @@ public partial class ChatPage : ContentPage
 
     // The typing indicator shows while the view model streams and no source stream
     // has landed yet; the streaming bubble (bound to the stream) takes its place
-    // the moment the response headers arrive. The pulse runs with the indicator.
+    // the moment the model's first word lands. The pulse runs with the indicator.
     private void UpdateStreamingChrome(ChatPageViewModel vm)
     {
         TypingBubble.IsVisible = vm.IsStreaming && vm.StreamingSource is null;
