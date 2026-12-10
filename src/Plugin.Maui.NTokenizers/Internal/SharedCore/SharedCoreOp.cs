@@ -89,7 +89,12 @@ internal enum SharedCoreOp
 /// The accent color of the band's left-edge bar. Defaults to <see cref="BandBackground"/>
 /// when null; meaningful only when a band background is declared.
 /// </param>
-internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel, string? Marker = null, float? LineScale = null, float BottomMargin = 0f, Color? BandBackground = null, Color? BandAccent = null);
+/// <param name="MarkerColor">
+/// The paint color of the marker text (marker frames only). Null (the default): the body
+/// text color. A recipe declares it when the surrounding block paints its content in a
+/// single inherited color (the context's content color), so the marker cascades with it.
+/// </param>
+internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel, string? Marker = null, float? LineScale = null, float BottomMargin = 0f, Color? BandBackground = null, Color? BandAccent = null, Color? MarkerColor = null);
 
 /// <summary>
 /// The lifecycle events of a table region (<see cref="SharedCoreOp.TableEvent"/>): the

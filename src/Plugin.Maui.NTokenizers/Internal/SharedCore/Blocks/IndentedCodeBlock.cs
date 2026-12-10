@@ -27,12 +27,13 @@ internal static class IndentedCodeBlock
 
     /// <summary>
     /// Writes the indented code block: the content streams through a child context that
-    /// declares preformatted (monospace) content on the banded frame. The parent sets its
-    /// pending block separation first, so the element that follows the block gets the
-    /// uniform blank-line separation even where the tokenizer drops the newlines (the
-    /// block ends at a non-indented line or at end of stream; deterministic, console
-    /// model). The separation blank lines are emitted at the parent — outside the frame —
-    /// so the band covers exactly the code lines.
+    /// declares preformatted (monospace) content on the banded frame. The block's last
+    /// line ending is separation, not content (the contract moved it out of the content
+    /// token), and the parent sets its pending block separation — the renderer
+    /// synthesizes it (separator whitespace is ignored, the box rule), so the element
+    /// that follows the block gets the uniform blank-line separation deterministically.
+    /// The separation blank lines are emitted at the parent — outside the frame — so the
+    /// band covers exactly the code lines.
     /// </summary>
     internal static async Task WriteAsync(SharedCoreContext context, MarkdownToken token)
     {

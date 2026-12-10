@@ -26,9 +26,9 @@ internal static class ListBlock
     /// Writes one list item: the marker text becomes the item's frame, and the item's
     /// content streams through the child context that owns it. A list that follows the
     /// item's own paragraph is a continuation of the item, not a sibling block
-    /// (console: <c>_awaitingNestedList</c>): the separation whitespace after the
-    /// paragraph defers (the context's continuation policy), and the nested list's start
-    /// ends the item's line instead of emitting the blank line.
+    /// (console: <c>_awaitingNestedList</c>): the pending separation defers across the
+    /// separator whitespace (the context ignores separator whitespace everywhere), and
+    /// the nested list's start ends the item's line instead of emitting the blank line.
     /// </summary>
     internal static async Task WriteItemAsync(SharedCoreContext context, MarkdownToken token, bool ordered)
     {
@@ -43,7 +43,7 @@ internal static class ListBlock
             return;
         }
 
-        var child = context.CreateChild(DeclareFrame(marker), continuations: true);
+        var child = context.CreateChild(DeclareFrame(marker, context.ContentColor));
         var itemParagraphClosed = false;
 
         await markerMeta.ParseInlinesAsync(async sub =>
@@ -73,8 +73,9 @@ internal static class ListBlock
     /// <summary>
     /// A completed list sets the receiving context's pending block separation, so the
     /// element that follows the list gets the uniform blank-line separation (console:
-    /// ListEnd sets the pending block break). The items already ended their lines on
-    /// their commit; the frame stack is already balanced.
+    /// ListEnd sets the pending block break; the stream carries no separator after
+    /// ListEnd — the blank line that ends the list surfaces before it). The items
+    /// already ended their lines on their commit; the frame stack is already balanced.
     /// </summary>
     internal static void WriteListEnd(SharedCoreContext context) => context.RequestBlockSeparation();
 
@@ -105,10 +106,13 @@ internal static class ListBlock
     /// the widest marker below 100 — or the marker's own width when wider) plus a minimum
     /// gap to the content (the sink measures both; only the layout pass knows the font
     /// metrics), so every item's content starts at the same column whatever its marker
-    /// (bullet, '1.', '22)'). Beyond two digits the text shifts by design.
+    /// (bullet, '1.', '22)'). Beyond two digits the text shifts by design. The marker
+    /// takes the context's inherited content color, so a list inside a block that paints
+    /// its content in one color cascades the marker with it.
     /// </summary>
-    private static FrameSpec DeclareFrame(string marker) => new(
+    private static FrameSpec DeclareFrame(string marker, Microsoft.Maui.Graphics.Color? markerColor) => new(
         Width: 0,
         ContributesBarLevel: false,
-        Marker: marker);
+        Marker: marker,
+        MarkerColor: markerColor);
 }

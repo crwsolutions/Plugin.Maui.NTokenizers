@@ -408,7 +408,7 @@ internal sealed class SharedCoreSink
                     Width = f.CellWidth,
                     FontStyle = markerStyle,
                     Weight = markerWeight,
-                    Color = markerColor,
+                    Color = f.Spec.MarkerColor ?? markerColor,
                     Monospace = false,
                     Decoration = SharedCoreDecoration.None,
                 });

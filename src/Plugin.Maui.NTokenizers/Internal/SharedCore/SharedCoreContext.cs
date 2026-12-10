@@ -18,10 +18,12 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 /// Line-break policy (the console's): every block ends its content with
 /// exactly one line break (<see cref="ISharedCoreWriter.FinishLine"/>), and a block that
 /// follows a closed paragraph is preceded by exactly one blank line (the pending block
-/// break). The '\n' Text tokens that separate blocks are block separation, not content:
-/// they are consumed, never written. Where the tokenizer drops a block's final newline
-/// (it does at a blockquote's true end), the uniform separation still holds — the blank
-/// line comes from the pending break, deterministically.
+/// break). Since the tokenizer's block-separator whitespace contract (NTokenizers
+/// 10.0.0-local.6), every input line ending reaches the stream exactly once as a
+/// whitespace-only Text token — but a box renderer does not write separators: it ignores
+/// them everywhere (the contract's single consumer rule) and synthesizes the uniform
+/// separation itself, so the blank line comes from the pending break, deterministically,
+/// whatever the stream carried.
 ///
 /// Currently handled: paragraphs, blockquotes, lists, headings, custom containers, the
 /// inline decorations, inline code, links, the image link-fallback, raw HTML tags,
@@ -40,16 +42,11 @@ internal sealed class SharedCoreContext
     // only carries the spec, never block-specific branching.
     private readonly FrameSpec? frame;
 
-    // True on the root context only: the document's own separator whitespace never
-    // triggers the pending break (see WriteTokenAsync).
-    private readonly bool isRoot;
-
-    // True when the recipe declares that a following block may continue this context's
-    // content (console: the list item's nested-list continuation): the pending block
-    // separation then defers across the separation whitespace, so it resolves at the
-    // next content token — as a continuation the recipe ends the line for, or as the
-    // normal blank-line separation.
-    private readonly bool continuations;
+    // The color every run this context writes inherits (set by the recipe on the child
+    // context it just created; inherited by the children it creates in turn): a block
+    // whose content is painted in one color throughout — its sub-document cascades, the
+    // way a container's CSS color cascades in HTML. Null: the per-token styles decide.
+    private Color? contentColor;
 
     // Per-level paragraph / separation state (console: _inParagraph / _pendingBlockBreak).
     private bool inParagraph;
@@ -75,16 +72,25 @@ internal sealed class SharedCoreContext
     internal void InitializePreformatted() => preformatted = true;
 
     /// <summary>
+    /// Declares the color every run this context writes inherits (the recipe calls it on
+    /// the child context it just created): the block paints its whole sub-document in one
+    /// color, and the children this context creates in turn inherit it — the cascade a
+    /// container's color gives its content in HTML.
+    /// </summary>
+    internal void InitializeContentColor(Color color) => contentColor = color;
+
+    /// <summary>The color this context's runs inherit, for recipes that create a context directly (null = none).</summary>
+    internal Color? ContentColor => contentColor;
+
+    /// <summary>
     /// Creates a context; a context with a declared frame pushes it on open
     /// (console: the MarkdownBlockContext constructor pushes the block's left-side frame).
     /// </summary>
-    internal SharedCoreContext(ISharedCoreWriter writer, MarkdownStyle style, FrameSpec? frame = null, bool isRoot = false, bool continuations = false)
+    internal SharedCoreContext(ISharedCoreWriter writer, MarkdownStyle style, FrameSpec? frame = null)
     {
         this.writer = writer;
         this.style = style;
         this.frame = frame;
-        this.isRoot = isRoot;
-        this.continuations = continuations;
 
         if (frame is not null)
         {
@@ -116,18 +122,18 @@ internal sealed class SharedCoreContext
     /// <summary>
     /// Sets this context's pending block separation, so the next block written here (or,
     /// when this is a sub-document's context, the element that follows it in the parent)
-    /// is preceded by exactly one blank line. Recipes call this where the tokenizer's
-    /// separator newlines cannot be relied on (console model: deterministic separation).
+    /// is preceded by exactly one blank line. The separation is the renderer's layout
+    /// policy, not stream data: separator whitespace is ignored everywhere (see
+    /// WriteTokenAsync), so every recipe sets the separation itself — deterministic,
+    /// whatever line endings the stream carried (console model).
     /// </summary>
     internal void RequestBlockSeparation() => pendingBlockBreak = true;
 
     /// <summary>
     /// Creates the child context of a sub-document block: same writer and style, the
-    /// frame the recipe declares, never the root. <paramref name="continuations"/> declares
-    /// that a following block may continue this child's content (the recipe owns that
-    /// resolution — see <see cref="ContinueLine"/>).
+    /// frame the recipe declares, and this context's inherited content color.
     /// </summary>
-    internal SharedCoreContext CreateChild(FrameSpec frame, bool continuations = false) => new(writer, style, frame, continuations: continuations);
+    internal SharedCoreContext CreateChild(FrameSpec frame) => new(writer, style, frame) { contentColor = contentColor };
 
     /// <summary>
     /// Resolves the pending block separation as a continuation: the separation is consumed
@@ -170,27 +176,18 @@ internal sealed class SharedCoreContext
 
         // Write the block separation that follows a closed paragraph, before the next
         // token. It is intentionally omitted when the paragraph is the last token: the
-        // break is dropped by Commit at end of content. At the root the separator's own
-        // whitespace tokens never trigger it (console root writer: the separation is
-        // emitted before the next element, never by the separator itself) — without
-        // this, the document's trailing newline would emit a blank line at the end.
-        if (pendingBlockBreak)
+        // break is dropped by Commit at end of content. A separator whitespace token
+        // never fires it — in any context (the contract's single consumer rule for a box
+        // renderer: whitespace-only Text between block tokens is separation, and the box
+        // layout ignores it): the break waits for the next content token, or is dropped
+        // at Commit. Firing on a separator would paint a blank line inside the current
+        // frame wherever a container's sub-document ends with the line ending of its
+        // last line — and at the root, the document's trailing newline would emit a
+        // blank line at the end.
+        if (pendingBlockBreak && !(token.TokenType == MarkdownTokenType.Text && string.IsNullOrWhiteSpace(token.Value)))
         {
-            var rootSeparatorWhitespace = isRoot &&
-                token.TokenType == MarkdownTokenType.Text &&
-                !inParagraph &&
-                string.IsNullOrWhiteSpace(token.Value);
-            // A continuable context defers its pending separation across the separation
-            // whitespace: the whitespace carries no content, and the separation must not
-            // emit here — the next content token resolves it (console: deferToNestedList).
-            var deferredContinuationWhitespace = continuations &&
-                token.TokenType == MarkdownTokenType.Text &&
-                string.IsNullOrWhiteSpace(token.Value);
-            if (!rootSeparatorWhitespace && !deferredContinuationWhitespace)
-            {
-                pendingBlockBreak = false;
-                writer.BlankLine();
-            }
+            pendingBlockBreak = false;
+            writer.BlankLine();
         }
 
         switch (token.TokenType)
@@ -225,6 +222,13 @@ internal sealed class SharedCoreContext
                 var (fontStyle, weight, color) = headingActive
                     ? (headingFontStyle, headingWeight, headingColor)
                     : style.GetStyle(MarkdownTokenType.Text);
+                // The heading's own color wins; otherwise the inherited content color
+                // (the recipe's cascade) paints the run.
+                if (!headingActive && contentColor is { } inherited)
+                {
+                    color = inherited;
+                }
+
                 writer.Write(token.Value, fontStyle, weight, color, monospace: preformatted);
                 break;
 
@@ -250,7 +254,7 @@ internal sealed class SharedCoreContext
                 }
 
                 var (inlineStyle, inlineWeight, inlineColor) = style.GetStyle(token.TokenType);
-                writer.Write(token.Value, inlineStyle, inlineWeight, inlineColor, monospace: false, decoration: style.GetDecoration(token.TokenType));
+                writer.Write(token.Value, inlineStyle, inlineWeight, contentColor ?? inlineColor, monospace: false, decoration: style.GetDecoration(token.TokenType));
                 break;
 
             case MarkdownTokenType.Emoji:
@@ -268,7 +272,7 @@ internal sealed class SharedCoreContext
                     ? emoji
                     : $":{token.Value}:";
                 var (emojiStyle, emojiWeight, emojiColor) = style.GetStyle(MarkdownTokenType.Emoji);
-                writer.Write(emojiText, emojiStyle, emojiWeight, emojiColor, monospace: false);
+                writer.Write(emojiText, emojiStyle, emojiWeight, contentColor ?? emojiColor, monospace: false);
                 break;
 
             case MarkdownTokenType.CodeInline:
@@ -281,7 +285,7 @@ internal sealed class SharedCoreContext
                 }
 
                 var (codeStyle, codeWeight, codeColor) = style.GetStyle(MarkdownTokenType.Text);
-                writer.Write(token.Value, codeStyle, codeWeight, codeColor, monospace: true);
+                writer.Write(token.Value, codeStyle, codeWeight, contentColor ?? codeColor, monospace: true);
                 break;
 
             case MarkdownTokenType.Link:
@@ -357,24 +361,7 @@ internal sealed class SharedCoreContext
                 break;
 
             case MarkdownTokenType.FootnoteDefinition:
-                // The definition arrives as one raw token: the value is the content as
-                // written (multi-line, not re-parsed — inline markup inside stays literal).
-                // It renders as a block: a short rule above (the GitHub-style footnote
-                // separator, width capped by the style), then the '[id]:' marker (caret
-                // stripped, like the reference) and the content in the footnote color. The
-                // definition sets the separation that follows it — consecutive definitions
-                // arrive without separator whitespace between them, so the tokenizer's
-                // newlines cannot be relied on (deterministic separation, the console model).
-                if (token.Metadata is not FootnoteMetadata footnoteMeta)
-                {
-                    break;
-                }
-
-                writer.HorizontalRule((float)style.FootnoteRuleWidth);
-                var (fnStyle, fnWeight, fnColor) = style.GetStyle(MarkdownTokenType.FootnoteDefinition);
-                writer.Write($"[{footnoteMeta.Id}]: {token.Value}", fnStyle, fnWeight, fnColor, monospace: false);
-                writer.FinishLine();
-                pendingBlockBreak = true;
+                await Blocks.FootnoteDefinitionBlock.WriteAsync(this, token);
                 break;
 
             case MarkdownTokenType.HorizontalRule:

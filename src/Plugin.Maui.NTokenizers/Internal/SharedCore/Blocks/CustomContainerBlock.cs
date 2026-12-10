@@ -27,8 +27,9 @@ internal static class CustomContainerBlock
     /// child context that owns the banded frame — nested containers recurse into this
     /// recipe, so boxes nest with the document. The parent sets its pending block
     /// separation first, so the element that follows the container gets the uniform
-    /// blank-line separation (deterministic, console model). An empty container writes
-    /// no line and paints no box.
+    /// blank-line separation — synthesized by the renderer (separator whitespace is
+    /// ignored, the box rule), deterministically (console model). An empty container
+    /// writes no line and paints no box.
     /// </summary>
     internal static async Task WriteAsync(SharedCoreContext context, MarkdownToken token)
     {

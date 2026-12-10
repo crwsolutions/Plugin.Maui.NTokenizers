@@ -32,11 +32,12 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore.Blocks;
 ///
 /// <para>
 /// Around the content the recipe stamps the block's chrome: a pending block separation
-/// (the fences consume their own separator newlines — deterministic, console model) and
-/// the <c>WriteCodeHeader</c> strip above the band (the language label and the copy
-/// button; emitted <b>before</b> the band frame so the band's box starts at the first
-/// content line). The band itself is the indented-code frame declaration — same gray
-/// background, same inset, no bar.
+/// (the renderer synthesizes it — the separator whitespace the stream carries after the
+/// fence is ignored, the box rule; deterministic, console model) and the
+/// <c>WriteCodeHeader</c> strip above the band (the language label and the copy button;
+/// emitted <b>before</b> the band frame so the band's box starts at the first content
+/// line). The band itself is the indented-code frame declaration — same gray background,
+/// same inset, no bar.
 /// </para>
 /// </summary>
 internal static class CodeBlock
@@ -62,10 +63,11 @@ internal static class CodeBlock
         // an empty fence carries none (empty label = the strip shows only the icon).
         var label = (metadata as ICodeBlockMetadata)?.Language ?? string.Empty;
 
-        // The fences consume their own separator newlines: the block sets the separation
-        // itself, like indented code (deterministic, console model). The blank lines are
-        // emitted at the parent — outside the frame — so the band covers exactly the
-        // code's lines.
+        // The renderer synthesizes the separation (the fence's line ending arrives in
+        // the stream as separator whitespace, which the box layout ignores): the block
+        // sets it itself, like indented code (deterministic, console model). The blank
+        // lines are emitted at the parent — outside the frame — so the band covers
+        // exactly the code's lines.
         context.RequestBlockSeparation();
 
         // The header strip goes on before the band frame is pushed, so the band's box

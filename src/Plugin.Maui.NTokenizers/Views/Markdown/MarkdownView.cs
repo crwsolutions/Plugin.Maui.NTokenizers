@@ -410,7 +410,7 @@ public class MarkdownView : CoreViewBase
         SetValue(IsStreamingProperty, true);
         // The root context dispatches the root-level tokens; block sub-documents
         // recurse into child contexts (the frame stack is per-parse, never shared).
-        var root = new SharedCoreContext(Queue, Style, isRoot: true);
+        var root = new SharedCoreContext(Queue, Style);
         _ = Task.Run(() =>
         {
             var tokenizer = MarkdownTokenizer.Create();

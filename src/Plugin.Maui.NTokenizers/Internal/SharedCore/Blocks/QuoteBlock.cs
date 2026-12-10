@@ -17,8 +17,9 @@ internal static class QuoteBlock
     /// Writes the blockquote sub-document: the quoted content streams through a child
     /// context that owns the quote frame; nested quotes recurse into the same recipe, so
     /// frames nest with the document. The parent sets its pending block separation first,
-    /// so the element that follows the quote gets the uniform blank-line separation even
-    /// where the tokenizer drops the quote's final newlines (deterministic, console model).
+    /// so the element that follows the quote gets the uniform blank-line separation — the
+    /// renderer synthesizes it (the separator whitespace the stream carries is ignored,
+    /// the box rule), deterministically whatever line endings landed where (console model).
     /// </summary>
     internal static async Task WriteAsync(SharedCoreContext context, MarkdownToken token)
     {

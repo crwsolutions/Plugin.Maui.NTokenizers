@@ -13,8 +13,9 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore.Blocks;
 /// sink routes into the open region's current cell — zero duplicated inline logic. All
 /// table geometry lives in the sink's region slot and the layout engine.
 ///
-/// The table consumes its own separator newlines (probe-verified: no separator token
-/// follows the table), so the recipe sets the pending block separation itself, like
+/// The table's last row ending is separation in the stream (the row grid itself stays
+/// structure), but the renderer synthesizes separation anyway — separator whitespace is
+/// ignored, the box rule — so the recipe sets the pending block separation itself, like
 /// fences and indented code. The three structural tokens (TableRow/TableCell/
 /// TableAlignments) never reach a context — the recipe consumes them inside the
 /// sub-parse; the header is simply row 0 (the tokenizer does not mark it).
@@ -32,8 +33,9 @@ internal static class TableBlock
             return;
         }
 
-        // The table consumes its own separator newlines (probe-verified): the block
-        // sets the separation itself, like fences and indented code.
+        // The renderer synthesizes the separation (the table's last row ending arrives
+        // as separator whitespace, which the box layout ignores): the block sets it
+        // itself, like fences and indented code.
         context.RequestBlockSeparation();
 
         var writer = context.Writer;
@@ -41,7 +43,13 @@ internal static class TableBlock
 
         // Cell content streams through a frameless child context: its inline dispatch
         // writes Write ops that the sink routes into the open region's current cell.
+        // It inherits the enclosing context's content color (a table inside a block that
+        // paints its content in one color cascades with it).
         var cells = new SharedCoreContext(writer, context.Style);
+        if (context.ContentColor is { } inherited)
+        {
+            cells.InitializeContentColor(inherited);
+        }
 
         await meta.ParseInlinesAsync(async sub =>
         {
