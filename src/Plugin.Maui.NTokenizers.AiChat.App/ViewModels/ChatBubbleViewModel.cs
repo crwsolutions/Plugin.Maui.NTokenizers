@@ -3,36 +3,94 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace Plugin.Maui.NTokenizers.AiChat.App.ViewModels;
 
 /// <summary>
-/// One completed bubble in the chat history — a finished user prompt or assistant
-/// answer. The streaming assistant bubble is not a view model: it is the dedicated
-/// <see cref="ChatPageViewModel.StreamingSource"/> slot in the page (the live
-/// <see cref="MarkdownView"/> bound to it), which becomes a <see cref="ChatBubbleViewModel"/>
-/// when the parse completes.
+/// One chat bubble — a user prompt or an assistant answer, in any lifecycle state.
+/// A streaming assistant reply is just another bubble: it starts <see cref="MessageStatus.Pending"/>,
+/// owns the response <see cref="Stream"/> the moment the model's first word lands (its
+/// templated <see cref="MarkdownView"/> reads it and captures the raw markdown itself),
+/// and ends <see cref="MessageStatus.Completed"/> with the captured source as its
+/// <see cref="Content"/> — or <see cref="MessageStatus.Failed"/> when the turn errored.
 /// </summary>
 public partial class ChatBubbleViewModel : ObservableObject
 {
     /// <summary>
     /// The bubble's shape, decided once at creation: a DataTemplate's root cannot be
-    /// bound (the template has no binding context of its own), so the user/assistant
-    /// and error variants are template-selector choices, not IsVisible branches.
+    /// bound (the template has no binding context of its own), so the user and
+    /// assistant variants are template-selector choices, not IsVisible branches.
     /// </summary>
     public BubbleKind Kind { get; init; }
 
-    /// <summary>The raw markdown of the turn. User prompts render as markdown too —
-    /// what the user typed is what the model saw.</summary>
+    /// <summary>The raw markdown of the turn. For the assistant it is the source the
+    /// control captured while streaming (set at completion); user prompts render as
+    /// markdown too — what the user typed is what the model saw. On a failed turn it
+    /// is the error message.</summary>
     [ObservableProperty]
     public partial string Content { get; set; } = string.Empty;
 
-    public static ChatBubbleViewModel User(string markdown) => new() { Kind = BubbleKind.User, Content = markdown };
+    /// <summary>The bubble's lifecycle state. The send gate keys on the last message
+    /// being <see cref="MessageStatus.Completed"/> or <see cref="MessageStatus.Failed"/>.</summary>
+    [ObservableProperty]
+    public partial MessageStatus Status { get; set; } = MessageStatus.Completed;
 
-    public static ChatBubbleViewModel Assistant(string markdown) => new() { Kind = BubbleKind.Assistant, Content = markdown };
+    /// <summary>The live response stream the bubble's <see cref="MarkdownView"/> reads
+    /// (assistant bubbles only): assigned once the model's first word lands, never
+    /// replaced or cleared afterwards — the control's captured source is the bubble's
+    /// content from then on.</summary>
+    [ObservableProperty]
+    public partial Stream? Stream { get; set; }
 
-    public static ChatBubbleViewModel Error(string message) => new() { Kind = BubbleKind.Error, Content = message };
+    /// <summary>True once the turn failed — drives the assistant template's error label.</summary>
+    public bool IsFailed => Status == MessageStatus.Failed;
+
+    /// <summary>True while the turn waits for the model's first word — drives the
+    /// assistant template's ellipsis placeholder.</summary>
+    public bool IsPending => Status == MessageStatus.Pending;
+
+    partial void OnStatusChanged(MessageStatus value)
+    {
+        OnPropertyChanged(nameof(IsFailed));
+        OnPropertyChanged(nameof(IsPending));
+    }
+
+    public static ChatBubbleViewModel User(string markdown) =>
+        new() { Kind = BubbleKind.User, Content = markdown, Status = MessageStatus.Completed };
+
+    public static ChatBubbleViewModel Assistant() =>
+        new() { Kind = BubbleKind.Assistant, Status = MessageStatus.Pending };
+
+    /// <summary>Seals a streamed answer: the captured markdown becomes the bubble's
+    /// content (the view keeps rendering what it streamed — the template does not
+    /// re-bind the text).</summary>
+    public void Complete(string answer)
+    {
+        Content = answer;
+        Status = MessageStatus.Completed;
+    }
+
+    /// <summary>Marks the turn failed with its error message.</summary>
+    public void Fail(string error)
+    {
+        Content = error;
+        Status = MessageStatus.Failed;
+    }
 }
 
 public enum BubbleKind
 {
     User,
     Assistant,
-    Error,
+}
+
+public enum MessageStatus
+{
+    /// <summary>Sent; waiting for the model's first word.</summary>
+    Pending,
+
+    /// <summary>The response stream is attached and the control is rendering it.</summary>
+    Streaming,
+
+    /// <summary>The parse reached end of stream; the content is the captured markdown.</summary>
+    Completed,
+
+    /// <summary>The turn errored; the content is the error message.</summary>
+    Failed,
 }

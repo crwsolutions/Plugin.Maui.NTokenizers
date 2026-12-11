@@ -26,9 +26,9 @@ public sealed class ChatService
     }
 
     /// <summary>Starts the turn and returns the answer's stream once the model's
-    /// first chunk landed (the typing indicator's cue to hand over to the streaming
-    /// bubble). A background pump writes the streamed updates into the pipe; the
-    /// stream's end is the pipe's EOF, its failure a faulted read.</summary>
+    /// first chunk landed (the cue for the caller to attach the stream to the
+    /// assistant bubble). A background pump writes the streamed updates into the
+    /// pipe; the stream's end is the pipe's EOF, its failure a faulted read.</summary>
     public async Task<Stream> StreamAsync(IReadOnlyList<ChatMessage> history, CancellationToken cancellationToken)
     {
         var pipe = new Pipe();
@@ -46,9 +46,9 @@ public sealed class ChatService
         // Task.Run would skip the delegate and complete nothing.)
         _ = Task.Run(() => PumpAsync(messages, pipe, firstChunk, cancellationToken), CancellationToken.None);
 
-        // The typing indicator stays until the model's first chunk: a dead server
-        // or a cancelled request faults the pump and releases the wait, so the
-        // error surfaces through the parse either way.
+        // The send waits for the model's first chunk: a dead server or a cancelled
+        // request faults the pump and releases the wait, so the error surfaces
+        // through the parse either way.
         await firstChunk.Task;
         return pipe.Reader.AsStream();
     }
