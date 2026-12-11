@@ -22,7 +22,7 @@ public sealed class TypeScriptView : CodeViewBase
     protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
         TypescriptTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
         {
-            Emit(token, CodeStyles.TypeScript, Queue);
+            Emit(token, CodeStyles.TypeScript, _queue);
             return Task.CompletedTask;
         });
 

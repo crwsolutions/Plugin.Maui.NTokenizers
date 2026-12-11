@@ -13,15 +13,15 @@ using SharedCoreDecoration = Plugin.Maui.NTokenizers.Internal.SharedCore.SharedC
 /// </summary>
 internal sealed class MarkdownRenderer
 {
-    private readonly MarkdownStyle style;
+    private readonly MarkdownStyle _style;
 
     /// <summary>Resolves the family string for a run (monospace flag: inline code).</summary>
-    private readonly Func<bool, string> resolveFamily;
+    private readonly Func<bool, string> _resolveFamily;
 
     public MarkdownRenderer(MarkdownStyle style, Func<bool, string> resolveFamily)
     {
-        this.style = style;
-        this.resolveFamily = resolveFamily;
+        _style = style;
+        _resolveFamily = resolveFamily;
     }
 
     /// <summary>Top padding so the first line is never clipped by the ScrollView.</summary>
@@ -56,7 +56,7 @@ internal sealed class MarkdownRenderer
             // The line's own text size: the body size times the stamped frame scale
             // (the console's bigger heading text; 1x = body). Everything below derives
             // from it — the font size, the baseline pair, the mid-line positions.
-            var textSize = (float)style.TextSize * line.Scale;
+            var textSize = (float)_style.TextSize * line.Scale;
 
             // Mixed-font runs share one baseline per line — the semantics the console
             // reference has for free. The bounding-box overload pins each run's layout-box
@@ -66,8 +66,8 @@ internal sealed class MarkdownRenderer
             // a few pixels high. Shift the monospace runs down by the baseline difference.
             // 0 when metrics are unavailable (non-Windows or a measurement failure):
             // drawing stays top-aligned, as before.
-            var bodyBaseline = DWriteTextMetrics.GetBaseline(resolveFamily(false), textSize);
-            var monoBaseline = DWriteTextMetrics.GetBaseline(resolveFamily(true), textSize);
+            var bodyBaseline = DWriteTextMetrics.GetBaseline(_resolveFamily(false), textSize);
+            var monoBaseline = DWriteTextMetrics.GetBaseline(_resolveFamily(true), textSize);
             var baselineShift = bodyBaseline > 0 && monoBaseline > 0 ? bodyBaseline - monoBaseline : 0f;
 
             // A region line (the table): the stamped table model is the line's whole
@@ -91,7 +91,7 @@ internal sealed class MarkdownRenderer
                 // rules; an uncapped rule (---) spans the full content area at the
                 // blockquote-bar thickness, as before.
                 var capped = line.RuleWidth > 0;
-                var thickness = capped ? (float)style.FootnoteRuleThickness : (float)style.BlockquoteBarWidth;
+                var thickness = capped ? (float)_style.FootnoteRuleThickness : (float)_style.BlockquoteBarWidth;
                 var ruleWidth = capped
                     ? MathF.Max(thickness * 2, line.RuleWidth)
                     : MathF.Max(1, viewWidth - ruleX);
@@ -138,7 +138,7 @@ internal sealed class MarkdownRenderer
                     break;
                 }
                 var ruleY = (prevBottom + nextTop) / 2 + TopPadding - scrollOffset - thickness / 2;
-                canvas.FillColor = style.BlockquoteBar;
+                canvas.FillColor = _style.BlockquoteBar;
                 // Straight body (inset by the cap radius so the ellipses form the ends).
                 canvas.FillRectangle(ruleX + radius, ruleY, ruleWidth - thickness, thickness);
                 // Round end-caps.
@@ -205,7 +205,7 @@ internal sealed class MarkdownRenderer
 
             var first = segs[start];
             var last = segs[i - 1];
-            var family = resolveFamily(first.Monospace);
+            var family = _resolveFamily(first.Monospace);
             var ascent = DWriteTextMetrics.GetBaseline(family, textSize);
             var segY = y + (first.Monospace ? baselineShift : 0);
             var underlineY = ascent > 0 ? segY + ascent + 1 : segY + textSize * 0.9f;
@@ -246,12 +246,12 @@ internal sealed class MarkdownRenderer
             var rowTop = row.Cells[0].Y;
             if (row.IsHeader)
             {
-                canvas.FillColor = style.TableHeaderBackground;
+                canvas.FillColor = _style.TableHeaderBackground;
                 canvas.FillRectangle(originX, y + rowTop, table.Width, row.Height);
             }
             else if (row.IsZebra)
             {
-                canvas.FillColor = style.TableZebraBackground;
+                canvas.FillColor = _style.TableZebraBackground;
                 canvas.FillRectangle(originX, y + rowTop, table.Width, row.Height);
             }
         }
@@ -259,7 +259,7 @@ internal sealed class MarkdownRenderer
         // The 1px grid: the table's top edge, then per row its bottom line (shared with
         // the next row's top — border-collapse) and the column boundaries at its cell
         // edges plus the table's right edge (the first cell's left edge is the outer left).
-        canvas.FillColor = style.TableBorderColor;
+        canvas.FillColor = _style.TableBorderColor;
         canvas.FillRectangle(originX, y, table.Width, grid);
         foreach (var row in table.Rows)
         {
@@ -299,10 +299,10 @@ internal sealed class MarkdownRenderer
     // The picture icon's palette — the emoji's semantics (brown frame, blue sky, green
     // mountains, golden sun). Fixed constants: the icon is decoration, not styled text,
     // so it carries no MarkdownStyle property (public API is forever).
-    private static readonly Color IconFrameColor = Color.FromArgb("#8B5E3C");
-    private static readonly Color IconSkyColor = Color.FromArgb("#87CEEB");
-    private static readonly Color IconSunColor = Color.FromArgb("#FFC93C");
-    private static readonly Color IconMountainColor = Color.FromArgb("#4E8F3A");
+    private static readonly Color s_iconFrameColor = Color.FromArgb("#8B5E3C");
+    private static readonly Color s_iconSkyColor = Color.FromArgb("#87CEEB");
+    private static readonly Color s_iconSunColor = Color.FromArgb("#FFC93C");
+    private static readonly Color s_iconMountainColor = Color.FromArgb("#4E8F3A");
 
     /// <summary>
     /// Draws an inline vector icon: the stamped square (the body text size, scaled with
@@ -320,13 +320,13 @@ internal sealed class MarkdownRenderer
         {
             case InlineIconKind.Picture:
                 // The sky inside the frame (inset so the frame stroke covers its edge).
-                canvas.FillColor = IconSkyColor;
+                canvas.FillColor = s_iconSkyColor;
                 canvas.FillRectangle(x + 1, iconY + 1, size - 2, size - 2);
                 // The sun.
-                canvas.FillColor = IconSunColor;
+                canvas.FillColor = s_iconSunColor;
                 canvas.FillEllipse(x + size * 0.58f, iconY + size * 0.16f, size * 0.17f, size * 0.17f);
                 // The mountains.
-                canvas.StrokeColor = IconMountainColor;
+                canvas.StrokeColor = s_iconMountainColor;
                 canvas.StrokeSize = 1.4f;
                 var mountains = new PathF()
                     .MoveTo(x + size * 0.10f, iconY + size * 0.80f)
@@ -336,7 +336,7 @@ internal sealed class MarkdownRenderer
                     .LineTo(x + size * 0.90f, iconY + size * 0.80f);
                 canvas.DrawPath(mountains);
                 // The frame, on top so its stroke covers the sky's raw edge.
-                canvas.StrokeColor = IconFrameColor;
+                canvas.StrokeColor = s_iconFrameColor;
                 canvas.StrokeSize = 1.4f;
                 canvas.DrawRectangle(x, iconY, size, size);
                 break;
@@ -363,7 +363,7 @@ internal sealed class MarkdownRenderer
         // The band extends 6px below the text for visual breathing room.
         if (seg.Decoration == SharedCoreDecoration.MarkedText)
         {
-            canvas.FillColor = style.MarkHighlightColor;
+            canvas.FillColor = _style.MarkHighlightColor;
             canvas.FillRectangle(x - 1, y, seg.Width + 2, textSize + 6);
         }
 
@@ -375,8 +375,8 @@ internal sealed class MarkdownRenderer
         var fontSize = textSize;
         if (seg.Decoration is SharedCoreDecoration.Subscript or SharedCoreDecoration.Superscript)
         {
-            fontSize = textSize * (float)style.ScriptScale;
-            var family = resolveFamily(seg.Monospace);
+            fontSize = textSize * (float)_style.ScriptScale;
+            var family = _resolveFamily(seg.Monospace);
             var bodyAscent = DWriteTextMetrics.GetBaseline(family, textSize);
             var smallAscent = DWriteTextMetrics.GetBaseline(family, fontSize);
 
@@ -391,7 +391,7 @@ internal sealed class MarkdownRenderer
             else
             {
                 // Fallback without DWrite metrics: use the ratio-based shift.
-                var shift = textSize * (float)style.ScriptShiftRatio;
+                var shift = textSize * (float)_style.ScriptShiftRatio;
                 segY = seg.Decoration == SharedCoreDecoration.Subscript
                     ? y + shift
                     : y - shift;
@@ -400,7 +400,7 @@ internal sealed class MarkdownRenderer
 
         canvas.FontColor = seg.Color;
         canvas.FontSize = fontSize;
-        canvas.Font = new GFont(resolveFamily(seg.Monospace), seg.Weight, seg.FontStyle);
+        canvas.Font = new GFont(_resolveFamily(seg.Monospace), seg.Weight, seg.FontStyle);
         // The bounding-box overload pins the line box top to y on every
         // platform (the bare DrawString overloads position relative to a
         // FontSize band on Win2D, which shifts the glyphs upward). Monospace runs
@@ -426,7 +426,7 @@ internal sealed class MarkdownRenderer
         // styled text. Uses DWrite metrics to position at mid-x-height.
         if (seg.Decoration == SharedCoreDecoration.Strikethrough)
         {
-            var family = resolveFamily(seg.Monospace);
+            var family = _resolveFamily(seg.Monospace);
             var ascent = DWriteTextMetrics.GetBaseline(family, fontSize);
             // Strike at approximately mid-x-height: baseline - quarter of em size.
             // For most fonts, x-height is ~0.5 of em size, so mid-x ≈ baseline - 0.25*em.
@@ -475,7 +475,7 @@ internal sealed class MarkdownRenderer
             }
         }
 
-        var barThickness = (float)style.BlockquoteBarWidth;
+        var barThickness = (float)_style.BlockquoteBarWidth;
 
         for (var d = 0; d < maxBands; d++)
         {
@@ -546,9 +546,9 @@ internal sealed class MarkdownRenderer
             // strip's box and the platform centers the glyphs in it.
             if (header.Label is { Length: > 0 } label)
             {
-                canvas.FontColor = CodeHeaderColor;
-                canvas.FontSize = (float)style.TextSize;
-                canvas.Font = new GFont(resolveFamily(false), FontWeights.Normal, FontStyleType.Normal);
+                canvas.FontColor = s_codeHeaderColor;
+                canvas.FontSize = (float)_style.TextSize;
+                canvas.Font = new GFont(_resolveFamily(false), FontWeights.Normal, FontStyleType.Normal);
                 canvas.DrawString(label, header.LabelX, y, MathF.Max(1f, viewWidth - header.LabelX), header.Height, HorizontalAlignment.Left, VerticalAlignment.Center);
             }
 
@@ -560,7 +560,7 @@ internal sealed class MarkdownRenderer
     // copy icon and the language label. Fixed constants: like the picture icon,
     // it is decoration, not styled text, so it carries no MarkdownStyle property
     // (public API is forever).
-    private static readonly Color CodeHeaderColor = Color.FromArgb("#57606A");
+    private static readonly Color s_codeHeaderColor = Color.FromArgb("#57606A");
 
     /// <summary>
     /// Draws the copy button's vector icon at the sink-stamped rect: two overlapping
@@ -577,7 +577,7 @@ internal sealed class MarkdownRenderer
         const float radius = 1.5f;
 
         // Back page (top-left): stroke only.
-        canvas.StrokeColor = CodeHeaderColor;
+        canvas.StrokeColor = s_codeHeaderColor;
         canvas.StrokeSize = 1.2f;
         canvas.DrawRoundedRectangle(x + 0.6f, y + 0.6f, page, page, radius);
 
@@ -586,7 +586,7 @@ internal sealed class MarkdownRenderer
         var frontY = y + offset;
         canvas.FillColor = header.Background;
         canvas.FillRoundedRectangle(frontX, frontY, page, page, radius);
-        canvas.StrokeColor = CodeHeaderColor;
+        canvas.StrokeColor = s_codeHeaderColor;
         canvas.DrawRoundedRectangle(frontX, frontY, page, page, radius);
     }
 
@@ -617,8 +617,8 @@ internal sealed class MarkdownRenderer
 
         // The bar spans exactly the line boxes: from the top of the first line of a
         // run to the bottom of its last line.
-        var lineH = (float)(style.TextSize + style.LineSpacing);
-        var barThickness = (float)style.BlockquoteBarWidth;
+        var lineH = (float)(_style.TextSize + _style.LineSpacing);
+        var barThickness = (float)_style.BlockquoteBarWidth;
         var barRadius = barThickness / 2;
 
         for (var d = 1; d <= maxDepth; d++)
@@ -654,13 +654,13 @@ internal sealed class MarkdownRenderer
 
                 // Rounded ends via FillRoundedRectangle (radius = half the thickness).
                 var barX = ContentX(d - 1);
-                canvas.FillColor = style.BlockquoteBar;
+                canvas.FillColor = _style.BlockquoteBar;
                 canvas.FillRoundedRectangle(barX, barTop, barThickness, barBottom - barTop, barRadius);
             }
         }
     }
 
-    private float ContentX(int depth) => depth * (float)(style.BlockquoteIndent + style.BlockquoteBarWidth + style.BlockquotePadding);
+    private float ContentX(int depth) => depth * (float)(_style.BlockquoteIndent + _style.BlockquoteBarWidth + _style.BlockquotePadding);
 
     private static float ContentHeight(IReadOnlyList<LayoutLine> lines) =>
         lines.Count == 0 ? 0 : lines[^1].Y + lines[^1].Height;

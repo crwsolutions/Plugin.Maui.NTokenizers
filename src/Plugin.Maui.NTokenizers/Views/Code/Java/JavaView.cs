@@ -22,7 +22,7 @@ public sealed class JavaView : CodeViewBase
     protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
         JavaTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
         {
-            Emit(token, CodeStyles.Java, Queue);
+            Emit(token, CodeStyles.Java, _queue);
             return Task.CompletedTask;
         });
 

@@ -22,7 +22,7 @@ public sealed class GoView : CodeViewBase
     protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
         GoTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
         {
-            Emit(token, CodeStyles.Go, Queue);
+            Emit(token, CodeStyles.Go, _queue);
             return Task.CompletedTask;
         });
 

@@ -103,10 +103,10 @@ public abstract class CodeViewBase : CoreViewBase
 
     private void OnStreamChanged(Stream? newStream)
     {
-        ParseCts?.Cancel();
-        ParseCts?.Dispose();
-        ParseCts = null;
-        Queue.Clear();
+        _parseCts?.Cancel();
+        _parseCts?.Dispose();
+        _parseCts = null;
+        _queue.Clear();
         ClearOps();
         Rebuild();
         if (newStream is not null)
@@ -118,8 +118,8 @@ public abstract class CodeViewBase : CoreViewBase
 
     private void StartParse(Stream stream)
     {
-        ParseCts = new CancellationTokenSource();
-        var token = ParseCts.Token;
+        _parseCts = new CancellationTokenSource();
+        var token = _parseCts.Token;
         _ = Task.Run(async () =>
         {
             try
@@ -132,7 +132,7 @@ public abstract class CodeViewBase : CoreViewBase
             }
             // Close the final line (it may lack its trailing newline). Enqueued after
             // every parse write, so the drain applies it last.
-            Queue.FinishLine();
+            _queue.FinishLine();
         }, token);
     }
 

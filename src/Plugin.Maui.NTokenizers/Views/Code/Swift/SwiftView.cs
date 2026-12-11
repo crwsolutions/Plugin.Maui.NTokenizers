@@ -22,7 +22,7 @@ public sealed class SwiftView : CodeViewBase
     protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
         SwiftTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
         {
-            Emit(token, CodeStyles.Swift, Queue);
+            Emit(token, CodeStyles.Swift, _queue);
             return Task.CompletedTask;
         });
 

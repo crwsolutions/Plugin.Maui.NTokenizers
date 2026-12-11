@@ -22,7 +22,7 @@ public sealed class CssView : CodeViewBase
     protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
         CssTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
         {
-            Emit(token, CodeStyles.Css, Queue);
+            Emit(token, CodeStyles.Css, _queue);
             return Task.CompletedTask;
         });
 

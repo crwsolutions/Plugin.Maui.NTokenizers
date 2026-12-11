@@ -17,12 +17,12 @@ namespace Plugin.Maui.NTokenizers.AiChat.App.ViewModels;
 /// </summary>
 public partial class ChatPageViewModel : ObservableObject
 {
-    private readonly ChatService chatService;
-    private CancellationTokenSource? requestCts;
+    private readonly ChatService _chatService;
+    private CancellationTokenSource? _requestCts;
 
     public ChatPageViewModel(ChatService chatService)
     {
-        this.chatService = chatService;
+        _chatService = chatService;
     }
 
     /// <summary>The prompt input's text (two-way bound).</summary>
@@ -58,8 +58,8 @@ public partial class ChatPageViewModel : ObservableObject
 
         // The request token stays alive past the stream hand-over: cancelling it is
         // the page's leaving cue, and the pump still holds it mid-stream.
-        requestCts?.Dispose();
-        requestCts = new CancellationTokenSource();
+        _requestCts?.Dispose();
+        _requestCts = new CancellationTokenSource();
 
         try
         {
@@ -71,7 +71,7 @@ public partial class ChatPageViewModel : ObservableObject
                 .Where(m => m.Status is MessageStatus.Completed)
                 .Select(m => new ChatMessage(m.Kind == BubbleKind.User ? "user" : "assistant", m.Content))
                 .ToList();
-            assistant.Stream = await chatService.StreamAsync(turns, requestCts.Token);
+            assistant.Stream = await _chatService.StreamAsync(turns, _requestCts.Token);
             assistant.Status = MessageStatus.Streaming;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -107,6 +107,6 @@ public partial class ChatPageViewModel : ObservableObject
     /// control drops the stream with it — the partial answer stays as it streamed.</summary>
     public void CancelRequest()
     {
-        requestCts?.Cancel();
+        _requestCts?.Cancel();
     }
 }

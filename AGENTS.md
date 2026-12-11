@@ -570,5 +570,8 @@ Adding a new block:
 ## Conventions
 
 - Code, comments, doc comments, and commit messages in English; UI text in English.
+- Field naming follows `.editorconfig` (root): private/internal instance fields are
+  `_camelCase`, private/internal static fields are `s_camelCase`, const fields are
+  `PascalCase`. Apply it to every field you write or rename — no exceptions.
 - Layout geometry must match the console reference semantics; any difference must be a
   documented model decision, not drift.

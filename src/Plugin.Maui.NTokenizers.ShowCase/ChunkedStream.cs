@@ -9,10 +9,10 @@ namespace Plugin.Maui.NTokenizers.ShowCase;
 /// </summary>
 public sealed class ChunkedStream : Stream
 {
-    private readonly Queue<byte[]> chunks = new();
-    private readonly SemaphoreSlim dataAvailable = new(0);
-    private bool completed;
-    private bool disposed;
+    private readonly Queue<byte[]> _chunks = new();
+    private readonly SemaphoreSlim _dataAvailable = new(0);
+    private bool _completed;
+    private bool _disposed;
 
     public override bool CanRead => true;
     public override bool CanSeek => false;
@@ -32,30 +32,30 @@ public sealed class ChunkedStream : Stream
     /// <summary>Signals that no more data will be appended; pending <see cref="Read"/> calls see EOF.</summary>
     public void Complete()
     {
-        lock (chunks)
+        lock (_chunks)
         {
-            completed = true;
+            _completed = true;
         }
-        dataAvailable.Release();
+        _dataAvailable.Release();
     }
 
     /// <summary>Appends a chunk of data and wakes any pending <see cref="Read"/>.</summary>
     public void Append(byte[] data)
     {
-        lock (chunks)
+        lock (_chunks)
         {
-            if (disposed)
+            if (_disposed)
             {
                 return;
             }
-            chunks.Enqueue(data);
+            _chunks.Enqueue(data);
         }
-        dataAvailable.Release();
+        _dataAvailable.Release();
     }
 
     public override int Read(byte[] buffer, int offset, int count)
     {
-        if (disposed)
+        if (_disposed)
         {
             throw new ObjectDisposedException(nameof(ChunkedStream));
         }
@@ -63,13 +63,13 @@ public sealed class ChunkedStream : Stream
         while (true)
         {
             byte[]? chunk;
-            lock (chunks)
+            lock (_chunks)
             {
-                if (chunks.Count > 0)
+                if (_chunks.Count > 0)
                 {
-                    chunk = chunks.Dequeue();
+                    chunk = _chunks.Dequeue();
                 }
-                else if (completed)
+                else if (_completed)
                 {
                     return 0;
                 }
@@ -85,18 +85,18 @@ public sealed class ChunkedStream : Stream
                 Buffer.BlockCopy(chunk, 0, buffer, offset, toCopy);
                 if (toCopy < chunk.Length)
                 {
-                    lock (chunks)
+                    lock (_chunks)
                     {
-                        if (!disposed)
+                        if (!_disposed)
                         {
-                            chunks.Enqueue(chunk.AsSpan(toCopy).ToArray());
+                            _chunks.Enqueue(chunk.AsSpan(toCopy).ToArray());
                         }
                     }
                 }
                 return toCopy;
             }
 
-            dataAvailable.Wait();
+            _dataAvailable.Wait();
         }
     }
 
@@ -106,10 +106,10 @@ public sealed class ChunkedStream : Stream
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing && !disposed)
+        if (disposing && !_disposed)
         {
-            disposed = true;
-            dataAvailable.Release();
+            _disposed = true;
+            _dataAvailable.Release();
         }
         base.Dispose(disposing);
     }

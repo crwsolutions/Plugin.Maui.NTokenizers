@@ -22,7 +22,7 @@ public sealed class TomlView : CodeViewBase
     protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
         TomlTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
         {
-            Emit(token, CodeStyles.Toml, Queue);
+            Emit(token, CodeStyles.Toml, _queue);
             return Task.CompletedTask;
         });
 

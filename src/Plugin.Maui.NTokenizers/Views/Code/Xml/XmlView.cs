@@ -22,7 +22,7 @@ public sealed class XmlView : CodeViewBase
     protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
         XmlTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
         {
-            Emit(token, CodeStyles.Xml, Queue);
+            Emit(token, CodeStyles.Xml, _queue);
             return Task.CompletedTask;
         });
 

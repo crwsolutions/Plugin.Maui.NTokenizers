@@ -18,16 +18,16 @@ public partial class ChatPage : ContentPage
     // The buffer stands in for the renderer's internal top padding (8 pt).
     private const double HeightBuffer = 10;
 
-    private readonly ChatPageViewModel viewModel;
+    private readonly ChatPageViewModel _viewModel;
 
     // Every materialised bubble MarkdownView (the DescendantAdded hook collects
     // them), so a window resize can re-issue the bubble width without walking
     // the visual tree. Bubbles live as long as the page; so does this list.
-    private readonly List<MarkdownView> bubbleViews = [];
+    private readonly List<MarkdownView> _bubbleViews = [];
 
     public ChatPage(ChatPageViewModel viewModel)
     {
-        this.viewModel = viewModel;
+        _viewModel = viewModel;
         BindingContext = viewModel;
         InitializeComponent();
 
@@ -36,9 +36,9 @@ public partial class ChatPage : ContentPage
         // reparented bar keeps this subscription — it moves, it is not rebuilt.
         PromptEditor.SendRequested += (_, _) =>
         {
-            if (viewModel.SendCommand.CanExecute(null))
+            if (_viewModel.SendCommand.CanExecute(null))
             {
-                viewModel.SendCommand.Execute(null);
+                _viewModel.SendCommand.Execute(null);
             }
         };
 
@@ -54,7 +54,7 @@ public partial class ChatPage : ContentPage
         // width, and the content-height clamps follow through ContentHeightChanged.
         SizeChanged += (_, _) =>
         {
-            foreach (var view in bubbleViews)
+            foreach (var view in _bubbleViews)
             {
                 view.WidthRequest = BubbleWidth;
             }
@@ -76,13 +76,13 @@ public partial class ChatPage : ContentPage
         // answer, a landed turn, a failed turn alike.
         ChatStack.SizeChanged += (_, _) => ScrollToBottom();
 
-        viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
 
     protected override void OnNavigatedFrom(NavigatedFromEventArgs args)
     {
         base.OnNavigatedFrom(args);
-        viewModel.CancelRequest();
+        _viewModel.CancelRequest();
     }
 
     // The demo's max-width 80 %: a fixed 80 % of the chat width (the control has
@@ -96,7 +96,7 @@ public partial class ChatPage : ContentPage
         {
             return;
         }
-        bubbleViews.Add(markdown);
+        _bubbleViews.Add(markdown);
         markdown.WidthRequest = BubbleWidth;
 
         // XAML's Style keyword routes to the View style system (IStyle), not to
@@ -171,14 +171,14 @@ public partial class ChatPage : ContentPage
         {
             try
             {
-                viewModel.CompleteAnswer(message, await parse);
+                _viewModel.CompleteAnswer(message, await parse);
             }
             catch (Exception ex)
             {
                 // A cancelled request is the user leaving, not an error to report.
                 if (ex is not OperationCanceledException)
                 {
-                    viewModel.FailAnswer(message, $"Error: {ex.Message}");
+                    _viewModel.FailAnswer(message, $"Error: {ex.Message}");
                 }
             }
         }
@@ -186,7 +186,7 @@ public partial class ChatPage : ContentPage
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ChatPageViewModel.IsChatStarted) && viewModel.IsChatStarted)
+        if (e.PropertyName == nameof(ChatPageViewModel.IsChatStarted) && _viewModel.IsChatStarted)
         {
             // The first send: the input bar moves from the centred welcome
             // stack to the chat's bottom dock.

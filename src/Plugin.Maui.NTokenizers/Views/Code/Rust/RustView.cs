@@ -22,7 +22,7 @@ public sealed class RustView : CodeViewBase
     protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
         RustTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
         {
-            Emit(token, CodeStyles.Rust, Queue);
+            Emit(token, CodeStyles.Rust, _queue);
             return Task.CompletedTask;
         });
 

@@ -22,7 +22,7 @@ public sealed class SqlView : CodeViewBase
     protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
         SqlTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
         {
-            Emit(token, CodeStyles.Sql, Queue);
+            Emit(token, CodeStyles.Sql, _queue);
             return Task.CompletedTask;
         });
 

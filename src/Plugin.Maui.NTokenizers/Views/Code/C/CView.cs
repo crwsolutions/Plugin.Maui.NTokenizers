@@ -22,7 +22,7 @@ public sealed class CView : CodeViewBase
     protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
         CTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
         {
-            Emit(token, CodeStyles.C, Queue);
+            Emit(token, CodeStyles.C, _queue);
             return Task.CompletedTask;
         });
 

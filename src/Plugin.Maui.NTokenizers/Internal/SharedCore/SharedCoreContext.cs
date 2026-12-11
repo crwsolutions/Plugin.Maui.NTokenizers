@@ -32,36 +32,36 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 /// </summary>
 internal sealed class SharedCoreContext
 {
-    private readonly ISharedCoreWriter writer;
-    private readonly MarkdownStyle style;
+    private readonly ISharedCoreWriter _writer;
+    private readonly MarkdownStyle _style;
 
     // The frame the block this context renders declares (null = the block owns no
     // frame). A context with a frame pushes it on open and, on Commit, finishes the
     // line and pops the frame — the frame-family commit (console: BlockKind Quote /
     // Code / Item). The frame declaration comes from the block recipe, so the core
     // only carries the spec, never block-specific branching.
-    private readonly FrameSpec? frame;
+    private readonly FrameSpec? _frame;
 
     // The color every run this context writes inherits (set by the recipe on the child
     // context it just created; inherited by the children it creates in turn): a block
     // whose content is painted in one color throughout — its sub-document cascades, the
     // way a container's CSS color cascades in HTML. Null: the per-token styles decide.
-    private Color? contentColor;
+    private Color? _contentColor;
 
     // Per-level paragraph / separation state (console: _inParagraph / _pendingBlockBreak).
-    private bool inParagraph;
-    private bool pendingBlockBreak;
+    private bool _inParagraph;
+    private bool _pendingBlockBreak;
 
     // Heading state (active only on the heading's own child context — the recipe owns
     // when it is set; console: _headingActive). Plain Text inside a heading renders in
     // the heading style.
-    private bool headingActive;
+    private bool _headingActive;
 
     // True when the recipe declared this context's content as preformatted code (console:
     // the code block context's kind styles its content as code): plain Text runs are
     // written monospace, and their leading spaces are content — the sink preserves them
     // (pre semantics).
-    private bool preformatted;
+    private bool _preformatted;
 
     /// <summary>
     /// Declares this context's content as preformatted code, set by the recipe on the child
@@ -69,7 +69,7 @@ internal sealed class SharedCoreContext
     /// Text runs render in the monospace family and their leading spaces are preserved as
     /// content, like an HTML &lt;pre&gt;.
     /// </summary>
-    internal void InitializePreformatted() => preformatted = true;
+    internal void InitializePreformatted() => _preformatted = true;
 
     /// <summary>
     /// Declares the color every run this context writes inherits (the recipe calls it on
@@ -77,10 +77,10 @@ internal sealed class SharedCoreContext
     /// color, and the children this context creates in turn inherit it — the cascade a
     /// container's color gives its content in HTML.
     /// </summary>
-    internal void InitializeContentColor(Color color) => contentColor = color;
+    internal void InitializeContentColor(Color color) => _contentColor = color;
 
     /// <summary>The color this context's runs inherit, for recipes that create a context directly (null = none).</summary>
-    internal Color? ContentColor => contentColor;
+    internal Color? ContentColor => _contentColor;
 
     /// <summary>
     /// Creates a context; a context with a declared frame pushes it on open
@@ -88,21 +88,21 @@ internal sealed class SharedCoreContext
     /// </summary>
     internal SharedCoreContext(ISharedCoreWriter writer, MarkdownStyle style, FrameSpec? frame = null)
     {
-        this.writer = writer;
-        this.style = style;
-        this.frame = frame;
+        _writer = writer;
+        _style = style;
+        _frame = frame;
 
         if (frame is not null)
         {
-            writer.PushFrame(frame.Value);
+            _writer.PushFrame(frame.Value);
         }
     }
 
     /// <summary>The typographic style, for block recipes that declare geometry from it.</summary>
-    internal MarkdownStyle Style => style;
+    internal MarkdownStyle Style => _style;
 
     /// <summary>The output contract this context writes to, for recipes that stamp decoration around the sub-document's text.</summary>
-    internal ISharedCoreWriter Writer => writer;
+    internal ISharedCoreWriter Writer => _writer;
 
     /// <summary>
     /// The heading's rendering state, set by the heading recipe on the child context it
@@ -111,13 +111,13 @@ internal sealed class SharedCoreContext
     /// </summary>
     internal void InitializeHeading(FontStyleType fontStyle, int weight, Color color)
     {
-        (headingActive, headingFontStyle, headingWeight, headingColor) = (true, fontStyle, weight, color);
+        (_headingActive, _headingFontStyle, _headingWeight, _headingColor) = (true, fontStyle, weight, color);
     }
 
     // The heading state (console: _headingStyle).
-    private FontStyleType headingFontStyle;
-    private int headingWeight;
-    private Color headingColor = Colors.Black;
+    private FontStyleType _headingFontStyle;
+    private int _headingWeight;
+    private Color _headingColor = Colors.Black;
 
     /// <summary>
     /// Sets this context's pending block separation, so the next block written here (or,
@@ -127,13 +127,13 @@ internal sealed class SharedCoreContext
     /// WriteTokenAsync), so every recipe sets the separation itself — deterministic,
     /// whatever line endings the stream carried (console model).
     /// </summary>
-    internal void RequestBlockSeparation() => pendingBlockBreak = true;
+    internal void RequestBlockSeparation() => _pendingBlockBreak = true;
 
     /// <summary>
     /// Creates the child context of a sub-document block: same writer and style, the
     /// frame the recipe declares, and this context's inherited content color.
     /// </summary>
-    internal SharedCoreContext CreateChild(FrameSpec frame) => new(writer, style, frame) { contentColor = contentColor };
+    internal SharedCoreContext CreateChild(FrameSpec frame) => new(_writer, _style, frame) { _contentColor = _contentColor };
 
     /// <summary>
     /// Resolves the pending block separation as a continuation: the separation is consumed
@@ -144,13 +144,13 @@ internal sealed class SharedCoreContext
     /// </summary>
     internal void ContinueLine()
     {
-        if (!pendingBlockBreak)
+        if (!_pendingBlockBreak)
         {
             return;
         }
 
-        pendingBlockBreak = false;
-        writer.EnsureNewLine();
+        _pendingBlockBreak = false;
+        _writer.EnsureNewLine();
     }
 
     /// <summary>
@@ -164,12 +164,12 @@ internal sealed class SharedCoreContext
         // each run keeps its own font style — an *italic* run inside a heading stays
         // italic — but takes the heading's weight and color: every heading level
         // renders bold, and the heading's color covers the whole line.
-        if (headingActive && token.TokenType is MarkdownTokenType.Bold or MarkdownTokenType.Italic or MarkdownTokenType.BoldItalic or MarkdownTokenType.CodeInline or MarkdownTokenType.HtmlTag)
+        if (_headingActive && token.TokenType is MarkdownTokenType.Bold or MarkdownTokenType.Italic or MarkdownTokenType.BoldItalic or MarkdownTokenType.CodeInline or MarkdownTokenType.HtmlTag)
         {
             if (!string.IsNullOrEmpty(token.Value))
             {
-                var runStyle = style.GetStyle(token.TokenType).Style;
-                writer.Write(token.Value, runStyle, headingWeight, headingColor, monospace: token.TokenType is MarkdownTokenType.CodeInline or MarkdownTokenType.HtmlTag);
+                var runStyle = _style.GetStyle(token.TokenType).Style;
+                _writer.Write(token.Value, runStyle, _headingWeight, _headingColor, monospace: token.TokenType is MarkdownTokenType.CodeInline or MarkdownTokenType.HtmlTag);
             }
             return;
         }
@@ -184,30 +184,30 @@ internal sealed class SharedCoreContext
         // frame wherever a container's sub-document ends with the line ending of its
         // last line — and at the root, the document's trailing newline would emit a
         // blank line at the end.
-        if (pendingBlockBreak && !(token.TokenType == MarkdownTokenType.Text && string.IsNullOrWhiteSpace(token.Value)))
+        if (_pendingBlockBreak && !(token.TokenType == MarkdownTokenType.Text && string.IsNullOrWhiteSpace(token.Value)))
         {
-            pendingBlockBreak = false;
-            writer.BlankLine();
+            _pendingBlockBreak = false;
+            _writer.BlankLine();
         }
 
         switch (token.TokenType)
         {
             case MarkdownTokenType.ParagraphBlockStart:
-                inParagraph = true;
+                _inParagraph = true;
                 break;
 
             case MarkdownTokenType.ParagraphBlockEnd:
-                if (inParagraph)
+                if (_inParagraph)
                 {
-                    inParagraph = false;
-                    pendingBlockBreak = true;
+                    _inParagraph = false;
+                    _pendingBlockBreak = true;
                 }
                 break;
 
             case MarkdownTokenType.Text:
                 // Newline/whitespace text outside a paragraph is block separation, not
                 // content: it must never open an (empty) paragraph.
-                if (!inParagraph)
+                if (!_inParagraph)
                 {
                     if (string.IsNullOrWhiteSpace(token.Value))
                     {
@@ -216,20 +216,20 @@ internal sealed class SharedCoreContext
 
                     // A block that streams inline-only content (no ParagraphBlockStart)
                     // opens a paragraph lazily so the content is tracked as paragraph content.
-                    inParagraph = true;
+                    _inParagraph = true;
                 }
 
-                var (fontStyle, weight, color) = headingActive
-                    ? (headingFontStyle, headingWeight, headingColor)
-                    : style.GetStyle(MarkdownTokenType.Text);
+                var (fontStyle, weight, color) = _headingActive
+                    ? (_headingFontStyle, _headingWeight, _headingColor)
+                    : _style.GetStyle(MarkdownTokenType.Text);
                 // The heading's own color wins; otherwise the inherited content color
                 // (the recipe's cascade) paints the run.
-                if (!headingActive && contentColor is { } inherited)
+                if (!_headingActive && _contentColor is { } inherited)
                 {
                     color = inherited;
                 }
 
-                writer.Write(token.Value, fontStyle, weight, color, monospace: preformatted);
+                _writer.Write(token.Value, fontStyle, weight, color, monospace: _preformatted);
                 break;
 
             case MarkdownTokenType.Italic:
@@ -253,8 +253,8 @@ internal sealed class SharedCoreContext
                     break;
                 }
 
-                var (inlineStyle, inlineWeight, inlineColor) = style.GetStyle(token.TokenType);
-                writer.Write(token.Value, inlineStyle, inlineWeight, contentColor ?? inlineColor, monospace: false, decoration: style.GetDecoration(token.TokenType));
+                var (inlineStyle, inlineWeight, inlineColor) = _style.GetStyle(token.TokenType);
+                _writer.Write(token.Value, inlineStyle, inlineWeight, _contentColor ?? inlineColor, monospace: false, decoration: _style.GetDecoration(token.TokenType));
                 break;
 
             case MarkdownTokenType.Emoji:
@@ -271,8 +271,8 @@ internal sealed class SharedCoreContext
                 var emojiText = token.Metadata is EmojiMetadata emojiMeta && emojiMeta.TryGetUnicode(out var emoji)
                     ? emoji
                     : $":{token.Value}:";
-                var (emojiStyle, emojiWeight, emojiColor) = style.GetStyle(MarkdownTokenType.Emoji);
-                writer.Write(emojiText, emojiStyle, emojiWeight, contentColor ?? emojiColor, monospace: false);
+                var (emojiStyle, emojiWeight, emojiColor) = _style.GetStyle(MarkdownTokenType.Emoji);
+                _writer.Write(emojiText, emojiStyle, emojiWeight, _contentColor ?? emojiColor, monospace: false);
                 break;
 
             case MarkdownTokenType.CodeInline:
@@ -284,8 +284,8 @@ internal sealed class SharedCoreContext
                     break;
                 }
 
-                var (codeStyle, codeWeight, codeColor) = style.GetStyle(MarkdownTokenType.Text);
-                writer.Write(token.Value, codeStyle, codeWeight, contentColor ?? codeColor, monospace: true);
+                var (codeStyle, codeWeight, codeColor) = _style.GetStyle(MarkdownTokenType.Text);
+                _writer.Write(token.Value, codeStyle, codeWeight, _contentColor ?? codeColor, monospace: true);
                 break;
 
             case MarkdownTokenType.Link:
@@ -301,8 +301,8 @@ internal sealed class SharedCoreContext
                 }
 
                 var linkText = string.IsNullOrEmpty(linkMeta.Text) ? linkMeta.Url : linkMeta.Text;
-                var (linkStyle, linkWeight, linkColor) = style.GetStyle(MarkdownTokenType.Link);
-                writer.Write(linkText, linkStyle, linkWeight, linkColor, monospace: false, href: linkMeta.Url);
+                var (linkStyle, linkWeight, linkColor) = _style.GetStyle(MarkdownTokenType.Link);
+                _writer.Write(linkText, linkStyle, linkWeight, linkColor, monospace: false, href: linkMeta.Url);
                 break;
 
             case MarkdownTokenType.Image:
@@ -325,9 +325,9 @@ internal sealed class SharedCoreContext
                     : !string.IsNullOrEmpty(imageMeta.Title)
                         ? imageMeta.Title
                         : imageMeta.Url;
-                var (imageStyle, imageWeight, imageColor) = style.GetStyle(MarkdownTokenType.Link);
-                writer.WriteIcon(InlineIconKind.Picture, imageColor, imageMeta.Url);
-                writer.Write(imageLabel, imageStyle, imageWeight, imageColor, monospace: false, href: imageMeta.Url);
+                var (imageStyle, imageWeight, imageColor) = _style.GetStyle(MarkdownTokenType.Link);
+                _writer.WriteIcon(InlineIconKind.Picture, imageColor, imageMeta.Url);
+                _writer.Write(imageLabel, imageStyle, imageWeight, imageColor, monospace: false, href: imageMeta.Url);
                 break;
 
             case MarkdownTokenType.HtmlTag:
@@ -340,8 +340,8 @@ internal sealed class SharedCoreContext
                     break;
                 }
 
-                var (htmlStyle, htmlWeight, htmlColor) = style.GetStyle(MarkdownTokenType.HtmlTag);
-                writer.Write(token.Value, htmlStyle, htmlWeight, htmlColor, monospace: true);
+                var (htmlStyle, htmlWeight, htmlColor) = _style.GetStyle(MarkdownTokenType.HtmlTag);
+                _writer.Write(token.Value, htmlStyle, htmlWeight, htmlColor, monospace: true);
                 break;
 
             case MarkdownTokenType.FootnoteReference:
@@ -356,8 +356,8 @@ internal sealed class SharedCoreContext
                     break;
                 }
 
-                var (fnRefStyle, fnRefWeight, fnRefColor) = style.GetStyle(MarkdownTokenType.FootnoteReference);
-                writer.Write($"[{footnoteRefMeta.Id}]", fnRefStyle, fnRefWeight, fnRefColor, monospace: false, decoration: SharedCoreDecoration.Superscript);
+                var (fnRefStyle, fnRefWeight, fnRefColor) = _style.GetStyle(MarkdownTokenType.FootnoteReference);
+                _writer.Write($"[{footnoteRefMeta.Id}]", fnRefStyle, fnRefWeight, fnRefColor, monospace: false, decoration: SharedCoreDecoration.Superscript);
                 break;
 
             case MarkdownTokenType.FootnoteDefinition:
@@ -370,9 +370,9 @@ internal sealed class SharedCoreContext
                 // pending break like any other block (the tokenizer's separator newlines
                 // are consumed above). No paragraph state is touched: a rule never opens
                 // or closes one.
-                writer.FinishLine();
-                writer.HorizontalRule();
-                writer.FinishLine();
+                _writer.FinishLine();
+                _writer.HorizontalRule();
+                _writer.FinishLine();
                 break;
 
             case MarkdownTokenType.Blockquote:
@@ -428,12 +428,12 @@ internal sealed class SharedCoreContext
     /// </summary>
     internal void Commit()
     {
-        if (frame is not null)
+        if (_frame is not null)
         {
-            writer.FinishLine();
-            writer.PopFrame();
+            _writer.FinishLine();
+            _writer.PopFrame();
         }
 
-        pendingBlockBreak = false;
+        _pendingBlockBreak = false;
     }
 }

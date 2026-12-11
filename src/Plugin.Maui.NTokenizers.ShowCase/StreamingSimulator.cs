@@ -14,8 +14,8 @@ namespace Plugin.Maui.NTokenizers.ShowCase;
 /// </summary>
 public sealed class StreamingSimulator
 {
-    private Task? pumpTask;
-    private readonly CancellationTokenSource pumpCts = new();
+    private Task? _pumpTask;
+    private readonly CancellationTokenSource _pumpCts = new();
     private readonly string _text;
 
     public ChunkedStream Stream { get; }
@@ -37,11 +37,11 @@ public sealed class StreamingSimulator
     /// <summary>Start the chunk pump.</summary>
     public void StartPump()
     {
-        if (pumpTask is not null)
+        if (_pumpTask is not null)
         {
             return;
         }
-        pumpTask = Task.Run(() => PumpAsync(Stream, pumpCts.Token));
+        _pumpTask = Task.Run(() => PumpAsync(Stream, _pumpCts.Token));
     }
 
     /// <summary>
@@ -50,7 +50,7 @@ public sealed class StreamingSimulator
     /// </summary>
     public void Cancel()
     {
-        pumpCts.Cancel();
+        _pumpCts.Cancel();
         Stream.Complete();
     }
 

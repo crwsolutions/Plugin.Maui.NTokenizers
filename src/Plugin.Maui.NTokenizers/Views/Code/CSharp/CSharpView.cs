@@ -22,7 +22,7 @@ public sealed class CSharpView : CodeViewBase
     protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
         CSharpTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
         {
-            Emit(token, CodeStyles.CSharp, Queue);
+            Emit(token, CodeStyles.CSharp, _queue);
             return Task.CompletedTask;
         });
 

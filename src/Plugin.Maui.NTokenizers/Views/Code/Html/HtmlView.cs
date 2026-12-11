@@ -32,7 +32,7 @@ public sealed class HtmlView : CodeViewBase
     /// </summary>
     protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
         HtmlTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
-            WriteTokenAsync(token, CodeStyles.Html, Queue));
+            WriteTokenAsync(token, CodeStyles.Html, _queue));
 
     /// <summary>
     /// Writes a fenced ```html block's tokens — the fenced-code recipe's dispatch arm

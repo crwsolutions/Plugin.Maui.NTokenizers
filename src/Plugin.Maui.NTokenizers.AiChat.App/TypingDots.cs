@@ -21,8 +21,8 @@ public class TypingDots : HorizontalStackLayout
     private const int StaggerMs = 220;
     private const double RestOpacity = 0.35;
 
-    private readonly List<BoxView> dots = new(DotCount);
-    private CancellationTokenSource? animation;
+    private readonly List<BoxView> _dots = new(DotCount);
+    private CancellationTokenSource? _animation;
 
     public TypingDots()
     {
@@ -40,7 +40,7 @@ public class TypingDots : HorizontalStackLayout
                 Color = DotColor,
                 Opacity = RestOpacity,
             };
-            dots.Add(dot);
+            _dots.Add(dot);
             Children.Add(dot);
         }
 
@@ -62,7 +62,7 @@ public class TypingDots : HorizontalStackLayout
         Color.Parse("#2E803E"),
         propertyChanged: (sender, _, newValue) =>
         {
-            foreach (var dot in ((TypingDots)sender).dots)
+            foreach (var dot in ((TypingDots)sender)._dots)
             {
                 dot.Color = (Color)newValue;
             }
@@ -79,15 +79,15 @@ public class TypingDots : HorizontalStackLayout
     // otherwise — safe to call at any point in the lifecycle.
     private void SyncAnimation()
     {
-        if (animation is not null && !IsVisible)
+        if (_animation is not null && !IsVisible)
         {
             StopAnimation();
         }
-        else if (animation is null && IsVisible)
+        else if (_animation is null && IsVisible)
         {
             var cts = new CancellationTokenSource();
-            animation = cts;
-            foreach (var (dot, index) in dots.Select((d, i) => (d, i)))
+            _animation = cts;
+            foreach (var (dot, index) in _dots.Select((d, i) => (d, i)))
             {
                 _ = RunDotAsync(dot, index, cts.Token);
             }
@@ -96,8 +96,8 @@ public class TypingDots : HorizontalStackLayout
 
     private void StopAnimation()
     {
-        animation?.Cancel();
-        animation = null;
+        _animation?.Cancel();
+        _animation = null;
     }
 
     private static async Task RunDotAsync(BoxView dot, int index, CancellationToken token)

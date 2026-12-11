@@ -22,7 +22,7 @@ public sealed class YamlView : CodeViewBase
     protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
         YamlTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
         {
-            Emit(token, CodeStyles.Yaml, Queue);
+            Emit(token, CodeStyles.Yaml, _queue);
             return Task.CompletedTask;
         });
 

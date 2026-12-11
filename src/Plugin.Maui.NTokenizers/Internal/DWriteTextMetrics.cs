@@ -42,7 +42,7 @@ internal static class DWriteTextMetrics
 
     private const int FactoryTypeShared = 0; // enum DWRITE_FACTORY_TYPE: SHARED first, no explicit value
 
-    private static readonly Guid IID_IDWriteFactory = new("b859ee5a-d838-4b5b-a2e8-1adc7d93db48");
+    private static readonly Guid s_iidIDWriteFactory = new("b859ee5a-d838-4b5b-a2e8-1adc7d93db48");
 
     // (family, size) → baseline. 0 = unavailable (non-Windows, DWrite failure): callers
     // then keep top-aligned drawing. A measurement is deterministic per key, so results
@@ -144,7 +144,7 @@ internal static class DWriteTextMetrics
         {
             if (_factory == IntPtr.Zero)
             {
-                var iid = IID_IDWriteFactory;
+                var iid = s_iidIDWriteFactory;
                 if (DWriteCreateFactory(FactoryTypeShared, ref iid, out var created) == 0 && created != IntPtr.Zero)
                 {
                     // QI for the factory IID so every vtable call uses the interface's

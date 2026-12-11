@@ -37,11 +37,11 @@ public abstract class CoreViewBase : GraphicsView
 
     // Assembly-scoped (private protected): the plumbing types are internal, and the
     // derived hosts (MarkdownView, CodeViewBase) live in this assembly.
-    private protected CancellationTokenSource? ParseCts;
+    private protected CancellationTokenSource? _parseCts;
     private float _viewWidth;
     private bool _canvasReady;
-    private protected readonly SharedCoreSink Sink;
-    private protected readonly SharedCoreOpQueue Queue;
+    private protected readonly SharedCoreSink _sink;
+    private protected readonly SharedCoreOpQueue _queue;
 
     // Resolved font family strings. Lazily resolved through MAUI's font registrar
     // once the handler is attached; on Windows the resource URI is bridged to the
@@ -52,7 +52,7 @@ public abstract class CoreViewBase : GraphicsView
     private bool _monospaceFamilyResolved;
 
     /// <summary>The total content height in DIPs.</summary>
-    public double ContentHeight => Sink.ContentHeight;
+    public double ContentHeight => _sink.ContentHeight;
 
     /// <summary>Raised on the main thread whenever the content height changed.</summary>
     public event Action? ContentHeightChanged;
@@ -78,11 +78,11 @@ public abstract class CoreViewBase : GraphicsView
     protected CoreViewBase()
     {
         _renderer = new MarkdownRenderer(_style, ResolveFamily);
-        Sink = new SharedCoreSink(_style, MeasureWidth);
+        _sink = new SharedCoreSink(_style, MeasureWidth);
         _drawable = new CoreViewDrawable(this);
         Drawable = _drawable;
         _dispatcher = Dispatcher;
-        Queue = new SharedCoreOpQueue(_dispatcher, DrainAndApply);
+        _queue = new SharedCoreOpQueue(_dispatcher, DrainAndApply);
 
         // Start with a reasonable default height so the Win2D rendering surface is
         // created at a size that can hold content. The surface is only resized when
@@ -214,7 +214,7 @@ public abstract class CoreViewBase : GraphicsView
 
     protected void DrainAndApply()
     {
-        var batch = Queue.Drain();
+        var batch = _queue.Drain();
         if (batch.Count == 0)
         {
             return;
@@ -228,7 +228,7 @@ public abstract class CoreViewBase : GraphicsView
             Apply(op);
         }
         // The region family's deferred layout: one pass per batch, not per op.
-        Sink.Flush();
+        _sink.Flush();
         UpdateHeight();
         Invalidate();
     }
@@ -238,34 +238,34 @@ public abstract class CoreViewBase : GraphicsView
         switch (op.Op)
         {
             case SharedCoreOp.PushFrame:
-                Sink.PushFrame(op.Frame);
+                _sink.PushFrame(op.Frame);
                 break;
             case SharedCoreOp.PopFrame:
-                Sink.PopFrame();
+                _sink.PopFrame();
                 break;
             case SharedCoreOp.Write:
-                Sink.Write(op.Text, op.FontStyle, op.Weight, op.Color, op.Monospace, op.Decoration, op.Href);
+                _sink.Write(op.Text, op.FontStyle, op.Weight, op.Color, op.Monospace, op.Decoration, op.Href);
                 break;
             case SharedCoreOp.WriteIcon:
-                Sink.WriteIcon(op.Icon!.Value, op.Color, op.Href);
+                _sink.WriteIcon(op.Icon!.Value, op.Color, op.Href);
                 break;
             case SharedCoreOp.WriteCodeHeader:
-                Sink.WriteCodeHeader(op.Text);
+                _sink.WriteCodeHeader(op.Text);
                 break;
             case SharedCoreOp.TableEvent:
-                Sink.TableEvent(op.TableEventKind, op.Alignments);
+                _sink.TableEvent(op.TableEventKind, op.Alignments);
                 break;
             case SharedCoreOp.BlankLine:
-                Sink.BlankLine();
+                _sink.BlankLine();
                 break;
             case SharedCoreOp.HorizontalRule:
-                Sink.HorizontalRule(op.RuleMaxWidth);
+                _sink.HorizontalRule(op.RuleMaxWidth);
                 break;
             case SharedCoreOp.EnsureNewLine:
-                Sink.EnsureNewLine();
+                _sink.EnsureNewLine();
                 break;
             case SharedCoreOp.FinishLine:
-                Sink.FinishLine();
+                _sink.FinishLine();
                 break;
         }
     }
@@ -276,14 +276,14 @@ public abstract class CoreViewBase : GraphicsView
     /// <summary>Replays the full write stream into a clean sink (reset, resize, remeasure).</summary>
     protected void Rebuild()
     {
-        Sink.Reset();
-        Sink.SetWidth(_viewWidth);
+        _sink.Reset();
+        _sink.SetWidth(_viewWidth);
         foreach (var op in _ops)
         {
             Apply(op);
         }
         // The replay's open region is laid out at the new width before the height update.
-        Sink.Flush();
+        _sink.Flush();
         UpdateHeight();
     }
 
@@ -294,7 +294,7 @@ public abstract class CoreViewBase : GraphicsView
         // extent. The minimum is 400 (matching the initial HeightRequest) so the Win2D
         // rendering surface is never created at a near-zero size that would clip all
         // content.
-        double newHeight = Math.Max(Sink.ContentHeight + MarkdownRenderer.TopPadding, 400);
+        double newHeight = Math.Max(_sink.ContentHeight + MarkdownRenderer.TopPadding, 400);
         if (Math.Abs(newHeight - HeightRequest) > 0.5)
         {
             HeightRequest = newHeight;
@@ -377,7 +377,7 @@ public abstract class CoreViewBase : GraphicsView
             // paper fill is the view's Background (white by default), so a transparent
             // background lets the host's own background show through.
             var background = (_view.Background as SolidColorBrush)?.Color ?? Colors.White;
-            _view._renderer.Paint(canvas, _view.Sink.Lines, _view._viewWidth, (float)_view.Height, 0, background);
+            _view._renderer.Paint(canvas, _view._sink.Lines, _view._viewWidth, (float)_view.Height, 0, background);
         }
     }
 }

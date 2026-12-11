@@ -13,11 +13,11 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 /// </summary>
 internal sealed class SharedCoreOpQueue : ISharedCoreWriter
 {
-    private readonly object gate = new();
-    private readonly List<SharedCoreWriteOp> pending = new();
-    private readonly IDispatcher dispatcher;
-    private readonly Action drainCallback;
-    private bool notifyScheduled;
+    private readonly object _gate = new();
+    private readonly List<SharedCoreWriteOp> _pending = new();
+    private readonly IDispatcher _dispatcher;
+    private readonly Action _drainCallback;
+    private bool _notifyScheduled;
 
     /// <param name="dispatcher">The UI dispatcher the drain runs on.</param>
     /// <param name="drainCallback">
@@ -26,8 +26,8 @@ internal sealed class SharedCoreOpQueue : ISharedCoreWriter
     /// </param>
     internal SharedCoreOpQueue(IDispatcher dispatcher, Action drainCallback)
     {
-        this.dispatcher = dispatcher;
-        this.drainCallback = drainCallback;
+        _dispatcher = dispatcher;
+        _drainCallback = drainCallback;
     }
 
     public void PushFrame(FrameSpec spec) => Enqueue(new SharedCoreWriteOp(SharedCoreOp.PushFrame, string.Empty, FontStyleType.Normal, 0, Colors.Black, false, Frame: spec));
@@ -56,9 +56,9 @@ internal sealed class SharedCoreOpQueue : ISharedCoreWriter
 
     private void Enqueue(SharedCoreWriteOp op)
     {
-        lock (gate)
+        lock (_gate)
         {
-            pending.Add(op);
+            _pending.Add(op);
         }
         ScheduleNotify();
     }
@@ -66,32 +66,32 @@ internal sealed class SharedCoreOpQueue : ISharedCoreWriter
     /// <summary>Schedules at most one main-thread drain per batch (coalesced notify).</summary>
     private void ScheduleNotify()
     {
-        lock (gate)
+        lock (_gate)
         {
-            if (notifyScheduled)
+            if (_notifyScheduled)
             {
                 return;
             }
-            notifyScheduled = true;
+            _notifyScheduled = true;
         }
-        dispatcher.Dispatch(() =>
+        _dispatcher.Dispatch(() =>
         {
-            lock (gate)
+            lock (_gate)
             {
-                notifyScheduled = false;
+                _notifyScheduled = false;
             }
-            drainCallback();
+            _drainCallback();
         });
     }
 
     /// <summary>Removes and returns all pending operations in write order (main thread).</summary>
     public List<SharedCoreWriteOp> Drain()
     {
-        lock (gate)
+        lock (_gate)
         {
-            var result = new List<SharedCoreWriteOp>(pending.Count);
-            result.AddRange(pending);
-            pending.Clear();
+            var result = new List<SharedCoreWriteOp>(_pending.Count);
+            result.AddRange(_pending);
+            _pending.Clear();
             return result;
         }
     }
@@ -99,9 +99,9 @@ internal sealed class SharedCoreOpQueue : ISharedCoreWriter
     /// <summary>Removes all pending operations (a new stream supersedes the parse).</summary>
     public void Clear()
     {
-        lock (gate)
+        lock (_gate)
         {
-            pending.Clear();
+            _pending.Clear();
         }
     }
 }

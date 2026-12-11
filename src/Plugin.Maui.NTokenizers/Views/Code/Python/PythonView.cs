@@ -22,7 +22,7 @@ public sealed class PythonView : CodeViewBase
     protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
         PythonTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
         {
-            Emit(token, CodeStyles.Python, Queue);
+            Emit(token, CodeStyles.Python, _queue);
             return Task.CompletedTask;
         });
 

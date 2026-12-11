@@ -22,7 +22,7 @@ public sealed class JsonView : CodeViewBase
     protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
         JsonTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
         {
-            Emit(token, CodeStyles.Json, Queue);
+            Emit(token, CodeStyles.Json, _queue);
             return Task.CompletedTask;
         });
 

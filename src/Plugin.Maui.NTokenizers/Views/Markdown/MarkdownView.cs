@@ -91,7 +91,7 @@ public class MarkdownView : CoreViewBase
     }
 
     // The source captured by the current parse; replaced on every new Stream.
-    private Task<string> sourceTask = Task.FromResult(string.Empty);
+    private Task<string> _sourceTask = Task.FromResult(string.Empty);
 
     /// <summary>
     /// The Markdown source of the current <see cref="Stream"/>, captured verbatim by
@@ -101,7 +101,7 @@ public class MarkdownView : CoreViewBase
     /// captured text: consumers that need the source itself (a chat history entry, an
     /// export) await this instead of buffering the stream beside the control.
     /// </summary>
-    public Task<string> SourceTask => sourceTask;
+    public Task<string> SourceTask => _sourceTask;
 
     public static readonly BindableProperty FontProperty =
         BindableProperty.Create(
@@ -215,7 +215,7 @@ public class MarkdownView : CoreViewBase
     /// </summary>
     private int HitTestCopyIcon(double x, double y)
     {
-        var lines = Sink.Lines;
+        var lines = _sink.Lines;
         for (var i = 0; i < lines.Count; i++)
         {
             if (lines[i].CodeHeader is not { } header)
@@ -243,7 +243,7 @@ public class MarkdownView : CoreViewBase
     /// </summary>
     private void CopyRenderedCode(int headerIndex)
     {
-        var lines = Sink.Lines;
+        var lines = _sink.Lines;
         var header = lines[headerIndex].CodeHeader!;
         var sb = new StringBuilder();
         for (var j = headerIndex + 1; j < lines.Count && lines[j].Bands.Count > 0; j++)
@@ -281,7 +281,7 @@ public class MarkdownView : CoreViewBase
     /// </summary>
     private string? HitTestLink(double x, double y)
     {
-        foreach (var line in Sink.Lines)
+        foreach (var line in _sink.Lines)
         {
             var lineTop = line.Y + MarkdownRenderer.TopPadding;
             if (y < lineTop || y > lineTop + line.Height)
@@ -399,10 +399,10 @@ public class MarkdownView : CoreViewBase
 
     private void OnStreamChanged(Stream? newStream)
     {
-        ParseCts?.Cancel();
-        ParseCts?.Dispose();
-        ParseCts = null;
-        Queue.Clear();
+        _parseCts?.Cancel();
+        _parseCts?.Dispose();
+        _parseCts = null;
+        _queue.Clear();
         ClearOps();
         Rebuild();
         if (newStream is not null)
@@ -418,16 +418,16 @@ public class MarkdownView : CoreViewBase
 
     private void StartParse(Stream stream)
     {
-        ParseCts = new CancellationTokenSource();
-        var token = ParseCts.Token;
+        _parseCts = new CancellationTokenSource();
+        var token = _parseCts.Token;
         SetValue(IsStreamingProperty, true);
         // The root context dispatches the root-level tokens; block sub-documents
         // recurse into child contexts (the frame stack is per-parse, never shared).
-        var root = new SharedCoreContext(Queue, Style);
+        var root = new SharedCoreContext(_queue, Style);
         // The parse is the recording entry point: it captures the source verbatim as
         // it reads, surfaced through SourceTask. The task now runs to completion
         // before IsStreaming flips (it used to be dropped, flipping immediately).
-        sourceTask = Task.Run(async () =>
+        _sourceTask = Task.Run(async () =>
         {
             try
             {

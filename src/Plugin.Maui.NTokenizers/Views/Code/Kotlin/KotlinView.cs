@@ -22,7 +22,7 @@ public sealed class KotlinView : CodeViewBase
     protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
         KotlinTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
         {
-            Emit(token, CodeStyles.Kotlin, Queue);
+            Emit(token, CodeStyles.Kotlin, _queue);
             return Task.CompletedTask;
         });
 
