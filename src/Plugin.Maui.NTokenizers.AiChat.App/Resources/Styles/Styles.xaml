@@ -1,4 +1,4 @@
-﻿<ResourceDictionary 
+<ResourceDictionary 
     >
 
     <Style TargetType="ActivityIndicator">

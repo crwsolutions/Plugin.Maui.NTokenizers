@@ -109,12 +109,12 @@
         <Border Grid.Row="0"
                 Background="#2E803E"
                 StrokeThickness="0"
-                Padding="24,18">
-            <Label TextColor="White" FontSize="26">
+                Padding="18">
+            <Label TextColor="White" FontSize="22">
                 <Label.FormattedText>
                     <FormattedString>
                         <Span Text="CRW" FontAttributes="Bold" />
-                        <Span Text=" | NTokenizers | AI Chat Showcase" />
+                        <Span Text="| NTokenizers | AI Chat" />
                     </FormattedString>
                 </Label.FormattedText>
             </Label>
@@ -167,9 +167,21 @@
                          send it is reparented into the chat state's InputDock -->
                     <Border x:Name="InputBar" Style="{StaticResource InputBarStyle}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                            <local:ChatEditor x:Name="PromptEditor"
+                            <!-- Colors are set explicitly, not by the implicit Editor
+                                 style: MAUI implicit styles only match the exact
+                                 TargetType, so the subclass gets no styling and keeps
+                                 the platform default (an underlined EditText, theme
+                                 text color — white in dark mode, i.e. white on white
+                                 here). The bar is hardcoded white, so the text is
+                                 always black and the placeholder a readable gray;
+                                 the transparent background also drops Android's
+                                 default underline drawable. -->
+                            <local:ChatEditor x:Name="PromptEditor" VerticalOptions="Center"
                                               Margin="0,8,0,0"
                                               Placeholder="Type your message..."
+                                              PlaceholderColor="{StaticResource Gray400}"
+                                              TextColor="Black"
+                                              BackgroundColor="Transparent"
                                               FontSize="15"
                                               AutoSize="TextChanges"
                                               MaximumHeightRequest="120"

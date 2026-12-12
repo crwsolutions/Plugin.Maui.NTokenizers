@@ -9,6 +9,8 @@ using Plugin.Maui.NTokenizers.AiChat.App.ViewModels;
 #if WINDOWS
 using Microsoft.Maui.Handlers;
 using Microsoft.Maui.DevFlow.Agent;
+#elif ANDROID
+using Microsoft.Maui.Handlers;
 #endif
 
 namespace Plugin.Maui.NTokenizers.AiChat.App;
@@ -109,6 +111,23 @@ public static class MauiProgram
 					editor.NotifySendRequested();
 				}
 			};
+		});
+#endif
+
+#if ANDROID
+		// The Android Editor maps to a native EditText whose AppCompat theme background
+		// (abc_edit_text_material) draws an underline that takes the accent color when the
+		// field is focused. The handler does not apply XAML's BackgroundColor to the
+		// platform EditText, so that underline survives every state. Clear the background
+		// tint — the drawable's color for every state, focused included — at handler-mapping
+		// time, mirroring the Windows mapper. (SO 76098413; iOS draws no underline.)
+		EditorHandler.Mapper.AppendToMapping(nameof(ChatEditor), (handler, view) =>
+		{
+			if (handler.PlatformView is Android.Views.View platformView)
+			{
+				platformView.BackgroundTintList =
+					Android.Content.Res.ColorStateList.ValueOf(Android.Graphics.Color.Transparent);
+			}
 		});
 #endif
 
