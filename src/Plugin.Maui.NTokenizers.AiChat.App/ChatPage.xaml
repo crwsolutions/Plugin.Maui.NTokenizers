@@ -21,80 +21,55 @@
     <Page.Resources>
         <local:InvertedBooleanConverter x:Key="Invert" />
 
-        <!-- The assistant bubble's shell: white, shadowed, tail bottom-right. The
-             corners point away from each sender (Colin's choice, 2026-12-08): the
-             user's square corner is bottom-left, the assistant's bottom-right. -->
-        <Style x:Key="AssistantBubble" TargetType="Border">
-            <Setter Property="StrokeThickness" Value="0" />
-            <Setter Property="Padding" Value="16,10" />
-            <Setter Property="Background" Value="White" />
-            <Setter Property="HorizontalOptions" Value="Start" />
-            <Setter Property="StrokeShape">
-                <Setter.Value>
-                    <RoundRectangle CornerRadius="20,20,0,20" />
-                </Setter.Value>
-            </Setter>
-            <Setter Property="Shadow">
-                <Setter.Value>
-                    <Shadow Brush="Black" Offset="0,1" Radius="6" Opacity="0.12" />
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <!-- The bubble templates (picked by the page's BubbleTemplateSelector: a
              DataTemplate's root cannot bind, so the variants are separate
              templates, not IsVisible branches). -->
         <DataTemplate x:Key="UserBubbleTemplate" x:DataType="vm:ChatBubbleViewModel">
-            <Border StrokeThickness="0"
-                    Padding="16,10,16,20"
-                    Background="#2E803E"
-                    HorizontalOptions="End">
-                <Border.StrokeShape>
-                    <RoundRectangle CornerRadius="20,20,20,0" />
-                </Border.StrokeShape>
-                <!-- Hosted at the content height (the page clamps every template
-                     view's host), so a short prompt is not 400 px tall (the control's
-                     HeightRequest floor). The page sets the view's width, style
-                     (white text) and text when the bubble materialises: XAML's Style
-                     keyword routes to the View style system (IStyle), not to
-                     MarkdownView's MarkdownStyle. -->
-                <Grid HeightRequest="1">
-                    <md:MarkdownView Background="Transparent"
-                                     VerticalOptions="Start" />
-                </Grid>
-            </Border>
+            <Grid ColumnDefinitions="0.1*,0.9*">
+                <Border Grid.Column="1"
+                        StrokeThickness="0" 
+                        Padding="16,10,16,20"
+                        Background="#2E803E"
+                        StrokeShape="RoundRectangle 20,20,20,0">
+                    <Grid>
+                        <md:MarkdownView Background="Transparent" VerticalOptions="Start" />
+                    </Grid>
+                </Border>
+            </Grid>
         </DataTemplate>
 
         <DataTemplate x:Key="AssistantBubbleTemplate" x:DataType="vm:ChatBubbleViewModel">
-            <Border Style="{StaticResource AssistantBubble}">
-                <VerticalStackLayout Spacing="4">
-                    <!-- While the turn waits for the model's first word (Pending):
+            <Grid ColumnDefinitions="0.9*,0.1*">
+                <Border StrokeThickness="0"
+                        Padding="16,10"
+                        Background="White"
+                        StrokeShape="RoundRectangle 20,20,0,20"
+                        Shadow="0 1 6 Black 0.12">
+                    <Grid>
+                        <!-- While the turn waits for the model's first word (Pending):
                          the animated typing-dots placeholder. Once the stream is
                          attached the live render takes over (and the dots' wave
                          stops with them). -->
-                    <local:TypingDots IsVisible="{Binding IsPending}"
+                        <local:TypingDots IsVisible="{Binding IsPending}"
                                       HorizontalOptions="Start"
                                       Margin="0,4" />
-                    <!-- A failed turn shows its error message. Explicit black: the
+                        <!-- A failed turn shows its error message. Explicit black: the
                          implicit Label style follows the system theme (white in
                          dark), and the bubble is hardcoded white. -->
-                    <Label Text="{Binding Content}"
+                        <Label Text="{Binding Content}"
                            IsVisible="{Binding IsFailed}"
                            FontSize="14"
                            TextColor="Black" />
-                    <!-- The live stream: the message's Stream (assigned when the
+                        <!-- The live stream: the message's Stream (assigned when the
                          model's first word lands) is read by the bubble's own
                          MarkdownView, which captures the raw markdown itself; the
                          page wires the view's completion back to the message. No
                          Text binding: at completion the view already renders
                          exactly what the captured source parses to. -->
-                    <Grid HeightRequest="1">
-                        <md:MarkdownView Background="Transparent"
-                                         VerticalOptions="Start"
-                                         Stream="{Binding Stream}" />
+                        <md:MarkdownView Background="Transparent" VerticalOptions="Start" Stream="{Binding Stream}" />
                     </Grid>
-                </VerticalStackLayout>
-            </Border>
+                </Border>
+            </Grid>
         </DataTemplate>
 
         <!-- The input bar's shell -->
@@ -136,7 +111,7 @@
                   IsVisible="{Binding IsChatStarted}">
                 <ScrollView x:Name="ChatScroll" Grid.Row="0">
                     <VerticalStackLayout x:Name="ChatStack"
-                                         Padding="24,24,24,8"
+                                         Padding="12"
                                          Spacing="16">
 
                         <!-- All bubbles (user, assistant — pending, streaming,
@@ -164,7 +139,7 @@
                 <VerticalStackLayout x:Name="InitialStack"
                                      VerticalOptions="Center"
                                      Spacing="36"
-                                     Padding="24,0">
+                                     Padding="12,0">
                     <Label Text="What are we going to do today?"
                            FontSize="24"
                            TextColor="#224529"

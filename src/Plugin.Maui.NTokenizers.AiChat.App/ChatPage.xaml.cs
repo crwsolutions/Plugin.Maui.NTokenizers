@@ -48,17 +48,6 @@ public partial class ChatPage : ContentPage
         // and — for the assistant bubbles — wires the view's completion to its message.
         ChatStack.DescendantAdded += OnDescendantAdded;
 
-        // Window resize: every bubble keeps a fixed width (the control has no
-        // content-width measurement), so a resize re-issues the width to each
-        // materialised bubble's view — the control replays its layout at the new
-        // width, and the content-height clamps follow through ContentHeightChanged.
-        SizeChanged += (_, _) =>
-        {
-            foreach (var view in _bubbleViews)
-            {
-                view.WidthRequest = BubbleWidth;
-            }
-        };
 
         // DataTemplates have no binding context of their own, so the bubble's root
         // cannot bind IsVisible — the page wires the template selector instead.
@@ -85,11 +74,6 @@ public partial class ChatPage : ContentPage
         _viewModel.CancelRequest();
     }
 
-    // The demo's max-width 80 %: a fixed 80 % of the chat width (the control has
-    // no content-width measurement). The page's width is used (not the scroll's) —
-    // it is laid out from the first send, before the chat state has measured.
-    private double BubbleWidth => Math.Max(200, (Width > 0 ? Width - 48 : 320) * 0.8);
-
     private void OnDescendantAdded(object? sender, ElementEventArgs e)
     {
         if (e.Element is not MarkdownView markdown)
@@ -97,7 +81,6 @@ public partial class ChatPage : ContentPage
             return;
         }
         _bubbleViews.Add(markdown);
-        markdown.WidthRequest = BubbleWidth;
 
         // XAML's Style keyword routes to the View style system (IStyle), not to
         // MarkdownView's MarkdownStyle — so the user bubble's white text is set
