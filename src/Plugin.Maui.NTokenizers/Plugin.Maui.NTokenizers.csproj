@@ -1,8 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<!-- The neutral asset serves iOS/Windows consumers; the android asset carries the
-		     monospace measure bypass (Internal/PlatformMonoMeasure.cs). -->
+		<!-- Android system monospace uses native Typeface measurement and drawing to avoid
+			 MAUI Graphics treating the system family name as a missing app font asset. -->
 		<TargetFrameworks>net11.0;net11.0-android</TargetFrameworks>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>

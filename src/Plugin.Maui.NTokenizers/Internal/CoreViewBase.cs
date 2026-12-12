@@ -77,7 +77,7 @@ public abstract class CoreViewBase : GraphicsView
 
     protected CoreViewBase()
     {
-        _renderer = new MarkdownRenderer(_style, ResolveFamily);
+        _renderer = new MarkdownRenderer(_style, ResolveFamily, UsesAndroidSystemMonospace);
         _sink = new SharedCoreSink(_style, MeasureWidth);
         _drawable = new CoreViewDrawable(this);
         Drawable = _drawable;
@@ -116,6 +116,9 @@ public abstract class CoreViewBase : GraphicsView
     /// monospace default.
     /// </summary>
     protected virtual string MonospaceFontName => string.Empty;
+
+    private bool UsesAndroidSystemMonospace() =>
+        OperatingSystem.IsAndroid() && string.IsNullOrWhiteSpace(MonospaceFontName);
 
     /// <summary>Raised by <see cref="UpdateHeight"/> whenever the content height changed.</summary>
     protected virtual void OnContentHeightChanged()
@@ -311,8 +314,14 @@ public abstract class CoreViewBase : GraphicsView
         var canvas = _drawable.Canvas;
         if (canvas is not null && text.Length > 0)
         {
-            var font = new GFont(ResolveFamily(monospace), weight, fontStyle);
             var size = (float)_style.TextSize;
+#if ANDROID
+            if (monospace && UsesAndroidSystemMonospace())
+            {
+                return AndroidMonospaceText.Measure(text, size, weight, fontStyle, canvas.DisplayScale);
+            }
+#endif
+            var font = new GFont(ResolveFamily(monospace), weight, fontStyle);
             var width = canvas.GetStringSize(text, font, size).Width;
 
             var trailing = 0;

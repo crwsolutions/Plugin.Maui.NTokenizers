@@ -17,11 +17,13 @@ internal sealed class MarkdownRenderer
 
     /// <summary>Resolves the family string for a run (monospace flag: inline code).</summary>
     private readonly Func<bool, string> _resolveFamily;
+    private readonly Func<bool> _usesAndroidSystemMonospace;
 
-    public MarkdownRenderer(MarkdownStyle style, Func<bool, string> resolveFamily)
+    public MarkdownRenderer(MarkdownStyle style, Func<bool, string> resolveFamily, Func<bool> usesAndroidSystemMonospace)
     {
         _style = style;
         _resolveFamily = resolveFamily;
+        _usesAndroidSystemMonospace = usesAndroidSystemMonospace;
     }
 
     /// <summary>Top padding so the first line is never clipped by the ScrollView.</summary>
@@ -398,9 +400,6 @@ internal sealed class MarkdownRenderer
             }
         }
 
-        canvas.FontColor = seg.Color;
-        canvas.FontSize = fontSize;
-        canvas.Font = new GFont(_resolveFamily(seg.Monospace), seg.Weight, seg.FontStyle);
         // The bounding-box overload pins the line box top to y on every
         // platform (the bare DrawString overloads position relative to a
         // FontSize band on Win2D, which shifts the glyphs upward). Monospace runs
@@ -418,7 +417,21 @@ internal sealed class MarkdownRenderer
         var boxHeight = seg.Decoration is SharedCoreDecoration.Subscript or SharedCoreDecoration.Superscript
             ? fontSize * 1.3f  // a bit of breathing room above/below the glyphs
             : MathF.Max(lineHeight, fontSize * 1.4f);
+#if ANDROID
+        if (!_usesAndroidSystemMonospace() || !seg.Monospace ||
+            !AndroidMonospaceText.TryDraw(canvas, seg.Text, x, segY, fontSize, seg.Weight, seg.FontStyle, seg.Color))
+        {
+            canvas.FontColor = seg.Color;
+            canvas.FontSize = fontSize;
+            canvas.Font = new GFont(_resolveFamily(seg.Monospace), seg.Weight, seg.FontStyle);
+            canvas.DrawString(seg.Text, x, segY, MathF.Max(1, viewWidth - x), boxHeight, HorizontalAlignment.Left, VerticalAlignment.Top);
+        }
+#else
+        canvas.FontColor = seg.Color;
+        canvas.FontSize = fontSize;
+        canvas.Font = new GFont(_resolveFamily(seg.Monospace), seg.Weight, seg.FontStyle);
         canvas.DrawString(seg.Text, x, segY, MathF.Max(1, viewWidth - x), boxHeight, HorizontalAlignment.Left, VerticalAlignment.Top);
+#endif
 
         // A strikethrough line through the run (console: Decoration.Strikethrough).
         // The segment width includes the word's own trailing space, so consecutive
