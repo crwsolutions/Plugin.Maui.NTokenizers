@@ -26,18 +26,19 @@ public static class MauiProgram
 				fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
 			});
 
-		// The LLM config points at a local llama.cpp server — it speaks the OpenAI
-		// chat-completions protocol and requires an API key value but ignores it;
-		// the endpoint is the server's base URL (the SDK appends the path), so
-		// swapping in OpenAI is "https://api.openai.com/v1/" plus a real key and
-		// model. Android emulator note: the host's localhost is 10.0.2.2 from inside
-		// the emulator.
-		var endpoint = "http://localhost:8080/";
-		var modelId = "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:Q6_K";
-		Debug.WriteLine($"Requested model: {modelId}");
+        // The LLM config points at a local llama.cpp server — it speaks the OpenAI
+        // chat-completions protocol and requires an API key value but ignores it;
+        // the endpoint is the server's base URL (the SDK appends the path), so
+        // swapping in OpenAI is "https://api.openai.com/v1/" plus a real key and
+        // model. Android emulator note: the host's localhost is 10.0.2.2 from inside
+        // the emulator.
+        var endpoint = "http://localhost:8080/"; 
+		var modelId = "dummy";
+		var key = "dummy"; // llama.cpp requires one, value ignored
+        Debug.WriteLine($"Requested model: {modelId}");
 
 		builder.Services.AddChatClient(new OpenAIClient(
-					new ApiKeyCredential("dummy"), // llama.cpp requires one, value ignored
+					new ApiKeyCredential(key),
 					new OpenAIClientOptions { Endpoint = new Uri(endpoint) })
 			.GetChatClient(modelId)
 			.AsIChatClient()

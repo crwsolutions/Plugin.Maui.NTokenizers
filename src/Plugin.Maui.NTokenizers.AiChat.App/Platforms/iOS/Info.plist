@@ -45,5 +45,13 @@
 	</dict>
 	<key>XSAppIconAssets</key>
 	<string>Assets.xcassets/appicon.appiconset</string>
+	<!-- Demo app: the chat streams from a plain-HTTP llama.cpp server on the
+	     local network. The server is addressed by IP literal, which ATS exception
+	     domains cannot match, so cleartext loads are allowed outright. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
 </dict>
 </plist>
