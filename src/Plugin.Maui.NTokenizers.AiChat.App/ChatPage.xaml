@@ -2,6 +2,7 @@
 
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
              xmlns:local="clr-namespace:Plugin.Maui.NTokenizers.AiChat.App"
              xmlns:vm="clr-namespace:Plugin.Maui.NTokenizers.AiChat.App.ViewModels"
              xmlns:md="clr-namespace:Plugin.Maui.NTokenizers"
@@ -9,6 +10,13 @@
              x:DataType="vm:ChatPageViewModel"
              Title="AI Chat Showcase"
              Background="#F6F9F5">
+
+    <ContentPage.Behaviors>
+        <!-- Green status bar matching the icon/splash (#2E803E); white icons on the
+             dark green. Windows has no system status bar (no-op there). -->
+        <toolkit:StatusBarBehavior StatusBarColor="#2E803E"
+                                   StatusBarStyle="LightContent" />
+    </ContentPage.Behaviors>
 
     <Page.Resources>
         <local:InvertedBooleanConverter x:Key="Invert" />
