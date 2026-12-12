@@ -42,8 +42,14 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore.Blocks;
 /// </summary>
 internal static class CodeBlock
 {
-    /// <summary>The content's inset from the band's left edge (points) — the indented-code band's inset, shared so both code paths align.</summary>
-    private const float Padding = 8f;
+    /// <summary>
+    /// The code band's content inset (points): from the band's left edge and right
+    /// edge, and above the frame's first line (the header strip's clearance — the
+    /// strip paints after the bands and would otherwise cover the band's top
+    /// extension, leaving the code flush against the strip). Shared with the
+    /// indented-code band so both paths align.
+    /// </summary>
+    private const float Padding = 6f;
 
     /// <summary>
     /// Writes the fenced code block: the header strip, the band frame, the optional
@@ -116,10 +122,14 @@ internal static class CodeBlock
     /// <summary>
     /// The frame the fenced block declares — the indented-code band (the style's code
     /// background, the accent falls back to it so the box has no edge bar) with the
-    /// content inset by <see cref="Padding"/>. No bar level: the band is the decoration.
+    /// content inset by <see cref="Padding"/> — plus the first line's top padding, the
+    /// clearance between the header strip and the first code line. No bar level: the
+    /// band is the decoration.
     /// </summary>
     private static FrameSpec DeclareFrame(MarkdownStyle style) => new(
         Width: Padding,
         ContributesBarLevel: false,
-        BandBackground: style.CodeBlockBackground);
+        BandBackground: style.CodeBlockBackground,
+        FirstLineTopPadding: Padding,
+        RightInset: Padding);
 }

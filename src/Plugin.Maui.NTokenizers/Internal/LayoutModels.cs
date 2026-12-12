@@ -32,6 +32,13 @@ internal sealed class LayoutLine
     public float ContentX { get; init; }
 
     /// <summary>
+    /// Top inset (points) stamped from the active frames' first-line top padding:
+    /// the renderer paints the line's content this far below the line's top, and
+    /// <see cref="Height"/> already carries it. 0 for every line but a frame's first.
+    /// </summary>
+    public float TopInset { get; init; }
+
+    /// <summary>
     /// Left-side marker segments stamped onto the line from the active frame markers
     /// (the list markers): drawn left of <see cref="ContentX"/>, inside the composed
     /// prefix, at their stamped X. Empty for frames without a marker.

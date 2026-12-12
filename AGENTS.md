@@ -314,8 +314,9 @@ definition line to the parent).
 **Indented code rendering** (model decisions beyond the console): the block
 renders as a pre block — monospace runs in the body color on a light gray band
 (`MarkdownStyle.CodeBlockBackground`, GitHub's code tint #F6F8FA; the band's accent falls
-back to the background, so the box has no edge bar) with the content inset 8 pt. No bar
-and no `code:` label (the console's label and code border are terminal artifacts; a
+back to the background, so the box has no edge bar) with the content inset 6 pt on
+both sides (the wrap shrinks by the right inset — `FrameSpec.RightInset`; the band
+itself still runs to the edges). No bar and no `code:` label (the console's label and code border are terminal artifacts; a
 rendered view does not need to announce the region; the band is this renderer's addition —
 the user's request, the console's code region has no background). The recipe
 (`Blocks/IndentedCodeBlock.cs`) declares the banded frame — which also makes Commit finish
@@ -337,7 +338,13 @@ context — the indented-code path. The strip carries the fence's language as it
 label — the **raw fence string** (```PY stays 'PY', ```js stays 'js'), read from
 `ICodeBlockMetadata.Language`, so an unknown language carries its raw string too
 and an empty fence carries none — drawn left-aligned at the code's inset and
-vertically centered in the strip (the label belongs inside the strip).
+vertically centered in the strip (the label belongs inside the strip). The first
+code line carries a top inset (`FrameSpec.FirstLineTopPadding`, 6 pt — the code
+band's inset): the strip paints after the bands and covers the band's top
+extension, so without the inset the code would sit flush against the strip; the
+sink grows the first line's height by it and stamps it as `LayoutLine.TopInset`,
+and the renderer paints the line's content below the gap (the indented-code band
+needs no inset — there the 6 pt band extension above the first line is visible).
 Highlighting is four roles — keyword `#0000FF`, string `#A31515`, comment `#008000`,
 number `#098658` (`CodePalette.Default`, GitHub/VS-light taste; the console's ANSI
 colors are the artifact this rejects) — identifiers/operators/punctuation stay neutral:
@@ -468,7 +475,7 @@ no bar level), `HeadingBlock` (a frame that carries only a text scale — no pre
 bar: the console's bigger heading text, ratios in `MarkdownStyle`),
 `CustomContainerBlock` (the quote's frame plus a band — background + accent colors from
 `MarkdownStyle.CustomContainerPalettes`; no bar level), `IndentedCodeBlock` (a banded
-frame — the gray code background + 8 pt inset, no bar — plus the preformatted content
+frame — the gray code background + 6 pt inset, no bar — plus the preformatted content
 state on the context), `CodeBlock` (the indented-code band plus the header-strip op,
 the strip's label and the 17-arm metadata dispatch with the generic fallback),
 `TableBlock` (the region-family recipe — no frame: it stamps `TableEvent` lifecycle

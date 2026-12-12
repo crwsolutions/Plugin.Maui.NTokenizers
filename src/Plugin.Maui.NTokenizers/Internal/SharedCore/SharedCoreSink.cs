@@ -47,12 +47,13 @@ internal sealed class SharedCoreSink
 
     // The code header strip's geometry (points): a fixed height, the copy icon's square
     // and its right-edge margin, the label's left inset. The stamp carries the computed
-    // facts, so the renderer and the view's hit-test share one set. The label inset
-    // matches the code band's content inset, so the label sits above the code's column.
+    // facts, so the renderer and the view's hit-test share one set. The label inset and
+    // the icon margin match the code band's content inset, so the label sits above the
+    // code's column and the icon above its right edge.
     private const float CodeHeaderHeight = 28f;
     private const float CodeHeaderIconSize = 14f;
-    private const float CodeHeaderIconMargin = 8f;
-    private const float CodeHeaderLabelInset = 8f;
+    private const float CodeHeaderIconMargin = 6f;
+    private const float CodeHeaderLabelInset = 6f;
 
     /// <summary>
     /// The open region (the region family's exclusive output slot — at most one): the
@@ -318,6 +319,24 @@ internal sealed class SharedCoreSink
     }
 
     /// <summary>
+    /// The composed right inset: the sum of the active frames' declared right insets —
+    /// the space the content keeps from the pass's right edge (the mirror of the prefix
+    /// width; a band still runs to the edge, only the wrap shrinks).
+    /// </summary>
+    private float RightInset
+    {
+        get
+        {
+            float w = 0;
+            foreach (var f in _frames)
+            {
+                w += f.Spec.RightInset;
+            }
+            return w;
+        }
+    }
+
+    /// <summary>
     /// The frame's prefix width: a marker frame reserves a gutter of at least a fixed
     /// cell — the measured width of the body font's widest two-digit number cell plus
     /// the gap — so every item's content starts at the same column regardless of its
@@ -366,13 +385,27 @@ internal sealed class SharedCoreSink
         // (console: EnsurePrefixed — the prefix is written once, at line start).
         var scale = CurrentLineScale;
 
+        // The composed first-line top inset: the frames still on their first line
+        // contribute their declared top padding (the code frame's clearance above
+        // the first code line). The line's height carries it, so the cursor and
+        // the band box advance past the gap.
+        float topInset = 0f;
+        foreach (var f in _frames)
+        {
+            if (!f.FirstLineDone)
+            {
+                topInset += f.Spec.FirstLineTopPadding;
+            }
+        }
+
         var line = new LayoutLine
         {
             Y = _cursorY,
-            Height = CurrentLineHeight,
+            Height = CurrentLineHeight + topInset,
             Scale = scale,
             BarDepth = ComposedBarDepth,
             ContentX = PrefixWidth,
+            TopInset = topInset,
         };
 
         // The walk composes the line's left side, frame by frame:
@@ -575,7 +608,7 @@ internal sealed class SharedCoreSink
         var size = (float)_style.TextSize;
         var gap = _measure(" ", FontStyleType.Normal, 0, monospace: false);
         var advance = (size + gap) * CurrentLineScale;
-        var wrapWidth = (_width - PrefixWidth) * CurrentLineScale;
+        var wrapWidth = (_width - PrefixWidth - RightInset) * CurrentLineScale;
         if (_lineHasContent && _cursorX + advance > wrapWidth)
         {
             EndLine();
@@ -765,14 +798,15 @@ internal sealed class SharedCoreSink
             // Wrap: if this word would overflow and the line already carries content,
             // start a fresh line (rebuilding the left side) first. A word wider than
             // the whole line overflows unsplit. The width is the pass width minus the
-            // composed prefix, scaled by the line's text scale — the console's
-            // AvailableWidth counts the window in cells, and a scaled character occupies
-            // one bigger cell (both sides scale, so the comparison stays in painted px).
+            // composed prefix and right inset, scaled by the line's text scale — the
+            // console's AvailableWidth counts the window in cells, and a scaled
+            // character occupies one bigger cell (both sides scale, so the comparison
+            // stays in painted px).
             // The word's painted advance: the measured (body-size) width times the line's
             // text scale. One number for the wrap test, the stamped width, and the cursor
             // — they must not disagree or a scaled line's words overlap.
             var advance = w * CurrentLineScale;
-            var wrapWidth = (_width - PrefixWidth) * CurrentLineScale;
+            var wrapWidth = (_width - PrefixWidth - RightInset) * CurrentLineScale;
             if (_lineHasContent && _cursorX + advance > wrapWidth)
             {
                 EndLine();

@@ -79,6 +79,19 @@ internal enum SharedCoreOp
 /// active — the scaled line box otherwise leaves the glyphs almost touching the next
 /// line. 0 (the default) keeps the plain line height.
 /// </param>
+/// <param name="FirstLineTopPadding">
+/// Extra space (points) above the frame's first line: the sink grows that line's
+/// height by it and stamps it as the line's top inset, so the content paints below
+/// the gap while the band (when one is declared) covers it. The code frame declares
+/// it — the clearance between the header strip and the first code line. 0 (the
+/// default) keeps the plain line height.
+/// </param>
+/// <param name="RightInset">
+/// The right-side inset (points) the frame's content keeps from the pass's right
+/// edge — <see cref="Width"/> mirrored: the wrap width shrinks by it, while a band
+/// (when declared) still runs to the edge. The code frame declares it so the code
+/// text insets on both sides. 0 (the default) lets the content wrap at the edge.
+/// </param>
 /// <param name="BandBackground">
 /// The light background color of the band the frame paints: the sink stamps it (with
 /// the band's left edge) on every line written while the frame is active, and the
@@ -94,7 +107,7 @@ internal enum SharedCoreOp
 /// text color. A recipe declares it when the surrounding block paints its content in a
 /// single inherited color (the context's content color), so the marker cascades with it.
 /// </param>
-internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel, string? Marker = null, float? LineScale = null, float BottomMargin = 0f, Color? BandBackground = null, Color? BandAccent = null, Color? MarkerColor = null);
+internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel, string? Marker = null, float? LineScale = null, float BottomMargin = 0f, Color? BandBackground = null, Color? BandAccent = null, Color? MarkerColor = null, float FirstLineTopPadding = 0f, float RightInset = 0f);
 
 /// <summary>
 /// The lifecycle events of a table region (<see cref="SharedCoreOp.TableEvent"/>): the

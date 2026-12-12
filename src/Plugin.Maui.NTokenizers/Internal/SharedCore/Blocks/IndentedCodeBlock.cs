@@ -22,8 +22,8 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore.Blocks;
 /// </summary>
 internal static class IndentedCodeBlock
 {
-    /// <summary>The content's inset from the band's left edge (points) — see <see cref="DeclareFrame"/>.</summary>
-    private const float Padding = 8f;
+    /// <summary>The content's inset from the band's left and right edges (points) — see <see cref="DeclareFrame"/>.</summary>
+    private const float Padding = 6f;
 
     /// <summary>
     /// Writes the indented code block: the content streams through a child context that
@@ -53,11 +53,13 @@ internal static class IndentedCodeBlock
 
     /// <summary>
     /// The frame a code block declares: the style's code background as the band — the
-    /// accent falls back to the background, so the box has no visible edge bar — with the
-    /// content inset by <see cref="Padding"/>. No bar level: the band is the decoration.
+    /// accent falls back to the background, so the box has no visible edge bar — with
+    /// the content inset by <see cref="Padding"/> on both sides (the band itself runs
+    /// to the edges). No bar level: the band is the decoration.
     /// </summary>
     private static FrameSpec DeclareFrame(MarkdownStyle style) => new(
         Width: Padding,
         ContributesBarLevel: false,
-        BandBackground: style.CodeBlockBackground);
+        BandBackground: style.CodeBlockBackground,
+        RightInset: Padding);
 }

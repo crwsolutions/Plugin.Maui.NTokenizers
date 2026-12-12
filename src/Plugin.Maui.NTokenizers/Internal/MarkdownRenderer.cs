@@ -55,6 +55,11 @@ internal sealed class MarkdownRenderer
 
             var y = line.Y + TopPadding - scrollOffset;
 
+            // The line's top inset (the frame's first-line top padding): the content
+            // paints below the gap; the line's height already carries it.
+            y += line.TopInset;
+            var contentBoxHeight = line.Height - line.TopInset;
+
             // The line's own text size: the body size times the stamped frame scale
             // (the console's bigger heading text; 1x = body). Everything below derives
             // from it — the font size, the baseline pair, the mid-line positions.
@@ -153,14 +158,14 @@ internal sealed class MarkdownRenderer
             // drawn inside the composed prefix, left of the content.
             foreach (var seg in line.Markers)
             {
-                DrawTextSegment(canvas, seg, seg.X, y, line.Height, textSize, baselineShift, viewWidth);
+                DrawTextSegment(canvas, seg, seg.X, y, contentBoxHeight, textSize, baselineShift, viewWidth);
             }
 
             DrawLinkUnderlines(canvas, line, y, textSize, baselineShift);
 
             foreach (var seg in line.Segments)
             {
-                DrawTextSegment(canvas, seg, line.ContentX + seg.X, y, line.Height, textSize, baselineShift, viewWidth);
+                DrawTextSegment(canvas, seg, line.ContentX + seg.X, y, contentBoxHeight, textSize, baselineShift, viewWidth);
             }
         }
 
