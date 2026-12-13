@@ -123,8 +123,9 @@ public abstract class CodeViewBase : CoreViewBase
 
         // The pan frame: the standalone code views own no block frame, but their
         // content is pre content like any code block — the frame stamps the pan group
-        // (the sink does not wrap while it is active; an over-wide source line pans
-        // instead of running off the edge). Pushed before the parse writes and popped
+        // (the sink does not wrap while it is active, unless the style's WrapCode
+        // reinterprets it and wraps the content at prose granularity; an over-wide
+        // source line pans instead of running off the edge). Pushed before the parse writes and popped
         // after the final line, so the replay handles it like any recipe frame.
         _queue.PushFrame(PanFrame);
 
@@ -154,7 +155,9 @@ public abstract class CodeViewBase : CoreViewBase
     /// <summary>
     /// The pan frame the parse runs inside (width 0, no bar, no band): the standalone
     /// code view's content is the whole viewport — the frame only carries the pan-group
-    /// stamp (no wrapping; horizontal pan for over-wide source lines).
+    /// stamp (no wrapping; horizontal pan for over-wide source lines). WrapCode
+    /// reinterprets the frame at layout time: the frame stays declared, the content
+    /// wraps like prose.
     /// </summary>
     private static readonly FrameSpec PanFrame = new(Width: 0f, ContributesBarLevel: false, IsPanGroup: true);
 

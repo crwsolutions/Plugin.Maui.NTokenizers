@@ -153,7 +153,10 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   so the geometry backend completing its own wrapping to that granularity is the console model,
   not drift. The signal is the Write op's `preformatted` flag (the context's pre state — never
   the monospace family, which prose inline code and HTML tags share): pre-formatted content
-  (fenced/indented code, the 17 code views, table cells) never breaks mid-word.
+  (fenced/indented code, the 17 code views, table cells) never breaks mid-word — except
+  under `WrapCode`, where the style reinterprets the code frames' wide content as wrapped
+  and the break completes it like prose (table cells keep the unsplit overflow — their
+  content never rides the wrap path).
 - Wide block-level pre content **pans instead of wrapping** (the pan group — a model
   decision completing the console's contract): the console relies on the terminal to reflow
   an overflowing line (`MarkdownStream.Write` hands the over-wide line to the terminal,
@@ -168,7 +171,15 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   stays the table's own rule, pan-at-floor is the last resort (the console's Spectre sizes
   columns to the console width, so the console never overflows). Which block declares a
   pan group is the recipe's knowledge — the core vocabulary stays generic (*pan group*,
-  *viewport*).
+  *viewport*). `MarkdownStyle.WrapCode` (the `WrapCode` bindable on both view families,
+  default false) flips the handling of the code frames' wide content: the frames stay
+  declared — band, inset and strip are chrome either way — but the sink wraps the content
+  at prose granularity (word wrap + mid-word break at the boundary), stamps no pan group
+  (no clip, no translation, no gesture claim; the copy collector's wrap-continuation join
+  keeps the copied source intact) and the pan mechanism stays inert. The mode is
+  interpreted at layout time — the stamped ops are parse-invariant — so a toggle is a
+  replay, not a re-parse; tables are unaffected (the region line's floor-overflow pan is
+  its own fact).
 - The pan mechanism is **inert when nothing overflows** — a document without wide blocks
   lays out identically: the view holds one offset per group, clamped to
   `[0, widest stamped width − viewport]` after every drain-batch flush and every
@@ -438,15 +449,17 @@ color carries meaning, grammar gets none. The strip travels as its own output ki
 the `WriteCodeHeader` op — stamped as `LayoutLine.CodeHeader` (background, height, icon
 rect, label + label X); the view hit-tests clicks against the stamped icon rect and
 copies the code text of the band
-run below it (every line is a source line — the pan frame never wraps — so the lines
-join with newlines; `Clipboard.SetTextAsync`, failures silent — a click mid-stream
-copies what has rendered so far).
+run below it (the collector joins the run's lines with newlines — a wrap continuation
+joins without one, so the copy is the source verbatim in both pan and `WrapCode` modes;
+`Clipboard.SetTextAsync`, failures silent — a click mid-stream copies what has rendered
+so far).
 
 **Code views & the style API**: 17 public standalone views
 (`CSharpView` … `YamlView`, under `Views/Code/<Lang>/`) render one language's source
 on the same core — no block frame, but the base pushes a bare pan frame (width 0, no
 bar) around the parse, so the view's content is a pan group like any fenced block (no
-wrapping; over-wide source lines pan instead of running off the edge) — `CodeViewBase`
+wrapping; over-wide source lines pan instead of running off the edge — `WrapCode`
+flips it to prose-granularity wrapping) — `CodeViewBase`
 adds a bindable `Stream` (the source of truth: the parse consumes the stream token by
 token, so a chunked pump renders live), the `Source` string convenience mapping onto it
 (the whole string; re-setting cancels the parse and re-parses, the `MarkdownView.Text`

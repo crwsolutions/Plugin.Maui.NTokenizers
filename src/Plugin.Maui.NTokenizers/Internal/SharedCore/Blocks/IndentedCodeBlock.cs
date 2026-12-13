@@ -57,7 +57,8 @@ internal static class IndentedCodeBlock
     /// the content inset by <see cref="Padding"/> on both sides (the band itself runs
     /// to the edges). No bar level: the band is the decoration. The frame is a pan
     /// group: the code does not wrap and an over-wide block pans horizontally — the
-    /// band stays viewport-width (chrome, not content).
+    /// band stays viewport-width (chrome, not content). <see cref="MarkdownStyle.WrapCode"/>
+    /// reinterprets the frame's wide content as wrapped at prose granularity.
     /// </summary>
     private static FrameSpec DeclareFrame(MarkdownStyle style) => new(
         Width: Padding,

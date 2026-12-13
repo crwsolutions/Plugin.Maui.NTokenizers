@@ -438,13 +438,18 @@ internal sealed class SharedCoreSink
         }
 
         // The innermost active pan frame stamps its group id on the line (the pan
-        // group is the line's translation unit; a nested pan frame wins).
+        // group is the line's translation unit; a nested pan frame wins). WrapCode
+        // reinterprets the pan frames' wide content as wrapped: no group is stamped,
+        // so every line is an ordinary line — no clip, no translation, no gesture claim.
         var panGroupId = 0;
-        foreach (var f in _frames)
+        if (!_style.WrapCode)
         {
-            if (f.Spec.IsPanGroup)
+            foreach (var f in _frames)
             {
-                panGroupId = f.PanGroupId;
+                if (f.Spec.IsPanGroup)
+                {
+                    panGroupId = f.PanGroupId;
+                }
             }
         }
 
@@ -793,7 +798,9 @@ internal sealed class SharedCoreSink
         // is one laid-out line at its intrinsic width (the line ends only at '\n') —
         // the over-wide content pans instead (the console relies on the terminal to
         // reflow an overflowing line; a canvas completes the contract itself).
-        var noWrap = _panDepth > 0;
+        // WrapCode flips the interpretation: the frame stays declared (its band, inset
+        // and chrome are unchanged), but its wide content wraps like prose.
+        var noWrap = _panDepth > 0 && !_style.WrapCode;
 
         var start = 0;
         var len = part.Length;
@@ -896,9 +903,11 @@ internal sealed class SharedCoreSink
             // overflow-wrap: anywhere semantics. The console hands an overflowing line
             // to the terminal, which reflows it by breaking mid-word; a canvas does not
             // reflow, so the geometry backend completes that wrapping itself. Pre-
-            // formatted content keeps the unsplit overflow; under a pan frame nothing
-            // wraps at all — the over-wide line pans instead.
-            if (!preformatted && !noWrap)
+            // formatted content keeps the unsplit overflow — except under WrapCode,
+            // where the style chose wrapping over panning for wide pre content and the
+            // break completes it exactly like prose; under an unwrapped pan frame
+            // nothing wraps at all — the over-wide line pans instead.
+            if ((!preformatted || _style.WrapCode) && !noWrap)
             {
                 var scriptScale = decoration is SharedCoreDecoration.Subscript or SharedCoreDecoration.Superscript
                     ? (float)_style.ScriptScale

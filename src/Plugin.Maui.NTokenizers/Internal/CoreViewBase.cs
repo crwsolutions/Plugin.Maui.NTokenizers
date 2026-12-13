@@ -92,6 +92,39 @@ public abstract class CoreViewBase : GraphicsView
         }
     }
 
+    public static readonly BindableProperty WrapCodeProperty =
+        BindableProperty.Create(
+            nameof(WrapCode),
+            typeof(bool),
+            typeof(CoreViewBase),
+            false,
+            propertyChanged: (obj, _, newValue) => ((CoreViewBase)obj).OnWrapCodeChanged((bool)newValue));
+
+    /// <summary>
+    /// Whether wide block-level pre content (fenced/indented code, the standalone code
+    /// views) wraps instead of panning horizontally. False (the default): one source
+    /// line is one laid-out line at its intrinsic width and an over-wide block pans.
+    /// True: the content wraps at prose granularity — word wrap, and a word wider than
+    /// the line breaks mid-word at the wrap boundary. Changing it is a new layout
+    /// pass: the recorded ops are parse-invariant and the mode is interpreted at
+    /// layout time (the frames stay declared; only the wide-content handling flips).
+    /// Tables are unaffected.
+    /// </summary>
+    public bool WrapCode
+    {
+        get => (bool)GetValue(WrapCodeProperty);
+        set => SetValue(WrapCodeProperty, value);
+    }
+
+    private void OnWrapCodeChanged(bool newValue)
+    {
+        // The mode lives on the style the sink and the recipes read; the replay
+        // re-interprets the recorded ops at the new mode.
+        _style.WrapCode = newValue;
+        Rebuild();
+        Invalidate();
+    }
+
     protected CoreViewBase()
     {
         _renderer = new MarkdownRenderer(_style, ResolveFamily, UsesAndroidSystemMonospace);

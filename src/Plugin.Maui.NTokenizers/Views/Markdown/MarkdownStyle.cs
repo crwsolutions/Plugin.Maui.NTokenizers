@@ -38,6 +38,7 @@ public sealed class MarkdownStyle
         FootnoteRuleThickness = 1.5;       // Thickness of that rule (points) — thinner than the blockquote bar.
         CodeBlockBackground = Color.FromRgb(0xF6, 0xF8, 0xFA); // Light gray behind code blocks (GitHub's code tint).
         CodeBlockHeaderBackground = Color.FromRgb(0xEA, 0xEE, 0xF2); // Header strip above fenced code blocks, a step darker than the band.
+        WrapCode = false; // Wide pre content pans (the default); true wraps it at prose granularity instead.
         TableBorderColor = Color.FromRgb(0xDF, 0xE2, 0xE5);     // The table grid's 1px border (NTokenizers ToHtml's table CSS).
         TableHeaderBackground = Color.FromRgb(0xF6, 0xF8, 0xFA); // Background of the header row (ToHtml's th).
         TableZebraBackground = Color.FromRgb(0xF6, 0xF8, 0xFA); // Background of the zebra body rows (ToHtml's tr:nth-child(even)).
@@ -196,6 +197,19 @@ public sealed class MarkdownStyle
     /// two-tone strip and the code band read as one unit. The strip hosts the copy
     /// button. Model decision — see AGENTS.md.</summary>
     public Color CodeBlockHeaderBackground { get; set; }
+
+    /// <summary>
+    /// Whether wide block-level pre content (fenced/indented code, the standalone code
+    /// views) wraps instead of panning. False (the default): one source line is one
+    /// laid-out line at its intrinsic width and an over-wide block pans horizontally —
+    /// the console's terminal-reflow contract, completed by the canvas. True: the sink
+    /// wraps the content at prose granularity — word wrap, and a word wider than the
+    /// line breaks mid-word at the wrap boundary — with continuation lines flush at
+    /// the block's content edge. The band, the inset and the header strip are chrome
+    /// either way; tables are unaffected (their shrink-toward-floor rule and
+    /// floor-overflow pan are their own). Model decision — see AGENTS.md.
+    /// </summary>
+    public bool WrapCode { get; set; }
 
     /// <summary>Color of the table's 1px grid — the outer rect and the column/row
     /// separators (border-collapse: one shared line between neighbours). #DFE2E5 by

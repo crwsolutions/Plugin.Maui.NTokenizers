@@ -127,6 +127,9 @@ internal static class CodeBlock
     /// band is the decoration. The frame is a pan group: the code does not wrap (one
     /// source line one laid-out line) and an over-wide block pans horizontally —
     /// the band and the strip stay viewport-width (chrome, not content).
+    /// <see cref="MarkdownStyle.WrapCode"/> reinterprets the frame's wide content as
+    /// wrapped at prose granularity — the frame (band, inset, strip) is chrome either
+    /// way.
     /// </summary>
     private static FrameSpec DeclareFrame(MarkdownStyle style) => new(
         Width: Padding,
