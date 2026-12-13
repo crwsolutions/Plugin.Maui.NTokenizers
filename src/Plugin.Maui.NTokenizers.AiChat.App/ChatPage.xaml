@@ -72,19 +72,7 @@
             </Grid>
         </DataTemplate>
 
-        <!-- The input bar's shell -->
-        <Style x:Key="InputBarStyle" TargetType="Border">
-            <Setter Property="Background" Value="White" />
-            <Setter Property="StrokeThickness" Value="0" />
-            <Setter Property="StrokeShape" Value="RoundRectangle 16" />
-            <Setter Property="Padding" Value="16,12" />
-            <Setter Property="Shadow">
-                <Setter.Value>
-                    <Shadow Brush="#33000000" Offset="0,4" Radius="16" Opacity="0.5" />
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </Page.Resources>
+        </Page.Resources>
 
     <Grid RowDefinitions="Auto,*">
 
@@ -97,7 +85,7 @@
                 <Label.FormattedText>
                     <FormattedString>
                         <Span Text="CRW" FontAttributes="Bold" />
-                        <Span Text="| NTokenizers | AI Chat" />
+                        <Span Text=" | NTokenizers | AI Chat" />
                     </FormattedString>
                 </Label.FormattedText>
             </Label>
@@ -148,7 +136,12 @@
 
                     <!-- The input bar: the same control in both states — on the first
                          send it is reparented into the chat state's InputDock -->
-                    <Border x:Name="InputBar" Style="{StaticResource InputBarStyle}">
+                    <Border x:Name="InputBar"
+                            Background="White"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 16"
+                            Padding="16,12"
+                            Shadow="0 4 16 #33000000 0.5">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <!-- Colors are set explicitly, not by the implicit Editor
                                  style: MAUI implicit styles only match the exact
