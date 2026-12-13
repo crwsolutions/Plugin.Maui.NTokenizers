@@ -29,7 +29,26 @@ internal sealed class MarkdownRenderer
     /// <summary>Top padding so the first line is never clipped by the ScrollView.</summary>
     internal const float TopPadding = 8;
 
-    public void Paint(ICanvas canvas, IReadOnlyList<LayoutLine> lines, float viewWidth, float viewHeight, float scrollOffset, Color background)
+    /// <summary>
+    /// Vertical slack (points) of a pan group's clip rectangle: the line box clips the
+    /// group's content, but a few decorations legitimately paint outside it (the mark
+    /// band extends below, sub/superscript shifts above) — the slack keeps them whole
+    /// while the horizontal clip stays at the group's viewport edge.
+    /// </summary>
+    private const float PanClipSlack = 8f;
+
+    /// <summary>
+    /// Slack (points) past a pan-group line's intrinsic content edge in the text
+    /// draw rect — see <see cref="DrawLimit"/>.
+    /// </summary>
+    private const float PanDrawSlack = 8f;
+
+    /// <summary>
+    /// Paints the document. <paramref name="panOffset"/> resolves a pan group's current
+    /// horizontal offset (null = every group sits at 0); the renderer clips a pan-group
+    /// line to the group's viewport and translates it by minus the offset.
+    /// </summary>
+    public void Paint(ICanvas canvas, IReadOnlyList<LayoutLine> lines, float viewWidth, float viewHeight, float scrollOffset, Color background, Func<int, float>? panOffset = null)
     {
         // The fill is the host view's Background — a transparent background paints
         // nothing so the host's own (e.g. colored bubble) background shows through.
@@ -58,7 +77,6 @@ internal sealed class MarkdownRenderer
             // The line's top inset (the frame's first-line top padding): the content
             // paints below the gap; the line's height already carries it.
             y += line.TopInset;
-            var contentBoxHeight = line.Height - line.TopInset;
 
             // The line's own text size: the body size times the stamped frame scale
             // (the console's bigger heading text; 1x = body). Everything below derives
@@ -77,95 +95,32 @@ internal sealed class MarkdownRenderer
             var monoBaseline = DWriteTextMetrics.GetBaseline(_resolveFamily(true), textSize);
             var baselineShift = bodyBaseline > 0 && monoBaseline > 0 ? bodyBaseline - monoBaseline : 0f;
 
-            // A region line (the table): the stamped table model is the line's whole
-            // content — painted from the stamp alone, then done (same stamped-fact
-            // dispatch as IsRule/CodeHeader).
-            if (line.Table is not null)
+            // A pan-group line: clip to the group's viewport (from the line's content
+            // edge to the view width) and translate by minus the view-held offset. The
+            // clip applies even at offset 0 — an over-wide line must not bleed past the
+            // band edge. The bands, header strips and bars are chrome: they painted
+            // viewport-fixed above and stay untouched.
+            var isPanGroup = line.PanGroupId > 0;
+            if (isPanGroup)
             {
-                DrawTable(canvas, line, y, textSize, baselineShift, viewWidth);
-                continue;
-            }
-
-            // A horizontal-rule line: one bar across the content area (from the
-            // composed left side to the view width), as thick as a blockquote bar.
-            // Drawn as a plain FillRectangle (sharp edges, no antialiasing along the
-            // length) with round end-caps as small filled ellipses at each end.
-            if (line.IsRule)
-            {
-                var ruleX = line.ContentX;
-                // A capped rule (the footnote separator) carries the width the sink
-                // stamped against the pass width and paints thinner than the body
-                // rules; an uncapped rule (---) spans the full content area at the
-                // blockquote-bar thickness, as before.
-                var capped = line.RuleWidth > 0;
-                var thickness = capped ? (float)_style.FootnoteRuleThickness : (float)_style.BlockquoteBarWidth;
-                var ruleWidth = capped
-                    ? MathF.Max(thickness * 2, line.RuleWidth)
-                    : MathF.Max(1, viewWidth - ruleX);
-                var radius = thickness / 2;
-                // Center the bar in the opening between the surrounding content: the
-                // nearest non-blank line above (its box bottom) and the nearest
-                // non-blank line below (its box top). No offset inside the rule line's
-                // own box can center it everywhere: with a blank line above (after a
-                // paragraph) the balanced spot is the rule line's top, without one
-                // (after a heading) it sits lower — the neighbours know. A stamped
-                // content line counts as content even without segments: a region line
-                // carries its table on the stamp (its Height is the table's height)
-                // and a code-header strip paints from its stamp alone.
-                static bool HasContent(LayoutLine l) =>
-                    l.Segments.Count > 0 || l.Markers.Count > 0 || l.Table is not null || l.CodeHeader is not null;
-                var prevBottom = line.Y;
-                for (var p = li - 1; p >= 0; p--)
+                canvas.SaveState();
+                canvas.ClipRectangle(
+                    line.ContentX,
+                    line.Y + TopPadding - scrollOffset - PanClipSlack,
+                    MathF.Max(1f, viewWidth - line.ContentX),
+                    line.Height + 2 * PanClipSlack);
+                var offset = panOffset?.Invoke(line.PanGroupId) ?? 0f;
+                if (offset > 0f)
                 {
-                    var above = lines[p];
-                    if (above.IsRule)
-                    {
-                        break;
-                    }
-                    if (!HasContent(above))
-                    {
-                        continue; // blank separation line
-                    }
-                    prevBottom = above.Y + above.Height;
-                    break;
+                    canvas.Translate(-offset, 0f);
                 }
-                var nextTop = line.Y + line.Height;
-                for (var n = li + 1; n < lines.Count; n++)
-                {
-                    var below = lines[n];
-                    if (below.IsRule)
-                    {
-                        break;
-                    }
-                    if (!HasContent(below))
-                    {
-                        continue;
-                    }
-                    nextTop = below.Y;
-                    break;
-                }
-                var ruleY = (prevBottom + nextTop) / 2 + TopPadding - scrollOffset - thickness / 2;
-                canvas.FillColor = _style.BlockquoteBar;
-                // Straight body (inset by the cap radius so the ellipses form the ends).
-                canvas.FillRectangle(ruleX + radius, ruleY, ruleWidth - thickness, thickness);
-                // Round end-caps.
-                canvas.FillEllipse(ruleX, ruleY, thickness, thickness);
-                canvas.FillEllipse(ruleX + ruleWidth - thickness, ruleY, thickness, thickness);
-                continue;
             }
 
-            // The frame's first-line markers (list markers): stamped facts of the line,
-            // drawn inside the composed prefix, left of the content.
-            foreach (var seg in line.Markers)
-            {
-                DrawTextSegment(canvas, seg, seg.X, y, contentBoxHeight, textSize, baselineShift, viewWidth);
-            }
+            PaintLineContent(canvas, line, li, lines, y, textSize, baselineShift, viewWidth, scrollOffset);
 
-            DrawLinkUnderlines(canvas, line, y, textSize, baselineShift);
-
-            foreach (var seg in line.Segments)
+            if (isPanGroup)
             {
-                DrawTextSegment(canvas, seg, line.ContentX + seg.X, y, contentBoxHeight, textSize, baselineShift, viewWidth);
+                canvas.RestoreState();
             }
         }
 
@@ -173,6 +128,111 @@ internal sealed class MarkdownRenderer
         if (scrollOffset < maxOffset - 8)
         {
             PaintJumpToBottom(canvas, viewWidth, viewHeight);
+        }
+    }
+
+    /// <summary>
+    /// Paints one line's content (the stamped-fact dispatch: region, rule, markers,
+    /// underlines, segments) at the already-computed box position — the pan clip/
+    /// translate wraps this call, so every dispatch paints in content coordinates.
+    /// </summary>
+    private void PaintLineContent(ICanvas canvas, LayoutLine line, int li, IReadOnlyList<LayoutLine> lines, float y, float textSize, float baselineShift, float viewWidth, float scrollOffset)
+    {
+        // The content box below the line's top inset (the height already carries it).
+        var contentBoxHeight = line.Height - line.TopInset;
+
+        // The segment draw rect's right edge (see DrawLimit).
+        var drawLimit = DrawLimit(line, viewWidth);
+
+        // A region line (the table): the stamped table model is the line's whole
+        // content — painted from the stamp alone, then done (same stamped-fact
+        // dispatch as IsRule/CodeHeader).
+        if (line.Table is not null)
+        {
+            DrawTable(canvas, line, y, textSize, baselineShift, viewWidth);
+            return;
+        }
+
+        // A horizontal-rule line: one bar across the content area (from the
+        // composed left side to the view width), as thick as a blockquote bar.
+        // Drawn as a plain FillRectangle (sharp edges, no antialiasing along the
+        // length) with round end-caps as small filled ellipses at each end.
+        if (line.IsRule)
+        {
+            var ruleX = line.ContentX;
+            // A capped rule (the footnote separator) carries the width the sink
+            // stamped against the pass width and paints thinner than the body
+            // rules; an uncapped rule (---) spans the full content area at the
+            // blockquote-bar thickness, as before.
+            var capped = line.RuleWidth > 0;
+            var thickness = capped ? (float)_style.FootnoteRuleThickness : (float)_style.BlockquoteBarWidth;
+            var ruleWidth = capped
+                ? MathF.Max(thickness * 2, line.RuleWidth)
+                : MathF.Max(1, viewWidth - ruleX);
+            var radius = thickness / 2;
+            // Center the bar in the opening between the surrounding content: the
+            // nearest non-blank line above (its box bottom) and the nearest
+            // non-blank line below (its box top). No offset inside the rule line's
+            // own box can center it everywhere: with a blank line above (after a
+            // paragraph) the balanced spot is the rule line's top, without one
+            // (after a heading) it sits lower — the neighbours know. A stamped
+            // content line counts as content even without segments: a region line
+            // carries its table on the stamp (its Height is the table's height)
+            // and a code-header strip paints from its stamp alone.
+            static bool HasContent(LayoutLine l) =>
+                l.Segments.Count > 0 || l.Markers.Count > 0 || l.Table is not null || l.CodeHeader is not null;
+            var prevBottom = line.Y;
+            for (var p = li - 1; p >= 0; p--)
+            {
+                var above = lines[p];
+                if (above.IsRule)
+                {
+                    break;
+                }
+                if (!HasContent(above))
+                {
+                    continue; // blank separation line
+                }
+                prevBottom = above.Y + above.Height;
+                break;
+            }
+            var nextTop = line.Y + line.Height;
+            for (var n = li + 1; n < lines.Count; n++)
+            {
+                var below = lines[n];
+                if (below.IsRule)
+                {
+                    break;
+                }
+                if (!HasContent(below))
+                {
+                    continue;
+                }
+                nextTop = below.Y;
+                break;
+            }
+            var ruleY = (prevBottom + nextTop) / 2 + TopPadding - scrollOffset - thickness / 2;
+            canvas.FillColor = _style.BlockquoteBar;
+            // Straight body (inset by the cap radius so the ellipses form the ends).
+            canvas.FillRectangle(ruleX + radius, ruleY, ruleWidth - thickness, thickness);
+            // Round end-caps.
+            canvas.FillEllipse(ruleX, ruleY, thickness, thickness);
+            canvas.FillEllipse(ruleX + ruleWidth - thickness, ruleY, thickness, thickness);
+            return;
+        }
+
+        // The frame's first-line markers (list markers): stamped facts of the line,
+        // drawn inside the composed prefix, left of the content.
+        foreach (var seg in line.Markers)
+        {
+            DrawTextSegment(canvas, seg, seg.X, y, contentBoxHeight, textSize, baselineShift, drawLimit);
+        }
+
+        DrawLinkUnderlines(canvas, line, y, textSize, baselineShift);
+
+        foreach (var seg in line.Segments)
+        {
+            DrawTextSegment(canvas, seg, line.ContentX + seg.X, y, contentBoxHeight, textSize, baselineShift, drawLimit);
         }
     }
 
@@ -285,6 +345,9 @@ internal sealed class MarkdownRenderer
 
         // The cell text: each wrapped line's runs, then its link underlines (the same
         // continuous-run rule as the body lines), both from the stamped coordinates.
+        // A region line that overflows pans like any wide content — its cells draw
+        // past the viewport edge (see DrawLimit).
+        var drawLimit = DrawLimit(line, viewWidth);
         foreach (var row in table.Rows)
         {
             foreach (var cell in row.Cells)
@@ -296,7 +359,7 @@ internal sealed class MarkdownRenderer
                     DrawLinkUnderlines(canvas, cellLine.Segments, lineX, lineY, textSize, baselineShift);
                     foreach (var seg in cellLine.Segments)
                     {
-                        DrawTextSegment(canvas, seg, lineX + seg.X, lineY, cellLine.Height, textSize, baselineShift, viewWidth);
+                        DrawTextSegment(canvas, seg, lineX + seg.X, lineY, cellLine.Height, textSize, baselineShift, drawLimit);
                     }
                 }
             }
@@ -351,11 +414,28 @@ internal sealed class MarkdownRenderer
     }
 
     /// <summary>
+    /// The right edge a segment's text draw rect may span. An ordinary line stops at
+    /// the viewport; a pan-group line reaches its intrinsic content edge instead.
+    /// The bounding-box <c>DrawString</c> overload clips the glyph layout to the rect
+    /// (Win2D: <c>CanvasTextLayout</c> with <c>CanvasDrawTextOptions.Clip</c>), and a
+    /// pan line's content stamped past the viewport pans back into view — a
+    /// viewport-sized rect would clip the revealed glyphs away. The slack absorbs
+    /// sub-pixel drift between the stamped measurement and the draw-time layout;
+    /// the viewport clip still bounds what is visible.
+    /// </summary>
+    private static float DrawLimit(LayoutLine line, float viewWidth)
+        => line.PanGroupId > 0
+            ? MathF.Max(viewWidth, line.PanIntrinsicWidth + PanDrawSlack)
+            : viewWidth;
+
+    /// <summary>
     /// Draws one text segment at its absolute X: the run's decoration (mark band,
     /// sub/sup shift, strike line) and font handling, shared by content segments and
-    /// frame markers.
+    /// frame markers. <paramref name="drawLimit"/> is the rect's right edge — the
+    /// viewport for ordinary lines, the intrinsic content edge for pan-group lines
+    /// (see <see cref="DrawLimit"/>).
     /// </summary>
-    private void DrawTextSegment(ICanvas canvas, TextSegment seg, float x, float y, float lineHeight, float textSize, float baselineShift, float viewWidth)
+    private void DrawTextSegment(ICanvas canvas, TextSegment seg, float x, float y, float lineHeight, float textSize, float baselineShift, float drawLimit)
     {
         // An icon segment: draw the vector geometry, never text or an underline.
         if (seg.Icon is { } icon)
@@ -429,13 +509,13 @@ internal sealed class MarkdownRenderer
             canvas.FontColor = seg.Color;
             canvas.FontSize = fontSize;
             canvas.Font = new GFont(_resolveFamily(seg.Monospace), seg.Weight, seg.FontStyle);
-            canvas.DrawString(seg.Text, x, segY, MathF.Max(1, viewWidth - x), boxHeight, HorizontalAlignment.Left, VerticalAlignment.Top);
+            canvas.DrawString(seg.Text, x, segY, MathF.Max(1, drawLimit - x), boxHeight, HorizontalAlignment.Left, VerticalAlignment.Top);
         }
 #else
         canvas.FontColor = seg.Color;
         canvas.FontSize = fontSize;
         canvas.Font = new GFont(_resolveFamily(seg.Monospace), seg.Weight, seg.FontStyle);
-        canvas.DrawString(seg.Text, x, segY, MathF.Max(1, viewWidth - x), boxHeight, HorizontalAlignment.Left, VerticalAlignment.Top);
+        canvas.DrawString(seg.Text, x, segY, MathF.Max(1, drawLimit - x), boxHeight, HorizontalAlignment.Left, VerticalAlignment.Top);
 #endif
 
         // A strikethrough line through the run (console: Decoration.Strikethrough).

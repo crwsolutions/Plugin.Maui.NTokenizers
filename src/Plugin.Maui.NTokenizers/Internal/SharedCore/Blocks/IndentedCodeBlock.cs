@@ -55,11 +55,14 @@ internal static class IndentedCodeBlock
     /// The frame a code block declares: the style's code background as the band — the
     /// accent falls back to the background, so the box has no visible edge bar — with
     /// the content inset by <see cref="Padding"/> on both sides (the band itself runs
-    /// to the edges). No bar level: the band is the decoration.
+    /// to the edges). No bar level: the band is the decoration. The frame is a pan
+    /// group: the code does not wrap and an over-wide block pans horizontally — the
+    /// band stays viewport-width (chrome, not content).
     /// </summary>
     private static FrameSpec DeclareFrame(MarkdownStyle style) => new(
         Width: Padding,
         ContributesBarLevel: false,
         BandBackground: style.CodeBlockBackground,
-        RightInset: Padding);
+        RightInset: Padding,
+        IsPanGroup: true);
 }

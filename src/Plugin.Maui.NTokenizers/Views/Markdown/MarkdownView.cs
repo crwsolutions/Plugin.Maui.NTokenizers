@@ -151,54 +151,21 @@ public class MarkdownView : CoreViewBase
 
     protected override string MonospaceFontName => MonospaceFont;
 
-    public MarkdownView()
+    // The press/release tracking (and the pan arbitration around it) lives in the
+    // shared base — the click semantics ride its OnPointerClick hook.
+    protected override void OnPointerClick(Microsoft.Maui.Graphics.Point position)
     {
-        // Link clicks: the pointer recognizer only reads positions — it never captures
-        // the pointer (MAUI itself attaches one per element for the PointerOver visual
-        // state), so the parent ScrollView keeps scrolling.
-        var pointer = new PointerGestureRecognizer();
-        pointer.PointerPressed += OnPointerPressed;
-        pointer.PointerReleased += OnPointerReleased;
-        GestureRecognizers.Add(pointer);
-    }
-
-    // A release farther than this from its press is a drag (a scroll), not a click.
-    private const float MaxClickDistance = 6f;
-
-    private Microsoft.Maui.Graphics.Point _pointerPress;
-
-    private void OnPointerPressed(object? sender, PointerEventArgs e)
-    {
-        if (e.GetPosition(this) is { } position)
-        {
-            _pointerPress = position;
-        }
-    }
-
-    private void OnPointerReleased(object? sender, PointerEventArgs e)
-    {
-        if (e.GetPosition(this) is not { } release)
-        {
-            return;
-        }
-
-        var dx = release.X - _pointerPress.X;
-        var dy = release.Y - _pointerPress.Y;
-        if (dx * dx + dy * dy > MaxClickDistance * MaxClickDistance)
-        {
-            return; // a drag, not a click
-        }
-
         // The code header's copy button wins over the link hit-test: an icon click
-        // copies the rendered code, it never opens a URI.
-        var headerIndex = HitTestCopyIcon(release.X, release.Y);
+        // copies the rendered code, it never opens a URI. The strip is viewport-fixed
+        // chrome, so the icon hit-test needs no offset math.
+        var headerIndex = HitTestCopyIcon(position.X, position.Y);
         if (headerIndex >= 0)
         {
             CopyRenderedCode(headerIndex);
             return;
         }
 
-        var href = HitTestLink(release.X, release.Y);
+        var href = HitTestLink(position.X, position.Y);
         if (href is null || !Uri.TryCreate(href, UriKind.Absolute, out var uri))
         {
             return;
@@ -277,7 +244,10 @@ public class MarkdownView : CoreViewBase
     /// <summary>
     /// Finds the link href painted under a view-space point: the sink's line geometry
     /// in the same coordinates the renderer paints with (top-aligned, the renderer's
-    /// top padding applied — the parent ScrollView scrolls, the view never does).
+    /// top padding applied — the parent ScrollView scrolls, the view never does). A
+    /// pan-group line paints translated by the group's offset: the hit x moves back
+    /// into content coordinates, and content left of the group's clipped edge is no
+    /// hit — links and image-fallback icons inside pan-able content stay clickable.
     /// </summary>
     private string? HitTestLink(double x, double y)
     {
@@ -287,6 +257,17 @@ public class MarkdownView : CoreViewBase
             if (y < lineTop || y > lineTop + line.Height)
             {
                 continue;
+            }
+
+            var hitX = x;
+            if (line.PanGroupId > 0)
+            {
+                if (x < line.ContentX)
+                {
+                    continue; // clipped away: nothing of the line paints here
+                }
+
+                hitX = x + GetPanOffset(line.PanGroupId);
             }
 
             // A table region: the whole table is this one line — the hit-test walks the
@@ -311,7 +292,7 @@ public class MarkdownView : CoreViewBase
                                     continue;
                                 }
                                 var segX = line.ContentX + cell.X + cellLine.X + seg.X;
-                                if (x >= segX && x <= segX + seg.Width)
+                                if (hitX >= segX && hitX <= segX + seg.Width)
                                 {
                                     return seg.Href;
                                 }
@@ -330,7 +311,7 @@ public class MarkdownView : CoreViewBase
                 }
 
                 var segX = line.ContentX + seg.X;
-                if (x >= segX && x <= segX + seg.Width)
+                if (hitX >= segX && hitX <= segX + seg.Width)
                 {
                     return seg.Href;
                 }

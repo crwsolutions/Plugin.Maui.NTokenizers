@@ -120,6 +120,14 @@ public abstract class CodeViewBase : CoreViewBase
     {
         _parseCts = new CancellationTokenSource();
         var token = _parseCts.Token;
+
+        // The pan frame: the standalone code views own no block frame, but their
+        // content is pre content like any code block — the frame stamps the pan group
+        // (the sink does not wrap while it is active; an over-wide source line pans
+        // instead of running off the edge). Pushed before the parse writes and popped
+        // after the final line, so the replay handles it like any recipe frame.
+        _queue.PushFrame(PanFrame);
+
         _ = Task.Run(async () =>
         {
             try
@@ -130,11 +138,25 @@ public abstract class CodeViewBase : CoreViewBase
             {
                 return; // a newer stream superseded this parse
             }
-            // Close the final line (it may lack its trailing newline). Enqueued after
-            // every parse write, so the drain applies it last.
+
+            if (token.IsCancellationRequested)
+            {
+                return; // a newer stream superseded this parse — leave its frame alone
+            }
+
+            // Close the final line (it may lack its trailing newline) and pop the pan
+            // frame. Enqueued after every parse write, so the drain applies them last.
             _queue.FinishLine();
+            _queue.PopFrame();
         }, token);
     }
+
+    /// <summary>
+    /// The pan frame the parse runs inside (width 0, no bar, no band): the standalone
+    /// code view's content is the whole viewport — the frame only carries the pan-group
+    /// stamp (no wrapping; horizontal pan for over-wide source lines).
+    /// </summary>
+    private static readonly FrameSpec PanFrame = new(Width: 0f, ContributesBarLevel: false, IsPanGroup: true);
 
     /// <summary>
     /// A font changed: the resolved family and the measured space advances are stale and

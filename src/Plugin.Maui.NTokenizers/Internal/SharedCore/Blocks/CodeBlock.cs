@@ -124,12 +124,15 @@ internal static class CodeBlock
     /// background, the accent falls back to it so the box has no edge bar) with the
     /// content inset by <see cref="Padding"/> — plus the first line's top padding, the
     /// clearance between the header strip and the first code line. No bar level: the
-    /// band is the decoration.
+    /// band is the decoration. The frame is a pan group: the code does not wrap (one
+    /// source line one laid-out line) and an over-wide block pans horizontally —
+    /// the band and the strip stay viewport-width (chrome, not content).
     /// </summary>
     private static FrameSpec DeclareFrame(MarkdownStyle style) => new(
         Width: Padding,
         ContributesBarLevel: false,
         BandBackground: style.CodeBlockBackground,
         FirstLineTopPadding: Padding,
-        RightInset: Padding);
+        RightInset: Padding,
+        IsPanGroup: true);
 }

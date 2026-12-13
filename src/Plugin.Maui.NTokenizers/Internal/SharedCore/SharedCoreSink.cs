@@ -26,8 +26,10 @@ using TextSegment = Plugin.Maui.NTokenizers.Internal.TextSegment;
 /// A prose word wider than the full line breaks mid-word at the wrap boundary
 /// (overflow-wrap: anywhere semantics — the console hands an overflowing line to
 /// the terminal, which reflows it by breaking mid-word; the geometry backend
-/// completes that wrapping itself). Pre-formatted content overflows unsplit —
-/// horizontal scrolling for it is a separate plan (spoork A).
+/// completes that wrapping itself). Under a pan frame the sink does not wrap at
+/// all — one source line is one laid-out line at its intrinsic width, stamped
+/// with the pan-group facts — and the over-wide content pans horizontally in
+/// the view (the console's terminal reflow has no canvas counterpart).
 ///
 /// The forward-only invariant has one documented exception — the sanctioned repaint the
 /// region family was reserved for: the <b>open</b> region line is refreshed until its
@@ -45,6 +47,7 @@ internal sealed class SharedCoreSink
         public bool FirstLineDone;
         public float MarkerWidth; // The gutter's full width (cell + gap), measured once per pass.
         public float CellWidth;   // The fixed cell: the marker's own width when it exceeds the cell.
+        public int PanGroupId;    // The pan-group id (pan frames only), assigned on push.
     }
 
     private const float MarkerGapMinimum = 12f;
@@ -86,6 +89,13 @@ internal sealed class SharedCoreSink
     private bool _lineStarted;
     private bool _lineHasContent;
     private Region? _region;
+
+    // The pan-group machinery: the id counter (zeroed by Reset(), so a replay
+    // reassigns the same ids — offsets survive resize and font change) and the depth
+    // of active pan frames (the no-wrap switch: while a pan frame is on the stack the
+    // sink stops word-wrapping — a line ends only at '\n').
+    private int _panGroupCounter;
+    private int _panDepth;
 
     public IReadOnlyList<LayoutLine> Lines => _lines;
 
@@ -159,6 +169,8 @@ internal sealed class SharedCoreSink
         _lineStarted = false;
         _lineHasContent = false;
         _region = null;
+        _panGroupCounter = 0;
+        _panDepth = 0;
     }
 
     // -- The region slot (the region family's exclusive output) --------------------------
@@ -186,6 +198,10 @@ internal sealed class SharedCoreSink
                 var line = _lines[^1];
                 line.Height = 0; // the flush stamps the table's height
                 _lineStarted = false; // content rides the cells, never the line
+                // The region line carries a pan-group id of its own (the id counter is
+                // the pass-deterministic one): the table pans when it cannot fit even
+                // at its column floors — the flush stamps the intrinsic width.
+                line.PanGroupId = ++_panGroupCounter;
                 _region = new Region { Line = line };
                 break;
 
@@ -254,6 +270,10 @@ internal sealed class SharedCoreSink
         var layout = TableLayoutEngine.Layout(region.Rows, region.Alignments, _style, _measure, available);
         region.Line.Table = layout;
         region.Line.Height = layout.Height;
+        // The region line's intrinsic width: the table's laid-out extent from the
+        // view's left edge — the pan amount the view clamps against (a table that
+        // fits never overflows; shrink-toward-floor stays the table's own rule).
+        region.Line.PanIntrinsicWidth = region.Line.ContentX + layout.Width;
     }
 
     /// <summary>The region's current cell, creating one lazily when a write arrives without a Cell event.</summary>
@@ -281,13 +301,28 @@ internal sealed class SharedCoreSink
     /// </summary>
     public void PushFrame(FrameSpec spec)
     {
-        _frames.Add(new Frame { Spec = spec });
+        var frame = new Frame { Spec = spec };
+        if (spec.IsPanGroup)
+        {
+            // The id comes from the pass-deterministic counter: replay reassigns the
+            // same ids, so the view's per-group offsets line up across replays.
+            frame.PanGroupId = ++_panGroupCounter;
+            _panDepth++;
+        }
+
+        _frames.Add(frame);
     }
 
     public void PopFrame()
     {
         if (_frames.Count > 0)
         {
+            var frame = _frames[^1];
+            if (frame.Spec.IsPanGroup)
+            {
+                _panDepth--;
+            }
+
             _frames.RemoveAt(_frames.Count - 1);
         }
     }
@@ -402,6 +437,17 @@ internal sealed class SharedCoreSink
             }
         }
 
+        // The innermost active pan frame stamps its group id on the line (the pan
+        // group is the line's translation unit; a nested pan frame wins).
+        var panGroupId = 0;
+        foreach (var f in _frames)
+        {
+            if (f.Spec.IsPanGroup)
+            {
+                panGroupId = f.PanGroupId;
+            }
+        }
+
         var line = new LayoutLine
         {
             Y = _cursorY,
@@ -410,6 +456,7 @@ internal sealed class SharedCoreSink
             BarDepth = ComposedBarDepth,
             ContentX = PrefixWidth,
             TopInset = topInset,
+            PanGroupId = panGroupId,
         };
 
         // The walk composes the line's left side, frame by frame:
@@ -471,6 +518,16 @@ internal sealed class SharedCoreSink
         // composed line height, except the code header strip, which carries its fixed
         // height and must not advance by the composed one.
         var height = _lines[^1].Height;
+
+        // A pan-group line stamps its intrinsic content width at line end: the line's
+        // left edge plus the end-of-line cursor, in view coordinates — the extent the
+        // view pans against (the group pans only while the widest stamped line exceeds
+        // the viewport).
+        if (_lines[^1].PanGroupId > 0)
+        {
+            _lines[^1].PanIntrinsicWidth = _lines[^1].ContentX + _cursorX;
+        }
+
         _lineStarted = false;
         _lineHasContent = false;
         _cursorX = 0;
@@ -615,9 +672,10 @@ internal sealed class SharedCoreSink
         var size = (float)_style.TextSize;
         var gap = _measure(" ", FontStyleType.Normal, 0, monospace: false);
         var advance = (size + gap) * CurrentLineScale;
-        // Painted px against the unscaled available area (see WritePart).
+        // Painted px against the unscaled available area (see WritePart). Under a pan
+        // frame the icon does not wrap either — the line ends only at '\n'.
         var wrapWidth = _width - PrefixWidth - RightInset;
-        if (_lineHasContent && _cursorX + advance > wrapWidth)
+        if (_panDepth == 0 && _lineHasContent && _cursorX + advance > wrapWidth)
         {
             EndLine();
             StartLine();
@@ -731,6 +789,12 @@ internal sealed class SharedCoreSink
     {
         StartLine();
 
+        // While a pan frame is active the sink does not wrap at all: one source line
+        // is one laid-out line at its intrinsic width (the line ends only at '\n') —
+        // the over-wide content pans instead (the console relies on the terminal to
+        // reflow an overflowing line; a canvas completes the contract itself).
+        var noWrap = _panDepth > 0;
+
         var start = 0;
         var len = part.Length;
 
@@ -818,7 +882,7 @@ internal sealed class SharedCoreSink
             // overlap.
             var advance = w * CurrentLineScale;
             var wrapWidth = _width - PrefixWidth - RightInset;
-            if (_lineHasContent && _cursorX + advance > wrapWidth)
+            if (!noWrap && _lineHasContent && _cursorX + advance > wrapWidth)
             {
                 EndLine();
                 StartLine();
@@ -832,9 +896,9 @@ internal sealed class SharedCoreSink
             // overflow-wrap: anywhere semantics. The console hands an overflowing line
             // to the terminal, which reflows it by breaking mid-word; a canvas does not
             // reflow, so the geometry backend completes that wrapping itself. Pre-
-            // formatted content keeps the unsplit overflow — code holds its verbatim
-            // line shape until horizontal scrolling (spoork A) arrives.
-            if (!preformatted)
+            // formatted content keeps the unsplit overflow; under a pan frame nothing
+            // wraps at all — the over-wide line pans instead.
+            if (!preformatted && !noWrap)
             {
                 var scriptScale = decoration is SharedCoreDecoration.Subscript or SharedCoreDecoration.Superscript
                     ? (float)_style.ScriptScale

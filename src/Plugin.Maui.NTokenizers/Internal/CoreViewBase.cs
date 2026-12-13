@@ -35,6 +35,23 @@ public abstract class CoreViewBase : GraphicsView
     // (Win2D strips trailing whitespace from measurements).
     private readonly Dictionary<(bool Monospace, FontStyleType Style, int Weight), float> _spaceAdvances = [];
 
+    // The pan offsets per pan-group id (view-held, clamped after every flush/rebuild —
+    // replay is deterministic, so ids line up and an offset survives resize and font
+    // change) and the per-group max pan (the widest stamped intrinsic width minus the
+    // viewport, floored at 0 — refreshed on the same beats). Mid-stream growth keeps
+    // the offset: the viewport position is relative to the group's left edge, which
+    // never moves.
+    private readonly Dictionary<int, float> _panOffsets = [];
+    private readonly Dictionary<int, float> _panMaxOffsets = [];
+
+    // The pointer-gesture state (press inside an overflowing pan group -> the dominant
+    // axis of the first significant move wins: horizontal pans the group, vertical
+    // leaves the gesture to the parent ScrollView).
+    private Microsoft.Maui.Graphics.Point _pointerPress;
+    private int _pressedPanGroup;     // The group under the press (0 = none / not panning).
+    private float _panStartOffset;    // The group's offset at press.
+    private bool _panning;            // A pan started this gesture (the release is a drag).
+
     // Assembly-scoped (private protected): the plumbing types are internal, and the
     // derived hosts (MarkdownView, CodeViewBase) live in this assembly.
     private protected CancellationTokenSource? _parseCts;
@@ -90,6 +107,21 @@ public abstract class CoreViewBase : GraphicsView
         // the first paint ensures the surface is created at a useful size.
         HeightRequest = 400;
         Background = new SolidColorBrush(Colors.White);
+
+        // Pointer handling lives in the shared base: the click semantics (MarkdownView's
+        // copy icon and link hit-tests) ride the same press/release tracking as the
+        // horizontal pan of overflowing pan groups. The recognizer only reads positions
+        // — it never captures unless a pan started (MAUI itself attaches one per element
+        // for the PointerOver visual state), so the parent ScrollView keeps scrolling.
+        var pointer = new PointerGestureRecognizer();
+        pointer.PointerPressed += OnPointerPressed;
+        pointer.PointerMoved += OnPointerMoved;
+        pointer.PointerReleased += OnPointerReleased;
+        // The pointer left the view (released outside it, or a hover that never
+        // pressed): the gesture is not this view's — drop the tracking so a later
+        // hover cannot pick up a stale press.
+        pointer.PointerExited += (_, _) => { _pressedPanGroup = 0; _panning = false; };
+        GestureRecognizers.Add(pointer);
 
         SizeChanged += (s, e) =>
         {
@@ -232,6 +264,7 @@ public abstract class CoreViewBase : GraphicsView
         }
         // The region family's deferred layout: one pass per batch, not per op.
         _sink.Flush();
+        ClampPanOffsets();
         UpdateHeight();
         Invalidate();
     }
@@ -274,7 +307,14 @@ public abstract class CoreViewBase : GraphicsView
     }
 
     /// <summary>Drops the recorded write ops (a new stream supersedes the parse).</summary>
-    protected void ClearOps() => _ops.Clear();
+    protected void ClearOps()
+    {
+        _ops.Clear();
+        // The pan offsets belong to the dropped document's groups; a new parse's
+        // groups start at 0.
+        _panOffsets.Clear();
+        _panMaxOffsets.Clear();
+    }
 
     /// <summary>Replays the full write stream into a clean sink (reset, resize, remeasure).</summary>
     protected void Rebuild()
@@ -287,6 +327,9 @@ public abstract class CoreViewBase : GraphicsView
         }
         // The replay's open region is laid out at the new width before the height update.
         _sink.Flush();
+        // The replay is deterministic — the group ids line up — so the held offsets
+        // survive, clamped to the new geometry.
+        ClampPanOffsets();
         UpdateHeight();
     }
 
@@ -305,6 +348,259 @@ public abstract class CoreViewBase : GraphicsView
         OnContentHeightChanged();
         ContentHeightChanged?.Invoke();
     }
+
+    // -- Horizontal pan (pan groups) ---------------------------------------------------
+
+    /// <summary>
+    /// A release farther than this from its press is a drag (a scroll or a pan), not
+    /// a click.
+    /// </summary>
+    private const float MaxClickDistance = 6f;
+
+    /// <summary>
+    /// The first significant move decides the gesture's axis (a feel decision to
+    /// validate on device): below this travel the move is ignored; at or above it the
+    /// dominant axis wins — horizontal pans the group, vertical belongs to the parent
+    /// ScrollView.
+    /// </summary>
+    private const float PanAxisThreshold = 8f;
+
+    /// <summary>
+    /// The pan-group offset the renderer translates a group's lines by (0 when the
+    /// group holds no offset — the common case).
+    /// </summary>
+    private protected float GetPanOffset(int groupId) =>
+        _panOffsets.TryGetValue(groupId, out var offset) ? offset : 0f;
+
+    /// <summary>
+    /// Refreshes the per-group max pan (the widest stamped intrinsic width minus the
+    /// viewport, floored at 0) and clamps every held offset to it: an offset survives
+    /// resize, font change and replay (the ids are deterministic), a group that no
+    /// longer overflows sits back at 0. Mid-stream growth keeps the offset — the
+    /// viewport position is relative to the group's left edge, which never moves.
+    /// </summary>
+    private void ClampPanOffsets()
+    {
+        var hasStamps = false;
+        foreach (var line in _sink.Lines)
+        {
+            if (line.PanGroupId > 0)
+            {
+                hasStamps = true;
+                break;
+            }
+        }
+
+        if (!hasStamps)
+        {
+            // The mechanism stays inert: no pan-group line, nothing held.
+            _panOffsets.Clear();
+            _panMaxOffsets.Clear();
+            return;
+        }
+
+        _panMaxOffsets.Clear();
+        foreach (var line in _sink.Lines)
+        {
+            if (line.PanGroupId <= 0)
+            {
+                continue;
+            }
+
+            _panMaxOffsets.TryGetValue(line.PanGroupId, out var max);
+            if (line.PanIntrinsicWidth > max)
+            {
+                _panMaxOffsets[line.PanGroupId] = line.PanIntrinsicWidth;
+            }
+        }
+
+        foreach (var key in _panMaxOffsets.Keys)
+        {
+            _panMaxOffsets[key] = MathF.Max(0f, _panMaxOffsets[key] - _viewWidth);
+        }
+
+        foreach (var key in _panOffsets.Keys)
+        {
+            var max = _panMaxOffsets.TryGetValue(key, out var m) ? m : 0f;
+            _panOffsets[key] = Math.Clamp(_panOffsets[key], 0f, max);
+        }
+    }
+
+    private void OnPointerPressed(object? sender, PointerEventArgs e)
+    {
+        _panning = false;
+        _pressedPanGroup = 0;
+        if (e.GetPosition(this) is not { } position)
+        {
+            return;
+        }
+
+        _pointerPress = position;
+
+        // A press inside an overflowing group's rect starts pan tracking; anywhere
+        // else the gesture is the parent's (scroll) or a plain click.
+        var group = HitTestPanGroup(position);
+        if (group > 0)
+        {
+            _pressedPanGroup = group;
+            _panStartOffset = GetPanOffset(group);
+        }
+    }
+
+    private void OnPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_pressedPanGroup <= 0 || e.GetPosition(this) is not { } position)
+        {
+            return;
+        }
+
+        var dx = (float)(position.X - _pointerPress.X);
+        var dy = (float)(position.Y - _pointerPress.Y);
+
+        if (!_panning)
+        {
+            if (MathF.Max(MathF.Abs(dx), MathF.Abs(dy)) < PanAxisThreshold)
+            {
+                return; // not significant yet
+            }
+
+            if (MathF.Abs(dx) <= MathF.Abs(dy))
+            {
+                // Vertical wins: the gesture belongs to the parent ScrollView —
+                // nothing of it is this view's, for the remainder.
+                _pressedPanGroup = 0;
+                return;
+            }
+
+            _panning = true;
+            TryCapturePointer(e);
+        }
+
+        var max = _panMaxOffsets.TryGetValue(_pressedPanGroup, out var m) ? m : 0f;
+        var offset = Math.Clamp(_panStartOffset - dx, 0f, max);
+        if (MathF.Abs(offset - GetPanOffset(_pressedPanGroup)) > 0.01f)
+        {
+            _panOffsets[_pressedPanGroup] = offset;
+            Invalidate();
+        }
+    }
+
+    private void OnPointerReleased(object? sender, PointerEventArgs e)
+    {
+        var wasPanning = _panning;
+        _panning = false;
+        _pressedPanGroup = 0;
+        ReleasePointerCapture();
+
+        if (wasPanning || e.GetPosition(this) is not { } release)
+        {
+            return; // a pan, not a click
+        }
+
+        var dx = release.X - _pointerPress.X;
+        var dy = release.Y - _pointerPress.Y;
+        if (dx * dx + dy * dy > MaxClickDistance * MaxClickDistance)
+        {
+            return; // a drag, not a click
+        }
+
+        OnPointerClick(release);
+    }
+
+    /// <summary>
+    /// Raised for a click: a press/release within the click tolerance that did not pan.
+    /// The derived controls hit-test what was clicked (MarkdownView: the copy icon,
+    /// the links).
+    /// </summary>
+    protected virtual void OnPointerClick(Microsoft.Maui.Graphics.Point position)
+    {
+    }
+
+    /// <summary>
+    /// The overflowing pan group under a view-space point (0 = none): a pan-group
+    /// line whose box carries the point, from its content edge rightward, while the
+    /// group overflows (its widest stamped line exceeds the viewport).
+    /// </summary>
+    private int HitTestPanGroup(Microsoft.Maui.Graphics.Point position)
+    {
+        foreach (var line in _sink.Lines)
+        {
+            if (line.PanGroupId <= 0)
+            {
+                continue;
+            }
+
+            var lineTop = line.Y + MarkdownRenderer.TopPadding;
+            if (position.Y < lineTop || position.Y > lineTop + line.Height || position.X < line.ContentX)
+            {
+                continue;
+            }
+
+            return _panMaxOffsets.TryGetValue(line.PanGroupId, out var max) && max > 0f
+                ? line.PanGroupId
+                : 0;
+        }
+
+        return 0;
+    }
+
+    /// <summary>
+    /// Captures the pointer once a pan started, so the gesture's remainder stays with
+    /// the view (the parent ScrollView must not consume the dy component of a
+    /// horizontal drag). Best-effort: MAUI has no cross-platform capture, so this is
+    /// the Windows platform projection; a failed capture leaves the move tracking to
+    /// plain hit-test delivery.
+    /// </summary>
+    private void TryCapturePointer(PointerEventArgs e)
+    {
+#if WINDOWS
+        try
+        {
+            if (e.PlatformArgs is PlatformPointerEventArgs { PointerRoutedEventArgs: { } args })
+            {
+                var element = e.PlatformArgs.Sender as Microsoft.UI.Xaml.UIElement
+                    ?? Handler?.PlatformView as Microsoft.UI.Xaml.UIElement;
+                if (element is not null)
+                {
+                    element.CapturePointer(args.Pointer);
+                    _capturedElement = element;
+                    _capturedPointer = args.Pointer;
+                }
+            }
+        }
+        catch
+        {
+            // Capture is best-effort; the pan keeps working through hit-test delivery.
+        }
+#endif
+    }
+
+    private void ReleasePointerCapture()
+    {
+#if WINDOWS
+        if (_capturedElement is null || _capturedPointer is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _capturedElement.ReleasePointerCapture(_capturedPointer);
+        }
+        catch
+        {
+            // The platform releases the capture on pointer up in the common paths.
+        }
+
+        _capturedElement = null;
+        _capturedPointer = null;
+#endif
+    }
+
+#if WINDOWS
+    private Microsoft.UI.Xaml.UIElement? _capturedElement;
+    private Microsoft.UI.Xaml.Input.Pointer? _capturedPointer;
+#endif
 
     // Measures a text run for the sink. Win2D (DWrite) strips trailing whitespace from
     // text measurements, so the real space advance is added back, derived from a
@@ -386,7 +682,7 @@ public abstract class CoreViewBase : GraphicsView
             // paper fill is the view's Background (white by default), so a transparent
             // background lets the host's own background show through.
             var background = (_view.Background as SolidColorBrush)?.Color ?? Colors.White;
-            _view._renderer.Paint(canvas, _view._sink.Lines, _view._viewWidth, (float)_view.Height, 0, background);
+            _view._renderer.Paint(canvas, _view._sink.Lines, _view._viewWidth, (float)_view.Height, 0, background, _view.GetPanOffset);
         }
     }
 }

@@ -89,6 +89,25 @@ internal sealed class LayoutLine
     /// sanctioned repaint), sealed on close.
     /// </summary>
     public TableLayout? Table { get; set; }
+
+    /// <summary>
+    /// The pan-group stamp (0 = the line is not in a pan group): the id of the
+    /// pan-declaring frame active on the line (a region line: the id assigned when its
+    /// region opened), from a sink counter zeroed per layout pass — replay is
+    /// deterministic and ids are stable across drain batches. The view holds one offset
+    /// per group (clamped after every flush/rebuild) and the renderer clips the group's
+    /// lines to the viewport and translates them by minus the offset.
+    /// </summary>
+    public int PanGroupId { get; set; }
+
+    /// <summary>
+    /// The line's intrinsic content width in view coordinates (its <see cref="ContentX"/>
+    /// plus the end-of-line cursor; a region line: the table's laid-out width), stamped
+    /// by the sink at line end (and per flush for a region line): the pan amount the
+    /// view clamps its group offset against — the group pans only while the widest
+    /// stamped line exceeds the viewport.
+    /// </summary>
+    public float PanIntrinsicWidth { get; set; }
 }
 
 /// <summary>

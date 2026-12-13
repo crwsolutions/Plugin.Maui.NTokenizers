@@ -83,16 +83,23 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   `MarkdownStream`): a forward-only line writer with a stack of left-side frames; every
   line is born with the composed prefix of all active frames; a marker frame stamps its
   marker text on its first line (`LayoutLine.Markers`); word-level greedy wrap, with a
-  character-level break for over-wide prose words (pre content overflows unsplit).
+  character-level break for over-wide prose words — under a pan frame (`FrameSpec.IsPanGroup`)
+  the sink does not wrap at all and stamps the pan-group facts (`LayoutLine.PanGroupId` +
+  `PanIntrinsicWidth`); a table region line stamps the same facts when the laid-out table
+  overflows.
 - `Internal/MarkdownRenderer.cs` — paints `LayoutLine`s; the frame bar is derived from
   `LayoutLine.BarDepth` (the stamped count of active bar-contributing frames) and the
   background band from `LayoutLine.Bands` (the stamped band frames: left edge + colors);
   icon segments paint as vector geometry, link underlines as one continuous run per line.
+  A pan-group line clips to the group's viewport and translates by minus the view-held
+  offset (bands, header strips and bars stay viewport-fixed — chrome).
 - `Internal/LayoutModels.cs` — `LayoutLine`/`TextSegment`. Note: `Microsoft.Maui.Graphics`
   has its own `LayoutLine`/`TextSegment` types — alias the internal ones.
 - `Internal/CoreViewBase.cs` — the shared `GraphicsView` plumbing (ops list, queue,
   sink, renderer, drawable, canvas-ready rebuild, measure/space-advance, font
-  resolution, height tracking, `ContentHeight`), extracted from `MarkdownView` so the
+  resolution, height tracking, `ContentHeight`, pointer-gesture arbitration — click
+  hit-tests and the horizontal pan of overflowing pan groups: one view-held offset per
+  group, clamped after every flush/rebuild), extracted from `MarkdownView` so the
   code views share one host. Public only because C# does not let a public derived
   class extend an internal base; the `Internal` namespace marks it non-API.
 - `Views/Markdown/MarkdownView.cs` — the public control: owns the parse `CancellationTokenSource`,
@@ -146,8 +153,32 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   so the geometry backend completing its own wrapping to that granularity is the console model,
   not drift. The signal is the Write op's `preformatted` flag (the context's pre state — never
   the monospace family, which prose inline code and HTML tags share): pre-formatted content
-  (fenced/indented code, the 17 code views, table cells) overflows unsplit — horizontal
-  scrolling for it is spoork A.
+  (fenced/indented code, the 17 code views, table cells) never breaks mid-word.
+- Wide block-level pre content **pans instead of wrapping** (the pan group — a model
+  decision completing the console's contract): the console relies on the terminal to reflow
+  an overflowing line (`MarkdownStream.Write` hands the over-wide line to the terminal,
+  whose wrap breaks mid-word at the width boundary; a segment wider than the whole line is
+  not split) — a canvas has no reflow, so under a pan frame (`FrameSpec.IsPanGroup`) the
+  sink stops wrapping entirely: one source line is one laid-out line at its intrinsic
+  width, indentation preserved verbatim. Every born line stamps the pan-group facts — the
+  group id (`LayoutLine.PanGroupId`, from a counter `Reset()` zeroes, so replay is
+  deterministic and ids are stable across drain batches) and the line's intrinsic content
+  width (`PanIntrinsicWidth`, stamped at line end). The table region stamps the same facts
+  on its region line when the laid-out table exceeds the viewport — shrink-toward-floor
+  stays the table's own rule, pan-at-floor is the last resort (the console's Spectre sizes
+  columns to the console width, so the console never overflows). Which block declares a
+  pan group is the recipe's knowledge — the core vocabulary stays generic (*pan group*,
+  *viewport*).
+- The pan mechanism is **inert when nothing overflows** — a document without wide blocks
+  lays out identically: the view holds one offset per group, clamped to
+  `[0, widest stamped width − viewport]` after every drain-batch flush and every
+  `Rebuild()` (deterministic ids → offsets survive resize and font change; mid-stream
+  growth keeps the offset — the viewport position is relative to the group's left edge,
+  which never moves). The renderer clips the group's lines to the group's viewport and
+  translates by minus the offset; bands, the fenced header strip and bars are chrome and
+  stay viewport-fixed. A horizontal drag starting inside an overflowing group pans it (the
+  dominant axis of the first significant move wins; vertical drags scroll the parent
+  `ScrollView`, taps keep their click semantics); hit-testing subtracts the group's offset.
 - The horizontal rule's bar is centered in the **gap between the surrounding content**:
   the renderer finds the nearest non-blank line above (its box bottom) and below (its box
   top) and centers the bar between them. No offset inside the rule line's own box centers it
@@ -356,9 +387,11 @@ the user's request, the console's code region has no background). The recipe
 (`Blocks/IndentedCodeBlock.cs`) declares the banded frame — which also makes Commit finish
 the block's final line (the code's last line may lack its trailing newline) — and sets the
 pending block separation itself; the separation blank lines are emitted at the parent,
-outside the frame, so the band covers exactly the code lines. Pre semantics: the sink
-preserves the leading spaces of monospace runs — the line-start strip applies to
-proportional text only, because in code a leading space is content.
+outside the frame, so the band covers exactly the code lines. The frame is a pan group:
+the code does not wrap and an over-wide block pans horizontally — the band stays
+viewport-width (chrome, not content). Pre semantics: the sink preserves the leading
+spaces of monospace runs — the line-start strip applies to proportional text only,
+because in code a leading space is content.
 
 **Fenced code rendering** (model decisions beyond the console): a fence
 renders as a header strip + banded pre block. The strip is a fixed 28 pt line above
@@ -378,7 +411,11 @@ band's inset): the strip paints after the bands and covers the band's top
 extension, so without the inset the code would sit flush against the strip; the
 sink grows the first line's height by it and stamps it as `LayoutLine.TopInset`,
 and the renderer paints the line's content below the gap (the indented-code band
-needs no inset — there the 6 pt band extension above the first line is visible).
+needs no inset — there the 6 pt band extension above the first line is visible). The
+band's frame is a **pan group**: code lines do not wrap (one source line, one laid-out
+line) and an over-wide block pans horizontally — the strip and the band stay
+viewport-width chrome (the label left, the copy icon right at the viewport edge:
+`HitTestCopyIcon` needs no offset math).
 Highlighting is four roles — keyword `#0000FF`, string `#A31515`, comment `#008000`,
 number `#098658` (`CodePalette.Default`, GitHub/VS-light taste; the console's ANSI
 colors are the artifact this rejects) — identifiers/operators/punctuation stay neutral:
@@ -386,18 +423,21 @@ color carries meaning, grammar gets none. The strip travels as its own output ki
 the `WriteCodeHeader` op — stamped as `LayoutLine.CodeHeader` (background, height, icon
 rect, label + label X); the view hit-tests clicks against the stamped icon rect and
 copies the code text of the band
-run below it (source lines joined, a wrap continuation joins without a newline;
-`Clipboard.SetTextAsync`, failures silent — a click mid-stream copies what has
-rendered so far).
+run below it (every line is a source line — the pan frame never wraps — so the lines
+join with newlines; `Clipboard.SetTextAsync`, failures silent — a click mid-stream
+copies what has rendered so far).
 
 **Code views & the style API**: 17 public standalone views
 (`CSharpView` … `YamlView`, under `Views/Code/<Lang>/`) render one language's source
-on the same core with **no frame** — `CodeViewBase` adds a bindable `Stream` (the source
-of truth: the parse consumes the stream token by token, so a chunked pump renders live),
-the `Source` string convenience mapping onto it (the whole string; re-setting cancels the
-parse and re-parses, the `MarkdownView.Text` pattern) and a bindable `MonospaceFont`
-(empty = the platform monospace default; a font change rebuilds the layout), plus an
-abstract parse hook; the base closes the final line after the parse.
+on the same core — no block frame, but the base pushes a bare pan frame (width 0, no
+bar) around the parse, so the view's content is a pan group like any fenced block (no
+wrapping; over-wide source lines pan instead of running off the edge) — `CodeViewBase`
+adds a bindable `Stream` (the source of truth: the parse consumes the stream token by
+token, so a chunked pump renders live), the `Source` string convenience mapping onto it
+(the whole string; re-setting cancels the parse and re-parses, the `MarkdownView.Text`
+pattern) and a bindable `MonospaceFont` (empty = the platform monospace default; a font
+change rebuilds the layout), plus an abstract parse hook; the base closes the final
+line after the parse (and pops the frame).
 Each language's rendering knowledge is internal statics **in the view file** (second
 type in the file, the `LayoutModels.cs` pattern): the `ColorFor` mapping switch,
 `WriteFencedAsync` (what the fenced recipe calls) and the standalone tokenizer parse.
@@ -423,7 +463,9 @@ console semantics, Colin's decision — ToHtml's `width: 100%` is deliberately n
 natural width = the cell's measured words + `2 × TableCellPaddingX`; on overflow columns
 shrink proportionally toward a floor (widest word + padding) and a word wider than its floor
 overflows unsplit — the table's own rule (the sink's mid-word prose break is out of the cell's
-scope). Cells wrap greedily per column; alignment
+scope); pan engages only when the table cannot fit even at its floors — the flush stamps
+the pan facts on the region line (the laid-out width becomes the group's intrinsic width)
+and the table pans like any wide code block. Cells wrap greedily per column; alignment
 per column (Left/Center/Right from `TableAlignments`) is stamped as each wrapped line's X
 offset (centered lines measured on glyph extent — the last word's trailing space and any
 trailing space-only segments excluded; a cell keeps every source padding space as its own
@@ -457,11 +499,14 @@ link segments** — the fragments' stamped widths include the words' trailing sp
 the spaces inside a link stay underlined instead of breaking the line into per-word
 dashes — stopping at the last fragment's glyphs. An icon segment breaks the run and is
 never underlined. The view hit-tests pointer clicks
-against the link segments — a click (press/release within a few DIPs; a drag is a
-scroll) raises the public `LinkClicked` event and opens the URI via
-`Launcher.OpenAsync` (failures silent).
-The `PointerGestureRecognizer` never captures, so the parent ScrollView keeps scrolling.
-Reference-style links (`[text][ref]`) are not resolved by the tokenizer (plain `Text`).
+against the link segments (on a pan-group line the hit x moves back by the group's
+offset — links inside pan-able content stay clickable) — a click (press/release within
+a few DIPs; a drag is a scroll) raises the public `LinkClicked` event and opens the URI
+via `Launcher.OpenAsync` (failures silent).
+The `PointerGestureRecognizer` does not capture while idle, so the parent ScrollView
+keeps scrolling (only an in-progress pan captures, best-effort on Windows —
+`CoreViewBase.TryCapturePointer`). Reference-style links (`[text][ref]`) are not
+resolved by the tokenizer (plain `Text`).
 
 **Image rendering** (model decision beyond the console — there is no image-loading
 phase): the `Image` token renders as a **clickable link fallback** — "I see a
@@ -510,9 +555,10 @@ no bar level), `HeadingBlock` (a frame that carries only a text scale — no pre
 bar: the console's bigger heading text, ratios in `MarkdownStyle`),
 `CustomContainerBlock` (the quote's frame plus a band — background + accent colors from
 `MarkdownStyle.CustomContainerPalettes`; no bar level), `IndentedCodeBlock` (a banded
-frame — the gray code background + 6 pt inset, no bar — plus the preformatted content
-state on the context), `CodeBlock` (the indented-code band plus the header-strip op,
-the strip's label and the 17-arm metadata dispatch with the generic fallback),
+pan-group frame — the gray code background + 6 pt inset, no bar — plus the preformatted
+content state on the context), `CodeBlock` (the indented-code pan-group band plus the
+header-strip op, the strip's label and the 17-arm metadata dispatch with the generic
+fallback),
 `TableBlock` (the region-family recipe — no frame: it stamps `TableEvent` lifecycle
 ops around the sub-parse; the geometry lives in the sink's region slot and
 `TableLayoutEngine`) and `FootnoteDefinitionBlock` (a marker-gutter frame for the
@@ -548,9 +594,11 @@ behavior is that continuation state, which the item wrapper owns.
   region slot): the region line is born like any line, the accumulated cell runs are
   re-laid by the layout engine once per drain batch (`Flush`), and the stamped result
   refreshes the line's `Height` + model until `Close` seals it — the forward-only
-  invariant's one sanctioned exception (stamped facts, never content mutation). A future
-  second region block reuses the slot; the table's own vocabulary stays in the recipe and
-  the engine.
+  invariant's one sanctioned exception (stamped facts, never content mutation). Pan is a
+  stamp-level fact both families produce — the region line carries it too when the table
+  overflows — but the slot itself stays table-specific: accumulation (the slot) and
+  translation (pan) are different mechanisms. A future second region block reuses the
+  slot; the table's own vocabulary stays in the recipe and the engine.
 
 **Graduation rule** (the console's): small blocks (Text, Paragraph, HorizontalRule) stay
 private cases in `SharedCoreContext`; there is no block registry or interface — abstract
@@ -561,7 +609,9 @@ only when a second block repeats the same shape.
 `CoreViewBase.cs`, `Views/Markdown/MarkdownView.cs`) the words Quote/quote appear only as data — doc comments
 referring to the console model and `MarkdownStyle` style keys — never as branching logic.
 The core speaks generic vocabulary: frames, frame specs, stamped line facts
-(`LayoutLine.BarDepth`). Block-specific meaning lives only in the recipe file and in
+(`LayoutLine.BarDepth`, `LayoutLine.PanGroupId`), *pan groups*, *viewports* — which
+block declares a pan group (fenced/indented code, the code views, the table at floor
+overflow) is recipe knowledge. Block-specific meaning lives only in the recipe file and in
 `MarkdownStyle`'s public properties (public API — do not rename).
 
 **Golden-dump workflow** (verification for every block extraction — a green build is not

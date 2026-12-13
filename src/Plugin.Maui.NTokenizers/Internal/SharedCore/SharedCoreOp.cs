@@ -107,7 +107,16 @@ internal enum SharedCoreOp
 /// text color. A recipe declares it when the surrounding block paints its content in a
 /// single inherited color (the context's content color), so the marker cascades with it.
 /// </param>
-internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel, string? Marker = null, float? LineScale = null, float BottomMargin = 0f, Color? BandBackground = null, Color? BandAccent = null, Color? MarkerColor = null, float FirstLineTopPadding = 0f, float RightInset = 0f);
+/// <param name="IsPanGroup">
+/// Whether the frame's content is a pan group: while it is active the sink stops
+/// word-wrapping (a line ends only at '\n' — pre semantics, one source line one laid-out
+/// line) and stamps a pan-group id plus the line's intrinsic width on every born line,
+/// so the view can pan over-wide content horizontally and the renderer clips it to the
+/// group's viewport. The pan group is the generic vocabulary; which block declares one
+/// (fenced/indented code, the standalone code views) is the recipe's knowledge. False
+/// (the default): the frame wraps like any other.
+/// </param>
+internal readonly record struct FrameSpec(float Width, bool ContributesBarLevel, string? Marker = null, float? LineScale = null, float BottomMargin = 0f, Color? BandBackground = null, Color? BandAccent = null, Color? MarkerColor = null, float FirstLineTopPadding = 0f, float RightInset = 0f, bool IsPanGroup = false);
 
 /// <summary>
 /// The lifecycle events of a table region (<see cref="SharedCoreOp.TableEvent"/>): the
