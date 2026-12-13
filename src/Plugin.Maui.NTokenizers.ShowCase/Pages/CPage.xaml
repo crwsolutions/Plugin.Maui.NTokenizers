@@ -9,8 +9,7 @@
              Title="C"
              Background="White">
     <ScrollView>
-        <md:CView x:Name="Code" WrapCode="True"
-                  Source="{Binding Source}"
-                  VerticalOptions="Start" />
+        <md:CView WrapCode="True"
+                  Source="{Binding Source}" />
     </ScrollView>
 </ContentPage>

@@ -9,8 +9,6 @@
              Title="Swift"
              Background="White">
     <ScrollView>
-        <md:SwiftView x:Name="Code"
-                      Source="{Binding Source}"
-                      VerticalOptions="Start" />
+        <md:SwiftView Source="{Binding Source}" />
     </ScrollView>
 </ContentPage>

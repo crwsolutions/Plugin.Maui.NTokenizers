@@ -9,8 +9,6 @@
              Title="TypeScript"
              Background="White">
     <ScrollView>
-        <md:TypeScriptView x:Name="Code"
-                           Source="{Binding Source}"
-                           VerticalOptions="Start" />
+        <md:TypeScriptView Source="{Binding Source}" />
     </ScrollView>
 </ContentPage>

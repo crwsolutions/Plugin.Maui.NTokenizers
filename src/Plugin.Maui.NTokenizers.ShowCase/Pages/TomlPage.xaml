@@ -9,8 +9,6 @@
              Title="TOML"
              Background="White">
     <ScrollView>
-        <md:TomlView x:Name="Code"
-                     Source="{Binding Source}"
-                     VerticalOptions="Start" />
+        <md:TomlView Source="{Binding Source}" />
     </ScrollView>
 </ContentPage>

@@ -9,8 +9,6 @@
              Title="SQL"
              Background="White">
     <ScrollView>
-        <md:SqlView x:Name="Code"
-                    Source="{Binding Source}"
-                    VerticalOptions="Start" />
+        <md:SqlView Source="{Binding Source}" />
     </ScrollView>
 </ContentPage>

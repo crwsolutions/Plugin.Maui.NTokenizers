@@ -8,8 +8,6 @@
              Title="Home"
              Background="White">
     <ScrollView>
-        <md:MarkdownView x:Name="Markdown"
-                         Text="{Binding MarkdownText}"
-                         VerticalOptions="Start" />
+        <md:MarkdownView Text="{Binding MarkdownText}" />
     </ScrollView>
 </ContentPage>

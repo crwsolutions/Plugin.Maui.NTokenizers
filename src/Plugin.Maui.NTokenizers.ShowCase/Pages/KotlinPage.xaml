@@ -9,8 +9,6 @@
              Title="Kotlin"
              Background="White">
     <ScrollView>
-        <md:KotlinView x:Name="Code"
-                       Source="{Binding Source}"
-                       VerticalOptions="Start" />
+        <md:KotlinView Source="{Binding Source}" />
     </ScrollView>
 </ContentPage>

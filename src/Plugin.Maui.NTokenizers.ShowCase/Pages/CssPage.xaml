@@ -9,8 +9,6 @@
              Title="CSS"
              Background="White">
     <ScrollView>
-        <md:CssView x:Name="Code"
-                    Source="{Binding Source}"
-                    VerticalOptions="Start" />
+        <md:CssView Source="{Binding Source}" />
     </ScrollView>
 </ContentPage>

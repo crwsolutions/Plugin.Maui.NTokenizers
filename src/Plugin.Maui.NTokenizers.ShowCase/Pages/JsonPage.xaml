@@ -9,8 +9,6 @@
              Title="JSON"
              Background="White">
     <ScrollView>
-        <md:JsonView x:Name="Code"
-                     Source="{Binding Source}"
-                     VerticalOptions="Start" />
+        <md:JsonView Source="{Binding Source}" />
     </ScrollView>
 </ContentPage>

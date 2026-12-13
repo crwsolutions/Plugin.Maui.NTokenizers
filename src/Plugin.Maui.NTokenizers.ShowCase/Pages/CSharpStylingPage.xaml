@@ -8,9 +8,7 @@
              Title="C# Styling"
              Background="White">
     <ScrollView>
-        <md:CSharpView x:Name="Code"
-                       Source="{Binding Source}"
-                       MonospaceFont="Fira Code"
-                       VerticalOptions="Start" />
+        <md:CSharpView Source="{Binding Source}"
+                       MonospaceFont="Fira Code" />
     </ScrollView>
 </ContentPage>

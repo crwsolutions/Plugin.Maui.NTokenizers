@@ -9,7 +9,6 @@
              Background="White">
     <ScrollView x:Name="Scroll">
         <md:MarkdownView x:Name="Markdown"
-                         Stream="{Binding ContentStream}"
-                         VerticalOptions="Start" />
+                         Stream="{Binding ContentStream}" />
     </ScrollView>
 </ContentPage>

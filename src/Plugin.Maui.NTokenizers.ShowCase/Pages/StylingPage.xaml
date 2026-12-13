@@ -8,10 +8,8 @@
              Title="Styling"
              Background="White">
     <ScrollView>
-        <md:MarkdownView x:Name="Markdown"
-                         Text="{Binding MarkdownText}"
+        <md:MarkdownView Text="{Binding MarkdownText}"
                          Font="Fredoka"
-                         MonospaceFont="Fira Code"
-                         VerticalOptions="Start" />
+                         MonospaceFont="Fira Code" />
     </ScrollView>
 </ContentPage>

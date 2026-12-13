@@ -139,6 +139,12 @@ public abstract class CoreViewBase : GraphicsView
         // the platform handler observes a size change; setting HeightRequest before
         // the first paint ensures the surface is created at a useful size.
         HeightRequest = 400;
+        // The view grows with its content and is hosted in a parent ScrollView; with
+        // the platform default (Fill) a content height below the viewport stretches
+        // or centers the view and pushes the text down. Start keeps the content
+        // pinned to the top. An explicit XAML value still wins — it is applied after
+        // the constructor.
+        VerticalOptions = LayoutOptions.Start;
         Background = new SolidColorBrush(Colors.White);
 
         // Pointer handling lives in the shared base: the click semantics (MarkdownView's

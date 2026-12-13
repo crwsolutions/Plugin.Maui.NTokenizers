@@ -9,8 +9,6 @@
              Title="C++"
              Background="White">
     <ScrollView>
-        <md:CppView x:Name="Code"
-                    Source="{Binding Source}"
-                    VerticalOptions="Start" />
+        <md:CppView Source="{Binding Source}" />
     </ScrollView>
 </ContentPage>

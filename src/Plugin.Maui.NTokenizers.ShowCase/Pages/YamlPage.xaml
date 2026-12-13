@@ -9,8 +9,6 @@
              Title="YAML"
              Background="White">
     <ScrollView>
-        <md:YamlView x:Name="Code"
-                     Source="{Binding Source}"
-                     VerticalOptions="Start" />
+        <md:YamlView Source="{Binding Source}" />
     </ScrollView>
 </ContentPage>

@@ -9,8 +9,6 @@
              Title="Python"
              Background="White">
     <ScrollView>
-        <md:PythonView x:Name="Code"
-                       Source="{Binding Source}"
-                       VerticalOptions="Start" />
+        <md:PythonView Source="{Binding Source}" />
     </ScrollView>
 </ContentPage>

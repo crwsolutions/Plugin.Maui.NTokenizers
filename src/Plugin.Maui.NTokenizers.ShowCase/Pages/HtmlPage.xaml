@@ -9,8 +9,6 @@
              Title="HTML"
              Background="White">
     <ScrollView>
-        <md:HtmlView x:Name="Code"
-                     Source="{Binding Source}"
-                     VerticalOptions="Start" />
+        <md:HtmlView Source="{Binding Source}" />
     </ScrollView>
 </ContentPage>

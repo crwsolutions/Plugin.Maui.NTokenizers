@@ -9,8 +9,6 @@
              Title="Go"
              Background="White">
     <ScrollView>
-        <md:GoView x:Name="Code"
-                   Source="{Binding Source}"
-                   VerticalOptions="Start" />
+        <md:GoView Source="{Binding Source}" />
     </ScrollView>
 </ContentPage>

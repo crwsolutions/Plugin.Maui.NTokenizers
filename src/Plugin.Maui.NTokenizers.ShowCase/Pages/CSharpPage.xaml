@@ -9,8 +9,6 @@
              Title="C#"
              Background="White">
     <ScrollView>
-        <md:CSharpView x:Name="Code"
-                       Source="{Binding Source}"
-                       VerticalOptions="Start" />
+        <md:CSharpView Source="{Binding Source}" />
     </ScrollView>
 </ContentPage>

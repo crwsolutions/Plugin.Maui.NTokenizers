@@ -9,8 +9,6 @@
              Title="Java"
              Background="White">
     <ScrollView>
-        <md:JavaView x:Name="Code"
-                     Source="{Binding Source}"
-                     VerticalOptions="Start" />
+        <md:JavaView Source="{Binding Source}" />
     </ScrollView>
 </ContentPage>

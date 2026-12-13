@@ -9,8 +9,6 @@
              Title="Rust"
              Background="White">
     <ScrollView>
-        <md:RustView x:Name="Code"
-                     Source="{Binding Source}"
-                     VerticalOptions="Start" />
+        <md:RustView Source="{Binding Source}" />
     </ScrollView>
 </ContentPage>
