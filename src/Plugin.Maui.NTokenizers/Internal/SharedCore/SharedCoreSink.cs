@@ -608,7 +608,8 @@ internal sealed class SharedCoreSink
         var size = (float)_style.TextSize;
         var gap = _measure(" ", FontStyleType.Normal, 0, monospace: false);
         var advance = (size + gap) * CurrentLineScale;
-        var wrapWidth = (_width - PrefixWidth - RightInset) * CurrentLineScale;
+        // Painted px against the unscaled available area (see WritePart).
+        var wrapWidth = _width - PrefixWidth - RightInset;
         if (_lineHasContent && _cursorX + advance > wrapWidth)
         {
             EndLine();
@@ -797,16 +798,17 @@ internal sealed class SharedCoreSink
 
             // Wrap: if this word would overflow and the line already carries content,
             // start a fresh line (rebuilding the left side) first. A word wider than
-            // the whole line overflows unsplit. The width is the pass width minus the
-            // composed prefix and right inset, scaled by the line's text scale — the
-            // console's AvailableWidth counts the window in cells, and a scaled
-            // character occupies one bigger cell (both sides scale, so the comparison
-            // stays in painted px).
-            // The word's painted advance: the measured (body-size) width times the line's
-            // text scale. One number for the wrap test, the stamped width, and the cursor
-            // — they must not disagree or a scaled line's words overlap.
+            // the whole line overflows unsplit. The wrap width is the pass width minus
+            // the composed prefix and right inset — both view-px geometry, never scaled:
+            // the cursor accumulates the word's painted advance (measured body width
+            // times the line's text scale), so the comparison runs in painted px against
+            // the unscaled available area. Scaling the wrap width as well would let a
+            // scaled line (a heading) run past the right edge by the scale factor.
+            // The word's painted advance: one number for the wrap test, the stamped
+            // width, and the cursor — they must not disagree or a scaled line's words
+            // overlap.
             var advance = w * CurrentLineScale;
-            var wrapWidth = (_width - PrefixWidth - RightInset) * CurrentLineScale;
+            var wrapWidth = _width - PrefixWidth - RightInset;
             if (_lineHasContent && _cursorX + advance > wrapWidth)
             {
                 EndLine();
