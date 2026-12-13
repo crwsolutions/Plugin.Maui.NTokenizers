@@ -111,8 +111,9 @@ public abstract class CoreViewBase : GraphicsView
         // Pointer handling lives in the shared base: the click semantics (MarkdownView's
         // copy icon and link hit-tests) ride the same press/release tracking as the
         // horizontal pan of overflowing pan groups. The recognizer only reads positions
-        // — it never captures unless a pan started (MAUI itself attaches one per element
-        // for the PointerOver visual state), so the parent ScrollView keeps scrolling.
+        // while the gesture is undecided (MAUI itself attaches one per element for the
+        // PointerOver visual state), so the parent ScrollView keeps scrolling until a
+        // pan claims the gesture for its remainder (TryClaimPointer).
         var pointer = new PointerGestureRecognizer();
         pointer.PointerPressed += OnPointerPressed;
         pointer.PointerMoved += OnPointerMoved;
@@ -120,7 +121,7 @@ public abstract class CoreViewBase : GraphicsView
         // The pointer left the view (released outside it, or a hover that never
         // pressed): the gesture is not this view's — drop the tracking so a later
         // hover cannot pick up a stale press.
-        pointer.PointerExited += (_, _) => { _pressedPanGroup = 0; _panning = false; };
+        pointer.PointerExited += (_, _) => { _pressedPanGroup = 0; _panning = false; ReleasePointerClaim(); };
         GestureRecognizers.Add(pointer);
 
         SizeChanged += (s, e) =>
@@ -473,7 +474,7 @@ public abstract class CoreViewBase : GraphicsView
             }
 
             _panning = true;
-            TryCapturePointer(e);
+            TryClaimPointer(e);
         }
 
         var max = _panMaxOffsets.TryGetValue(_pressedPanGroup, out var m) ? m : 0f;
@@ -490,7 +491,7 @@ public abstract class CoreViewBase : GraphicsView
         var wasPanning = _panning;
         _panning = false;
         _pressedPanGroup = 0;
-        ReleasePointerCapture();
+        ReleasePointerClaim();
 
         if (wasPanning || e.GetPosition(this) is not { } release)
         {
@@ -545,13 +546,15 @@ public abstract class CoreViewBase : GraphicsView
     }
 
     /// <summary>
-    /// Captures the pointer once a pan started, so the gesture's remainder stays with
-    /// the view (the parent ScrollView must not consume the dy component of a
-    /// horizontal drag). Best-effort: MAUI has no cross-platform capture, so this is
-    /// the Windows platform projection; a failed capture leaves the move tracking to
-    /// plain hit-test delivery.
+    /// Claims the pointer for the gesture's remainder once a pan started, so the parent
+    /// ScrollView stops reacting to it: the dy component of a horizontal drag must not
+    /// scroll the document, and a vertical wobble must not steal the pan (Android's
+    /// ScrollView intercepts on the first move whose vertical drift passes the touch
+    /// slop — no dx comparison — cancelling the gesture mid-drag). Best-effort, one
+    /// projection per platform; a failed claim leaves the move tracking to plain
+    /// hit-test delivery.
     /// </summary>
-    private void TryCapturePointer(PointerEventArgs e)
+    private void TryClaimPointer(PointerEventArgs e)
     {
 #if WINDOWS
         try
@@ -573,9 +576,23 @@ public abstract class CoreViewBase : GraphicsView
             // Capture is best-effort; the pan keeps working through hit-test delivery.
         }
 #endif
+#if ANDROID
+        // The native touch pipeline: ask every ancestor ViewGroup (up to the
+        // ScrollView) not to intercept the rest of this gesture. The flag lives on the
+        // intercepting groups and the call propagates up the parent chain
+        // (ViewParent.requestDisallowInterceptTouchEvent — View has no method of its
+        // own, so the call starts at the platform view's parent); the platform clears
+        // it on the next ACTION_DOWN anyway (ViewGroup.resetTouchState), and the
+        // release mirrors the contract. iOS has no projection: the enclosing
+        // UIScrollView would take the pan.
+        if (Handler?.PlatformView is Android.Views.View { Parent: { } parent })
+        {
+            parent.RequestDisallowInterceptTouchEvent(true);
+        }
+#endif
     }
 
-    private void ReleasePointerCapture()
+    private void ReleasePointerClaim()
     {
 #if WINDOWS
         if (_capturedElement is null || _capturedPointer is null)
@@ -594,6 +611,12 @@ public abstract class CoreViewBase : GraphicsView
 
         _capturedElement = null;
         _capturedPointer = null;
+#endif
+#if ANDROID
+        if (Handler?.PlatformView is Android.Views.View { Parent: { } parent })
+        {
+            parent.RequestDisallowInterceptTouchEvent(false);
+        }
 #endif
     }
 
@@ -614,7 +637,7 @@ public abstract class CoreViewBase : GraphicsView
 #if ANDROID
             if (monospace && UsesAndroidSystemMonospace())
             {
-                return AndroidMonospaceText.Measure(text, size, weight, fontStyle, canvas.DisplayScale);
+                return AndroidText.Measure(text, size, weight, fontStyle, canvas.DisplayScale);
             }
 #endif
             var font = new GFont(ResolveFamily(monospace), weight, fontStyle);

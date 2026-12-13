@@ -250,8 +250,10 @@ internal sealed class MarkdownRenderer
     /// included, which is exactly the point: the spaces between a link's words stay
     /// underlined instead of breaking the line into per-word dashes — and stops at the
     /// last fragment's glyphs. An icon segment (null text, drawn geometry) breaks the
-    /// run and is never underlined. The line sits just below the baseline (DWrite
-    /// metrics, like the strike).
+    /// run and is never underlined. The line sits just below the baseline: DWrite
+    /// metrics on Windows, and on Android the native path's own cached font metrics —
+    /// the placement the glyphs are drawn with (a size heuristic sits above that
+    /// baseline and cuts through the glyph bottoms).
     /// </summary>
     private void DrawLinkUnderlines(ICanvas canvas, List<TextSegment> segs, float originX, float y, float textSize, float baselineShift)
     {
@@ -273,9 +275,20 @@ internal sealed class MarkdownRenderer
             var first = segs[start];
             var last = segs[i - 1];
             var family = _resolveFamily(first.Monospace);
-            var ascent = DWriteTextMetrics.GetBaseline(family, textSize);
             var segY = y + (first.Monospace ? baselineShift : 0);
-            var underlineY = ascent > 0 ? segY + ascent + 1 : segY + textSize * 0.9f;
+            float underlineY;
+#if ANDROID
+            // Seat the underline on the native baseline: GetBaseline returns the DIP
+            // baseline distance of the same cached font metrics the glyphs were drawn
+            // with (the paint is sized in the canvas's native space — the conversion to
+            // DIPs lives in GetBaseline). A size heuristic (0.9 × em) sits above the
+            // true baseline and cuts through the glyph bottoms.
+            underlineY = segY + AndroidText.GetBaseline(canvas, family, textSize,
+                _usesAndroidSystemMonospace() && first.Monospace, first.Weight, first.FontStyle) + 1;
+#else
+            var ascent = DWriteTextMetrics.GetBaseline(family, textSize);
+            underlineY = ascent > 0 ? segY + ascent + 1 : segY + textSize * 0.9f;
+#endif
 
             var font = new GFont(family, last.Weight, last.FontStyle);
             var lastGlyphWidth = MathF.Min(last.Width, canvas.GetStringSize(last.Text, font, textSize).Width);
@@ -503,12 +516,15 @@ internal sealed class MarkdownRenderer
             ? fontSize * 1.3f  // a bit of breathing room above/below the glyphs
             : MathF.Max(lineHeight, fontSize * 1.4f);
 #if ANDROID
-        if (!_usesAndroidSystemMonospace() || !seg.Monospace ||
-            !AndroidMonospaceText.TryDraw(canvas, seg.Text, x, segY, fontSize, seg.Weight, seg.FontStyle, seg.Color))
+        // Every run draws through the native path (see AndroidText); the canvas path is the
+        // fallback when no platform canvas is available.
+        var drawFamily = _resolveFamily(seg.Monospace);
+        if (!AndroidText.TryDraw(canvas, seg.Text, x, segY, fontSize, drawFamily,
+                _usesAndroidSystemMonospace() && seg.Monospace, seg.Weight, seg.FontStyle, seg.Color))
         {
             canvas.FontColor = seg.Color;
             canvas.FontSize = fontSize;
-            canvas.Font = new GFont(_resolveFamily(seg.Monospace), seg.Weight, seg.FontStyle);
+            canvas.Font = new GFont(drawFamily, seg.Weight, seg.FontStyle);
             canvas.DrawString(seg.Text, x, segY, MathF.Max(1, drawLimit - x), boxHeight, HorizontalAlignment.Left, VerticalAlignment.Top);
         }
 #else

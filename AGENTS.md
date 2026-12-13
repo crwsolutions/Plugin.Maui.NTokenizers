@@ -203,11 +203,25 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   A residual ~1 px ink-top difference between the families is cap-height design, not
   misalignment. Both metrics are per line: the heading frame's text scale (`FrameSpec.LineScale`,
   painted size = TextSize × scale) changes the font size the baselines are computed at.
-- On Android the system monospace default (empty `MonospaceFont`) is measured and drawn through
-  native `Android.Graphics.Paint`/`Typeface` (`Internal/AndroidMonospaceText.cs`, the
-  `#if ANDROID` paths in `CoreViewBase.MeasureWidth` and `MarkdownRenderer.Paint`): MAUI
-  Graphics treats the system family name as a missing app font asset, so the canvas path cannot
-  render it. A registered `MonospaceFont` stays on the normal canvas path on every platform.
+- On Android every text run draws through the native path (`Internal/AndroidText.cs`, the
+  `#if ANDROID` branch of `MarkdownRenderer.DrawTextSegment`): one cached
+  `Android.Graphics.Paint` per font spec — named families resolve once through the same
+  `IFont.ToTypeface` the canvas uses, the system monospace family keeps
+  `Typeface.Create(Typeface.Monospace, …)` — and one `DrawText` per segment, the line-box top
+  pinned to y via `− fontMetrics.Top` (the placement the canvas path's Top alignment produces,
+  so mixed-font lines stay aligned). Baseline-seated decoration reuses the same cached metrics:
+  `AndroidText.GetBaseline` exposes the baseline distance in DIPs (− `fontMetrics.Top`, divided
+  by the canvas scale — the cached paint is sized in the canvas's native space, so the raw − Top
+  is density-times too large) and the renderer seats the link underlines just below it — a size
+  heuristic (0.9 × em) sits above the native placement and cuts through the glyph bottoms. The canvas path is untenable for repaints: the
+  bounding-box `DrawString` builds a `StaticLayout` per segment, and every `canvas.Font =`
+  with a new font object re-resolves the typeface per segment (an asset-font load, or a full
+  assets-folder enumeration), while every pan move invalidates the whole full-height view —
+  a repaint is the whole document. Measurement keeps its split (`CoreViewBase.MeasureWidth`):
+  system monospace measures natively — MAUI Graphics treats the system family name as a missing
+  app font asset, so the canvas path cannot render it — everything else measures through the
+  canvas. A registered `MonospaceFont` draws natively on Android too, through the registrar's
+  own typeface resolution.
 - Monospace runs keep the font's own advances: a space is exactly one character cell —
   measured at 14 px, Consolas advances 7.70 px for both 'H' and ' ' (ratio 1.000),
   while a Segoe UI space is 3.83 px (0.386 of its character). One monospace space is
@@ -504,9 +518,15 @@ offset — links inside pan-able content stay clickable) — a click (press/rele
 a few DIPs; a drag is a scroll) raises the public `LinkClicked` event and opens the URI
 via `Launcher.OpenAsync` (failures silent).
 The `PointerGestureRecognizer` does not capture while idle, so the parent ScrollView
-keeps scrolling (only an in-progress pan captures, best-effort on Windows —
-`CoreViewBase.TryCapturePointer`). Reference-style links (`[text][ref]`) are not
-resolved by the tokenizer (plain `Text`).
+keeps scrolling until a pan starts — from that moment the view claims the gesture for
+its remainder (`CoreViewBase.TryClaimPointer`, a per-platform projection): Android asks
+the ancestor ViewGroups not to intercept (`RequestDisallowInterceptTouchEvent` up the
+parent chain — the ScrollView intercepts on the first move whose vertical drift passes
+the touch slop, with no dx comparison), so a vertical wobble cannot steal the pan
+mid-drag; Windows captures the pointer, but the library carries no windows TFM, so that
+branch never compiles today; iOS has no projection — the enclosing UIScrollView takes
+the pan. Reference-style links (`[text][ref]`) are not resolved by the tokenizer
+(plain `Text`).
 
 **Image rendering** (model decision beyond the console — there is no image-loading
 phase): the `Image` token renders as a **clickable link fallback** — "I see a
