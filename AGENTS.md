@@ -100,8 +100,12 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   resolution, height tracking, `ContentHeight`, pointer-gesture arbitration — click
   hit-tests and the horizontal pan of overflowing pan groups: one view-held offset per
   group, clamped after every flush/rebuild), extracted from `MarkdownView` so the
-  code views share one host. Public only because C# does not let a public derived
-  class extend an internal base; the `Internal` namespace marks it non-API.
+  code views share one host. It also carries the bindables shared by both view
+  families: `WrapCode` and `Foreground` — the convenience write-through to
+  `MarkdownStyle.Foreground` (a XAML `Foreground="White"` instead of a code-behind
+  `Style` assignment; captured at write time like every token color). Public only
+  because C# does not let a public derived class extend an internal base; the
+  `Internal` namespace marks it non-API.
 - `Views/Markdown/MarkdownView.cs` — the public control: owns the parse `CancellationTokenSource`,
   the full write stream (`ops`), and the layout passes. The parse is NTokenizers'
   recording entry point (`ParseAndReturnSourceAsync`): it captures the source verbatim

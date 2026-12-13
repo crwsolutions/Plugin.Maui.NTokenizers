@@ -21,9 +21,7 @@
     <Page.Resources>
         <local:InvertedBooleanConverter x:Key="Invert" />
 
-        <!-- The bubble templates (picked by the page's BubbleTemplateSelector: a
-             DataTemplate's root cannot bind, so the variants are separate
-             templates, not IsVisible branches). -->
+        <!-- Separate templates keep the user and assistant bubble layouts explicit. -->
         <DataTemplate x:Key="UserBubbleTemplate" x:DataType="vm:ChatBubbleViewModel">
             <Grid ColumnDefinitions="0.1*,0.9*">
                 <Border Grid.Column="1"
@@ -32,7 +30,7 @@
                         Background="#2E803E"
                         StrokeShape="RoundRectangle 20,20,20,0">
                     <Grid>
-                        <md:MarkdownView Background="Transparent" VerticalOptions="Start" />
+                        <md:MarkdownView Background="Transparent" Foreground="White" Text="{Binding Content}" />
                     </Grid>
                 </Border>
             </Grid>
@@ -46,39 +44,32 @@
                         StrokeShape="RoundRectangle 20,20,0,20"
                         Shadow="0 1 6 Black 0.12">
                     <Grid>
-                        <!-- While the turn waits for the model's first word (Pending):
-                         the animated typing-dots placeholder. Once the stream is
-                         attached the live render takes over (and the dots' wave
-                         stops with them). -->
+
                         <local:TypingDots IsVisible="{Binding IsPending}"
-                                      HorizontalOptions="Start"
-                                      Margin="0,4" />
-                        <!-- A failed turn shows its error message. Explicit black: the
-                         implicit Label style follows the system theme (white in
-                         dark), and the bubble is hardcoded white. -->
+                                          HorizontalOptions="Start"
+                                          Margin="0,4" />
+                        <!-- A failed turn shows its error message. -->
                         <Label Text="{Binding Content}"
-                           IsVisible="{Binding IsFailed}"
-                           FontSize="14"
-                           TextColor="Black" />
-                        <!-- The live stream: the message's Stream (assigned when the
-                         model's first word lands) is read by the bubble's own
-                         MarkdownView, which captures the raw markdown itself; the
-                         page wires the view's completion back to the message. No
-                         Text binding: at completion the view already renders
-                         exactly what the captured source parses to. -->
-                        <md:MarkdownView Background="Transparent" VerticalOptions="Start" Stream="{Binding Stream}" />
+                               IsVisible="{Binding IsFailed}"
+                               FontSize="14"
+                               TextColor="Black" />
+                        
+                        <!-- The live stream -->
+                        <md:MarkdownView Background="Transparent" Stream="{Binding Stream}" />
                     </Grid>
                 </Border>
             </Grid>
         </DataTemplate>
 
-        </Page.Resources>
+        <local:BubbleTemplateSelector x:Key="BubbleTemplateSelector"
+                                      UserTemplate="{StaticResource UserBubbleTemplate}"
+                                      AssistantTemplate="{StaticResource AssistantBubbleTemplate}" />
+    </Page.Resources>
 
     <Grid RowDefinitions="Auto,*">
 
         <!-- Header: same title and colour as the browser demo -->
-        <Border Grid.Row="0"
-                Background="#2E803E"
+        <Border Background="#2E803E"
                 StrokeThickness="0"
                 Padding="18">
             <Label TextColor="White" FontSize="22">
@@ -92,90 +83,75 @@
         </Border>
 
         <Grid Grid.Row="1">
-
-            <!-- Chat state: bubbles above, the input pinned to the bottom -->
-            <Grid x:Name="ChatState"
-                  RowDefinitions="*,Auto"
-                  IsVisible="{Binding IsChatStarted}">
-                <ScrollView x:Name="ChatScroll" Grid.Row="0">
-                    <VerticalStackLayout x:Name="ChatStack"
-                                         Padding="12"
-                                         Spacing="16">
-
-                        <!-- All bubbles (user, assistant — pending, streaming,
-                             completed or failed), oldest first. The item templates
-                             live in Page.Resources: a DataTemplate's root cannot
-                             bind IsVisible, so the page's BubbleTemplateSelector
-                             picks per item kind. -->
-                        <VerticalStackLayout x:Name="BubbleStack" Spacing="16">
-                            <BindableLayout.ItemsSource>
-                                <Binding Path="Bubbles" />
-                            </BindableLayout.ItemsSource>
-                        </VerticalStackLayout>
+            <!-- The conversation scrolls behind the single input layout. Its bottom
+                 inset keeps the latest bubble clear of the overlaid input bar. -->
+            <ScrollView x:Name="ChatScroll"
+                        IsVisible="{Binding IsChatStarted}">
+                <VerticalStackLayout x:Name="ChatStack"
+                                     Padding="12,12,12,184"
+                                     Spacing="16">
+                    <VerticalStackLayout x:Name="BubbleStack"
+                                         Spacing="16"
+                                         BindableLayout.ItemTemplateSelector="{StaticResource BubbleTemplateSelector}">
+                        <BindableLayout.ItemsSource>
+                            <Binding Path="Bubbles" />
+                        </BindableLayout.ItemsSource>
                     </VerticalStackLayout>
-                </ScrollView>
-
-                <!-- The input dock: the reparenting target of the chat state -->
-                <Grid x:Name="InputDock"
-                      Grid.Row="1"
-                      Padding="24,8,24,24" />
-            </Grid>
-
-            <!-- Initial state: welcome centred, the input box centred with it -->
-            <Grid x:Name="InitialState"
-                  IsVisible="{Binding IsChatStarted, Converter={StaticResource Invert}}">
-                <VerticalStackLayout x:Name="InitialStack"
-                                     VerticalOptions="Center"
-                                     Spacing="36"
-                                     Padding="12,0">
-                    <Label Text="What are we going to do today?"
-                           FontSize="24"
-                           TextColor="#224529"
-                           HorizontalOptions="Center"
-                           HorizontalTextAlignment="Center" />
-
-                    <!-- The input bar: the same control in both states — on the first
-                         send it is reparented into the chat state's InputDock -->
-                    <Border x:Name="InputBar"
-                            Background="White"
-                            StrokeThickness="0"
-                            StrokeShape="RoundRectangle 16"
-                            Padding="16,12"
-                            Shadow="0 4 16 #33000000 0.5">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                            <!-- Colors are set explicitly, not by the implicit Editor
-                                 style: MAUI implicit styles only match the exact
-                                 TargetType, so the subclass gets no styling and keeps
-                                 the platform default (an underlined EditText, theme
-                                 text color — white in dark mode, i.e. white on white
-                                 here). The bar is hardcoded white, so the text is
-                                 always black and the placeholder a readable gray;
-                                 the transparent background also drops Android's
-                                 default underline drawable. -->
-                            <local:ChatEditor x:Name="PromptEditor" VerticalOptions="Center"
-                                              Margin="0,8,0,0"
-                                              Placeholder="Type your message..."
-                                              PlaceholderColor="{StaticResource Gray400}"
-                                              TextColor="Black"
-                                              BackgroundColor="Transparent"
-                                              FontSize="15"
-                                              AutoSize="TextChanges"
-                                              MaximumHeightRequest="120"
-                                              VerticalTextAlignment="Start"
-                                              Text="{Binding PromptText}" />
-                            <Button Grid.Column="1"
-                                    Text="Send"
-                                    Command="{Binding SendCommand}"
-                                    BackgroundColor="#2E803E"
-                                    TextColor="White"
-                                    FontAttributes="Bold"
-                                    CornerRadius="8"
-                                    Padding="24,12" />
-                        </Grid>
-                    </Border>
                 </VerticalStackLayout>
-            </Grid>
+            </ScrollView>
 
+            <!-- One input bar for both states; only its layout alignment changes. -->
+            <VerticalStackLayout x:Name="InputPresentation"
+                                 VerticalOptions="Center"
+                                 Spacing="36"
+                                 Padding="12,0">
+                <VerticalStackLayout.Triggers>
+                    <DataTrigger TargetType="VerticalStackLayout"
+                                 Binding="{Binding IsChatStarted}"
+                                 Value="True">
+                        <Setter Property="VerticalOptions" Value="End" />
+                    </DataTrigger>
+                </VerticalStackLayout.Triggers>
+                <Label x:Name="WelcomeMessage"
+                       IsVisible="{Binding IsChatStarted, Converter={StaticResource Invert}}"
+                       Text="What are we going to do today?"
+                       FontSize="24"
+                       TextColor="#224529"
+                       HorizontalOptions="Center"
+                       HorizontalTextAlignment="Center" />
+
+                <Border x:Name="InputBar"
+                        Background="White"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 16"
+                        Padding="16,12"
+                        Margin="12,8,12,24"
+                        Shadow="0 4 16 #33000000 0.5">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <!-- Explicit colors avoid the platform Editor defaults and
+                             keep the text readable against this white input bar. -->
+                        <local:ChatEditor x:Name="PromptEditor" VerticalOptions="Center"
+                                          Margin="0,8,0,0"
+                                          Placeholder="Type your message..."
+                                          PlaceholderColor="{StaticResource Gray400}"
+                                          TextColor="Black"
+                                          BackgroundColor="Transparent"
+                                          FontSize="15"
+                                          AutoSize="TextChanges"
+                                          MaximumHeightRequest="120"
+                                          VerticalTextAlignment="Start"
+                                          Text="{Binding PromptText}" />
+                        <Button Grid.Column="1"
+                                Text="Send"
+                                Command="{Binding SendCommand}"
+                                BackgroundColor="#2E803E"
+                                TextColor="White"
+                                FontAttributes="Bold"
+                                CornerRadius="8"
+                                Padding="24,12" />
+                    </Grid>
+                </Border>
+            </VerticalStackLayout>
         </Grid>
     </Grid>
 

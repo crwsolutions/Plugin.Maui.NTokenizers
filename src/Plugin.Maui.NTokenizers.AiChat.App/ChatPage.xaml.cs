@@ -6,9 +6,9 @@ namespace Plugin.Maui.NTokenizers.AiChat.App;
 /// <summary>
 /// The streaming AI chat's page: presentation policy over the view model. State and
 /// orchestration live in <see cref="ChatPageViewModel"/>; this page keeps only what
-/// needs the visual tree — the welcome-to-chat input reparenting, the bubbles'
-/// content-height clamps, the per-bubble wiring of each templated MarkdownView's
-/// completion to its message, and the unconditional follow-the-stream autoscroll.
+/// needs the visual tree — the bubbles' content-height clamps, the per-bubble wiring
+/// of each templated MarkdownView's completion to its message, and the follow-the-stream
+/// autoscroll.
 /// </summary>
 public partial class ChatPage : ContentPage
 {
@@ -20,11 +20,6 @@ public partial class ChatPage : ContentPage
 
     private readonly ChatPageViewModel _viewModel;
 
-    // Every materialised bubble MarkdownView (the DescendantAdded hook collects
-    // them), so a window resize can re-issue the bubble width without walking
-    // the visual tree. Bubbles live as long as the page; so does this list.
-    private readonly List<MarkdownView> _bubbleViews = [];
-
     public ChatPage(ChatPageViewModel viewModel)
     {
         _viewModel = viewModel;
@@ -33,7 +28,9 @@ public partial class ChatPage : ContentPage
 
         // Enter sends on Windows (the platform handler in MauiProgram); Shift+Enter
         // inserts a newline. Other platforms send through the Send button. The
-        // reparented bar keeps this subscription — it moves, it is not rebuilt.
+        // CanExecute check is the send gate (the last turn must be settled):
+        // RelayCommand.Execute does not consult it, and SendAsync re-checks only
+        // the prompt — Enter mid-stream would stack a second pending bubble.
         PromptEditor.SendRequested += (_, _) =>
         {
             if (_viewModel.SendCommand.CanExecute(null))
@@ -42,36 +39,16 @@ public partial class ChatPage : ContentPage
             }
         };
 
-        // Every bubble's MarkdownView: the control has no content-width measurement
-        // (a GraphicsView measures 0 wide), so the page gives each one the demo's
-        // fixed 80 % bubble width, clamps it to its content height (see HeightBuffer),
-        // and — for the assistant bubbles — wires the view's completion to its message.
+        // Every bubble's MarkdownView: clamps each view to its content height (see
+        // HeightBuffer) and — for the assistant bubbles — wires the view's completion
+        // to its message. The user bubble's white text is the template's XAML
+        // Foreground attribute, not code.
         ChatStack.DescendantAdded += OnDescendantAdded;
 
-
-        // DataTemplates have no binding context of their own, so the bubble's root
-        // cannot bind IsVisible — the page wires the template selector instead.
-        BindableLayout.SetItemTemplateSelector(
-            BubbleStack,
-            new BubbleTemplateSelector
-            {
-                UserTemplate = (DataTemplate)Resources["UserBubbleTemplate"],
-                AssistantTemplate = (DataTemplate)Resources["AssistantBubbleTemplate"],
-            });
-
-        // Follow-the-stream, as the demo: every height change scrolls to the bottom
-        // (the ShowCase's pin-release variant stays an option if this turns out
-        // annoying in practice). The stack resizes with every bubble — a growing
-        // answer, a landed turn, a failed turn alike.
+        // Follow-the-stream autoscroll: every height change scrolls to the bottom.
+        // The stack resizes with every bubble — a growing answer, a landed turn, a
+        // failed turn alike.
         ChatStack.SizeChanged += (_, _) => ScrollToBottom();
-
-        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
-    }
-
-    protected override void OnNavigatedFrom(NavigatedFromEventArgs args)
-    {
-        base.OnNavigatedFrom(args);
-        _viewModel.CancelRequest();
     }
 
     private void OnDescendantAdded(object? sender, ElementEventArgs e)
@@ -80,29 +57,16 @@ public partial class ChatPage : ContentPage
         {
             return;
         }
-        _bubbleViews.Add(markdown);
 
-        // XAML's Style keyword routes to the View style system (IStyle), not to
-        // MarkdownView's MarkdownStyle — so the user bubble's white text is set
-        // here, before the text starts parsing (the parse's ops capture the style
-        // at write time, so a late style change would not recolour anything).
-        if (FindBubbleItem(markdown) is ChatBubbleViewModel item)
+        if (FindBubbleItem(markdown) is ChatBubbleViewModel item && item.Kind != BubbleKind.User)
         {
-            if (item.Kind == BubbleKind.User)
-            {
-                markdown.Style = new MarkdownStyle { Foreground = Colors.White };
-                markdown.Text = item.Content;
-            }
-            else
-            {
-                AttachStreamCompletion(markdown, item);
-            }
+            AttachStreamCompletion(markdown, item);
         }
 
         if (markdown.Parent is Grid host)
         {
             markdown.ContentHeightChanged += () =>
-                host.HeightRequest = Math.Max(1, markdown.ContentHeight + HeightBuffer);
+                host.HeightRequest = markdown.ContentHeight + HeightBuffer;
         }
     }
 
@@ -128,6 +92,11 @@ public partial class ChatPage : ContentPage
     // reported to the view model, which completes or fails the message.
     private void AttachStreamCompletion(MarkdownView markdown, ChatBubbleViewModel message)
     {
+        // IsStreaming is only true while a parse runs, and SourceTask only carries
+        // the captured markdown once one has. The view is attached before the
+        // bubble's stream lands, so the report waits for the true→false pair: a
+        // bare false (no parse started) must not complete the bubble with the
+        // empty SourceTask.
         var parsing = markdown.IsStreaming;
 
         void OnViewPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -167,18 +136,7 @@ public partial class ChatPage : ContentPage
         }
     }
 
-    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(ChatPageViewModel.IsChatStarted) && _viewModel.IsChatStarted)
-        {
-            // The first send: the input bar moves from the centred welcome
-            // stack to the chat's bottom dock.
-            InitialStack.Children.Remove(InputBar);
-            InputDock.Children.Add(InputBar);
-        }
-    }
-
-    // Unconditional follow-the-stream, as the demo.
+    // Unconditional follow-the-stream.
     private void ScrollToBottom() =>
         _ = ChatScroll.ScrollToAsync(0, Math.Max(0, ChatStack.Height - ChatScroll.Height), animated: false);
 }

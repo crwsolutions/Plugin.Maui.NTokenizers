@@ -92,6 +92,40 @@ public abstract class CoreViewBase : GraphicsView
         }
     }
 
+    public static readonly BindableProperty ForegroundProperty =
+        BindableProperty.Create(
+            nameof(Foreground),
+            typeof(Color),
+            typeof(CoreViewBase),
+            null,
+            propertyChanged: (obj, _, newValue) => ((CoreViewBase)obj).OnForegroundChanged((Color?)newValue));
+
+    /// <summary>
+    /// Convenience for the style's <see cref="MarkdownStyle.Foreground"/> — the default
+    /// text color — set straight from XAML (<c>Foreground="White"</c>,
+    /// <c>Foreground="#FFFFFF"</c>) without constructing a <see cref="MarkdownStyle"/>.
+    /// Null (the default): the style keeps its own default (black). Like every token
+    /// color it is captured at parse write time, so it belongs to the pre-content
+    /// setup — a XAML attribute lands well ahead of any binding-driven parse; a change
+    /// mid-stream recolors only the tokens written after it. Assigning a whole
+    /// <see cref="Style"/> instance replaces the style the value was written into.
+    /// </summary>
+    public Color? Foreground
+    {
+        get => (Color?)GetValue(ForegroundProperty);
+        set => SetValue(ForegroundProperty, value);
+    }
+
+    private void OnForegroundChanged(Color? newValue)
+    {
+        // Color-only, no layout impact: no rebuild — the tokens written from here on
+        // resolve through the style and pick the new color up on their drain.
+        if (newValue is not null)
+        {
+            _style.Foreground = newValue;
+        }
+    }
+
     public static readonly BindableProperty WrapCodeProperty =
         BindableProperty.Create(
             nameof(WrapCode),
