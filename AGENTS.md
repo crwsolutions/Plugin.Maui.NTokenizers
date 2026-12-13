@@ -6,7 +6,8 @@ This file is the architecture map for agents working in this repo.
 
 ## Repository layout
 
-- `src/Plugin.Maui.NTokenizers` — the control library (`net11.0`). Public surface:
+- `src/Plugin.Maui.NTokenizers` — the control library (`net11.0;net11.0-android`; the Android TFM
+  carries the native system-monospace path, see the layout invariants below). Public surface:
   `Views/Markdown/` (`MarkdownView`, `MarkdownStyle`, `CustomContainerPalette`,
   `LinkClickedEventArgs`) and `Views/Code/` (`CodePalette`, `CodeStyles`,
   `CodeViewBase`, plus one `<Lang>/` folder per language holding the view + style,
@@ -23,7 +24,23 @@ This file is the architecture map for agents working in this repo.
   `ViewModels/<Lang>PageViewModel.cs` — the HTML sample carries `<style>`/`<script>` so
   the nested sub-parse is exercised); all view models are registered in `MauiProgram.cs`
   and each page loads its sample from `OnNavigatedTo`.
-- Solution: `Plugin.Maui.NTokenizers.slnx`. Both projects reference `NTokenizers` 10.0.0-local.7 (local build — see the stream quirks below).
+- `src/Plugin.Maui.NTokenizers.AiChat.App` — the streaming AI chat demo app (same TFM set as the
+  ShowCase): one MVVM chat page that talks to a local llama.cpp server **directly** —
+  `MauiProgram.cs` registers a Microsoft.Extensions.AI chat client over the OpenAI SDK
+  (endpoint + model id + dummy key live there; the Android manifest allows plain HTTP via
+  `usesCleartextTraffic`). `ChatService.StreamAsync` pumps the model's streamed text into a
+  `Pipe` and returns it as a `Stream` once the first chunk lands; a send adds a user bubble and
+  a pending assistant bubble (`ChatBubbleViewModel`), and the assistant bubble assigns the
+  stream to its templated `MarkdownView` — the control renders it and captures the source,
+  whose `SourceTask` completion becomes the bubble's `Content`: the raw markdown is both the
+  rendered answer and the conversation's next-turn history (no buffer in between). Presentation
+  policy lives in `ChatPage` (per-bubble height clamps from `ContentHeight`, follow-the-stream
+  autoscroll, `BubbleTemplateSelector`, `TypingDots` placeholder); `MauiProgram` carries the
+  platform handler mappings (Windows Enter/Shift+Enter send via `ChatEditor.SendRequested`,
+  Android focus-underline tint fix). Themed green (#2E803E) via CommunityToolkit.Maui.
+- Solution: `Plugin.Maui.NTokenizers.slnx` — the library plus both apps. The library references
+  `NTokenizers` 10.0.0-local.7 (local build — see the stream quirks below); both apps reference
+  the library project.
 - Console reference — the **source of truth for layout semantics**, do not modify:
   `C:\Users\colin\source\repos\crwsolutions\NTokenizers.Extensions.Spectre.Console`.
   Its `Writers/MarkdownStream.cs` + `MarkdownBlockContext` (ANSI backend) is the
@@ -143,6 +160,11 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   A residual ~1 px ink-top difference between the families is cap-height design, not
   misalignment. Both metrics are per line: the heading frame's text scale (`FrameSpec.LineScale`,
   painted size = TextSize × scale) changes the font size the baselines are computed at.
+- On Android the system monospace default (empty `MonospaceFont`) is measured and drawn through
+  native `Android.Graphics.Paint`/`Typeface` (`Internal/AndroidMonospaceText.cs`, the
+  `#if ANDROID` paths in `CoreViewBase.MeasureWidth` and `MarkdownRenderer.Paint`): MAUI
+  Graphics treats the system family name as a missing app font asset, so the canvas path cannot
+  render it. A registered `MonospaceFont` stays on the normal canvas path on every platform.
 - Monospace runs keep the font's own advances: a space is exactly one character cell —
   measured at 14 px, Consolas advances 7.70 px for both 'H' and ' ' (ratio 1.000),
   while a Segoe UI space is 3.83 px (0.386 of its character). One monospace space is
@@ -564,7 +586,11 @@ Adding a new block:
   multi-targets `net11.0-android` and `net11.0-ios` (buildable on this machine, but
   only the Windows TFM runs locally); the `Microsoft.Maui.DevFlow.Agent` package is
   Windows-TFM-only. iOS packaging/signing still requires macOS.
-- The ShowCase is a GUI app: launch it manually, never block on it.
+- Build the AiChat app the same way:
+  `dotnet build src/Plugin.Maui.NTokenizers.AiChat.App/Plugin.Maui.NTokenizers.AiChat.App.csproj -c Debug -f net11.0-windows10.0.19041.0`
+  (stop a running instance first — it locks the build output). Running it needs the local
+  llama.cpp server reachable at the endpoint registered in its `MauiProgram.cs`.
+- Both apps are GUI apps: launch them manually, never block on them.
 - A green build is **not** verification — verify live with the `maui-devflow` MCP
   (`maui_tree` to get fresh element IDs — they go stale after every relaunch,
   `maui_screenshot`, `maui_tap`).
