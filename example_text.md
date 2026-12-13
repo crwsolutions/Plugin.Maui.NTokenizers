@@ -10,6 +10,20 @@ Typeface: the body runs in the proportional font, while `this text runs in the m
 
 Water is H~2~O, the 14^th^ century brought ++new++ ideas, ==marked passages== stand out, and ~~struck~~ words are gone.
 
+## Wrapping
+
+A word wider than the whole line breaks mid-word at the wrap boundary — `overflow-wrap: anywhere`
+semantics — instead of running off the canvas edge; every fragment keeps the link target and rides
+the wrap facts of the line it lands on.
+
+A bare autolink <https://example.com/probe/qwertyuiopasdfghjklzxcvbnm0123456789qwertyuiopasdfghjklzxcvbnm0123456789qwertyuiopasdfghjklzxcvbnm0123456789qwertyuiopasdfghjklzxcvbnm0123456789> breaks like prose.
+So does a [qwertyuiopasdfghjklzxcvbnm0123456789qwertyuiopasdfghjklzxcvbnm0123456789qwertyuiopasdfghjklzxcvbnm0123456789qwertyuiopasdfghjklzxcvbnm0123456789qwertyuiopasdfghjklzxcvbnm0123456789](https://example.com/probe) labelled link,
+inline code `qwertyuiopasdfghjklzxcvbnm0123456789qwertyuiopasdfghjklzxcvbnm0123456789qwertyuiopasdfghjklzxcvbnm0123456789qwertyuiopasdfghjklzxcvbnm0123456789qwertyuiopasdfghjklzxcvbnm0123456789`,
+a verbatim <div class="qwertyuiopasdfghjklzxcvbnm0123456789qwertyuiopasdfghjklzxcvbnm0123456789qwertyuiopasdfghjklzxcvbnm0123456789qwertyuiopasdfghjklzxcvbnm0123456789"> tag,
+and a plain word Qwertyuiopasdfghjklzxcvbnm0123456789Qwertyuiopasdfghjklzxcvbnm0123456789Qwertyuiopasdfghjklzxcvbnm0123456789Qwertyuiopasdfghjklzxcvbnm0123456789.
+
+Pre-formatted content — fenced code and table cells — keeps its unsplit overflow instead.
+
 ## Emojis and replacements
 
 Emojis render as real glyphs when the registry knows them — :alien: and :ok_hand: do — and fall back to their shortcode text otherwise, like :avocado:.

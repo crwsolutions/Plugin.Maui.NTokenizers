@@ -247,7 +247,7 @@ public abstract class CoreViewBase : GraphicsView
                 _sink.PopFrame();
                 break;
             case SharedCoreOp.Write:
-                _sink.Write(op.Text, op.FontStyle, op.Weight, op.Color, op.Monospace, op.Decoration, op.Href);
+                _sink.Write(op.Text, op.FontStyle, op.Weight, op.Color, op.Monospace, op.Decoration, op.Href, op.Preformatted);
                 break;
             case SharedCoreOp.WriteIcon:
                 _sink.WriteIcon(op.Icon!.Value, op.Color, op.Href);

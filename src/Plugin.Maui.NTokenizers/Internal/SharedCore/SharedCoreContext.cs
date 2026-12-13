@@ -229,7 +229,7 @@ internal sealed class SharedCoreContext
                     color = inherited;
                 }
 
-                _writer.Write(token.Value, fontStyle, weight, color, monospace: _preformatted);
+                _writer.Write(token.Value, fontStyle, weight, color, monospace: _preformatted, preformatted: _preformatted);
                 break;
 
             case MarkdownTokenType.Italic:

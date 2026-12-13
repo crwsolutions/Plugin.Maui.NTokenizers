@@ -44,7 +44,7 @@ public sealed class JsonView : CodeViewBase
             return;
         }
 
-        writer.Write(token.Value, FontStyleType.Normal, FontWeights.Normal, ColorFor(token.TokenType, style), monospace: true);
+        writer.Write(token.Value, FontStyleType.Normal, FontWeights.Normal, ColorFor(token.TokenType, style), monospace: true, preformatted: true);
     }
 
     /// <summary>

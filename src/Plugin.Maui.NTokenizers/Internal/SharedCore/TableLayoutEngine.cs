@@ -20,7 +20,8 @@ using TextSegment = Plugin.Maui.NTokenizers.Internal.TextSegment;
 /// the horizontal padding; if the total fits the available width the columns keep it (no
 /// stretching), and on overflow they shrink toward a floor — the widest single word plus
 /// the padding — pinning the columns already at theirs, with a word wider than its floor
-/// overflowing unsplit (the sink's established rule); each cell then wraps greedily
+/// overflowing unsplit (the table's own rule — the sink's mid-word prose break is out of
+/// the cell's scope, and horizontal scrolling for both is spoork A); each cell then wraps greedily
 /// word-by-word at its column's inner width, and the column's alignment (Left/Center/
 /// Right, default Left) offsets each wrapped line — centered/right lines measured on
 /// glyph extent, the last word's trailing space excluded, or centered text sits visibly

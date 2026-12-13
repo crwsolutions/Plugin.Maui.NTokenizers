@@ -137,8 +137,8 @@ internal enum SharedCoreTableEventKind
 
 /// <summary>
 /// One <see cref="SharedCoreOp"/> with its payload. <see cref="Text"/>, <see cref="FontStyle"/>,
-/// <see cref="Weight"/>, <see cref="Color"/>, <see cref="Monospace"/>, <see cref="Decoration"/>
-/// and <see cref="Href"/> carry meaning only for <see cref="SharedCoreOp.Write"/>,
+/// <see cref="Weight"/>, <see cref="Color"/>, <see cref="Monospace"/>, <see cref="Decoration"/>,
+/// <see cref="Href"/> and <see cref="Preformatted"/> carry meaning only for <see cref="SharedCoreOp.Write"/>,
 /// <see cref="Icon"/> and <see cref="Color"/>/<see cref="Href"/> for <see cref="SharedCoreOp.WriteIcon"/>,
 /// <see cref="Frame"/> for <see cref="SharedCoreOp.PushFrame"/>, <see cref="RuleMaxWidth"/>
 /// for <see cref="SharedCoreOp.HorizontalRule"/>, <see cref="Text"/> for
@@ -159,7 +159,8 @@ internal sealed record SharedCoreWriteOp(
     float RuleMaxWidth = 0f,
     InlineIconKind? Icon = null,
     SharedCoreTableEventKind TableEventKind = SharedCoreTableEventKind.Open,
-    IReadOnlyList<Justify>? Alignments = null);
+    IReadOnlyList<Justify>? Alignments = null,
+    bool Preformatted = false);
 
 /// <summary>
 /// The core's output contract. A block context (the parse thread) writes to it; a backend
@@ -178,9 +179,12 @@ internal interface ISharedCoreWriter
     /// line). <paramref name="monospace"/> selects the monospace family for the run (inline code);
     /// <paramref name="decoration"/> adds a paint decoration (strike, sub/sup shift, mark band)
     /// to the run; <paramref name="href"/> stamps the run as a link (its target, carried onto
-    /// every fragment when the label wraps).
+    /// every fragment when the label wraps); <paramref name="preformatted"/> marks the run as
+    /// pre-formatted code (the context's pre state — never inferred from the monospace family,
+    /// which prose inline code and HTML tags share): the backend keeps such a run unsplit —
+    /// an over-wide word overflows instead of breaking mid-word like prose.
     /// </summary>
-    void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration = SharedCoreDecoration.None, string? href = null);
+    void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration = SharedCoreDecoration.None, string? href = null, bool preformatted = false);
 
     /// <summary>
     /// Writes an inline vector icon at the cursor: the backend stamps a segment the

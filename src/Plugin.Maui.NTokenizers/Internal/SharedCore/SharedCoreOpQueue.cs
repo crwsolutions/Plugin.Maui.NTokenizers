@@ -34,8 +34,8 @@ internal sealed class SharedCoreOpQueue : ISharedCoreWriter
 
     public void PopFrame() => Enqueue(new SharedCoreWriteOp(SharedCoreOp.PopFrame, string.Empty, FontStyleType.Normal, 0, Colors.Black, false));
 
-    public void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration, string? href = null) =>
-        Enqueue(new SharedCoreWriteOp(SharedCoreOp.Write, text, fontStyle, weight, color, monospace, decoration, href));
+    public void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration, string? href = null, bool preformatted = false) =>
+        Enqueue(new SharedCoreWriteOp(SharedCoreOp.Write, text, fontStyle, weight, color, monospace, decoration, href, Preformatted: preformatted));
 
     public void WriteIcon(InlineIconKind icon, Color color, string? href = null) =>
         Enqueue(new SharedCoreWriteOp(SharedCoreOp.WriteIcon, string.Empty, FontStyleType.Normal, 0, color, false, Href: href, Icon: icon));

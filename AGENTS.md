@@ -82,7 +82,8 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
 - `Internal/SharedCore/SharedCoreSink.cs` — the geometry sink (port of the console
   `MarkdownStream`): a forward-only line writer with a stack of left-side frames; every
   line is born with the composed prefix of all active frames; a marker frame stamps its
-  marker text on its first line (`LayoutLine.Markers`); word-level greedy wrap.
+  marker text on its first line (`LayoutLine.Markers`); word-level greedy wrap, with a
+  character-level break for over-wide prose words (pre content overflows unsplit).
 - `Internal/MarkdownRenderer.cs` — paints `LayoutLine`s; the frame bar is derived from
   `LayoutLine.BarDepth` (the stamped count of active bar-contributing frames) and the
   background band from `LayoutLine.Bands` (the stamped band frames: left edge + colors);
@@ -136,6 +137,17 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   paragraph ends the item's line instead of emitting the blank line (console:
   `_awaitingNestedList` / `deferToNestedList`); sibling lists keep the uniform blank-line
   separation.
+- Prose wraps word-by-word, and an over-wide prose word breaks mid-word at the wrap boundary
+  (`overflow-wrap: anywhere` semantics): a word that does not fit even on an empty line is
+  split by binary search over measured prefix widths (never between surrogate halves), every
+  fragment riding the wrap facts (`IsWrapContinuation`, `Href` on each). The console does not
+  split either — `MarkdownStream.Write` hands an overflowing line to the terminal and relies on
+  the terminal to reflow it, and a terminal's line wrap breaks mid-word at the width boundary —
+  so the geometry backend completing its own wrapping to that granularity is the console model,
+  not drift. The signal is the Write op's `preformatted` flag (the context's pre state — never
+  the monospace family, which prose inline code and HTML tags share): pre-formatted content
+  (fenced/indented code, the 17 code views, table cells) overflows unsplit — horizontal
+  scrolling for it is spoork A.
 - The horizontal rule's bar is centered in the **gap between the surrounding content**:
   the renderer finds the nearest non-blank line above (its box bottom) and below (its box
   top) and centers the bar between them. No offset inside the rule line's own box centers it
@@ -410,7 +422,8 @@ blockquote or container inherits its bar/band for free. Columns are **content-si
 console semantics, Colin's decision — ToHtml's `width: 100%` is deliberately not ported):
 natural width = the cell's measured words + `2 × TableCellPaddingX`; on overflow columns
 shrink proportionally toward a floor (widest word + padding) and a word wider than its floor
-overflows unsplit — the sink's established rule. Cells wrap greedily per column; alignment
+overflows unsplit — the table's own rule (the sink's mid-word prose break is out of the cell's
+scope). Cells wrap greedily per column; alignment
 per column (Left/Center/Right from `TableAlignments`) is stamped as each wrapped line's X
 offset (centered lines measured on glyph extent — the last word's trailing space and any
 trailing space-only segments excluded; a cell keeps every source padding space as its own

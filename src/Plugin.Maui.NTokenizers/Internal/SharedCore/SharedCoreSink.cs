@@ -23,7 +23,11 @@ using TextSegment = Plugin.Maui.NTokenizers.Internal.TextSegment;
 /// marker contributes its marker text on the line's first line (console: the item
 /// frame's FirstLine segment) and gutter whitespace of the same width thereafter.
 ///
-/// A word wider than the full line overflows unsplit.
+/// A prose word wider than the full line breaks mid-word at the wrap boundary
+/// (overflow-wrap: anywhere semantics — the console hands an overflowing line to
+/// the terminal, which reflows it by breaking mid-word; the geometry backend
+/// completes that wrapping itself). Pre-formatted content overflows unsplit —
+/// horizontal scrolling for it is a separate plan (spoork A).
 ///
 /// The forward-only invariant has one documented exception — the sanctioned repaint the
 /// region family was reserved for: the <b>open</b> region line is refreshed until its
@@ -525,14 +529,17 @@ internal sealed class SharedCoreSink
     /// Writes text: the text is split on '\n'; each terminated part is a line, laid out
     /// word by word (greedy). A word that no longer fits starts a fresh line (rebuilding
     /// the left side); a line never starts with a content word's separation space (a
-    /// whitespace-only part is indentation and keeps its spaces); a word wider than the
-    /// whole line overflows unsplit.
+    /// whitespace-only part is indentation and keeps its spaces). A prose word that
+    /// still does not fit on the fresh line's content area breaks mid-word at the wrap
+    /// boundary; runs marked <paramref name="preformatted"/> (pre-formatted code — the
+    /// context's pre state, never the monospace family) instead overflow unsplit.
     ///
     /// The console instead writes the part as is and relies on the terminal to reflow an
     /// overflowing line — a canvas does not reflow, so the geometry backend must wrap on
-    /// its own (the first real difference between the backends).
+    /// its own, down to the granularity the terminal reflows at (the first real
+    /// difference between the backends).
     /// </summary>
-    public void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration = SharedCoreDecoration.None, string? href = null)
+    public void Write(string text, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration = SharedCoreDecoration.None, string? href = null, bool preformatted = false)
     {
         if (string.IsNullOrEmpty(text))
         {
@@ -564,7 +571,7 @@ internal sealed class SharedCoreSink
 
             if (part.Length > 0)
             {
-                WritePart(part, fontStyle, weight, color, monospace, decoration, href);
+                WritePart(part, fontStyle, weight, color, monospace, decoration, href, preformatted);
             }
             else if (terminated)
             {
@@ -720,7 +727,7 @@ internal sealed class SharedCoreSink
     }
 
     /// <summary>Lays out one '\n'-free part into the line(s), word by word.</summary>
-    private void WritePart(string part, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration, string? href)
+    private void WritePart(string part, FontStyleType fontStyle, int weight, Color color, bool monospace, SharedCoreDecoration decoration, string? href, bool preformatted)
     {
         StartLine();
 
@@ -797,12 +804,14 @@ internal sealed class SharedCoreSink
             }
 
             // Wrap: if this word would overflow and the line already carries content,
-            // start a fresh line (rebuilding the left side) first. A word wider than
-            // the whole line overflows unsplit. The wrap width is the pass width minus
-            // the composed prefix and right inset — both view-px geometry, never scaled:
-            // the cursor accumulates the word's painted advance (measured body width
-            // times the line's text scale), so the comparison runs in painted px against
-            // the unscaled available area. Scaling the wrap width as well would let a
+            // start a fresh line (rebuilding the left side) first — a word that merely
+            // overflowed a partially filled line moves whole; the character-level break
+            // below only fires for a word that still does not fit on the fresh line's
+            // empty content area. The wrap width is the pass width minus the composed
+            // prefix and right inset — both view-px geometry, never scaled: the cursor
+            // accumulates the word's painted advance (measured body width times the
+            // line's text scale), so the comparison runs in painted px against the
+            // unscaled available area. Scaling the wrap width as well would let a
             // scaled line (a heading) run past the right edge by the scale factor.
             // The word's painted advance: one number for the wrap test, the stamped
             // width, and the cursor — they must not disagree or a scaled line's words
@@ -816,6 +825,77 @@ internal sealed class SharedCoreSink
                 // The fresh line continues the same source line (a wrap, not a break):
                 // stamped so the copy collector joins it without a newline.
                 _lines[^1].IsWrapContinuation = true;
+            }
+
+            // Character-level break (prose only): a word that still does not fit on the
+            // fresh line's content area breaks mid-word at the wrap boundary — the
+            // overflow-wrap: anywhere semantics. The console hands an overflowing line
+            // to the terminal, which reflows it by breaking mid-word; a canvas does not
+            // reflow, so the geometry backend completes that wrapping itself. Pre-
+            // formatted content keeps the unsplit overflow — code holds its verbatim
+            // line shape until horizontal scrolling (spoork A) arrives.
+            if (!preformatted)
+            {
+                var scriptScale = decoration is SharedCoreDecoration.Subscript or SharedCoreDecoration.Superscript
+                    ? (float)_style.ScriptScale
+                    : 1f;
+                var painted = scriptScale * CurrentLineScale;
+
+                // The trailing space is split off first and rides the final fragment:
+                // a break never lands between a word's last glyph and its trailing
+                // space (the space measures into the last fragment's width; the
+                // overflow's tail paints no glyph either way).
+                var trailing = word.Length;
+                while (trailing > 0 && word[trailing - 1] == ' ')
+                {
+                    trailing--;
+                }
+
+                var core = word[..trailing];
+                var broke = false;
+                while (core.Length > 0 && _measure(core, fontStyle, weight, monospace) * painted > wrapWidth - _cursorX)
+                {
+                    var cut = LongestFittingPrefix(core, wrapWidth - _cursorX, fontStyle, weight, monospace, painted);
+                    var fragment = core[..cut];
+
+                    // The fragment rides the existing wrap facts: its stamped width is
+                    // the measured width × the painted scales (exactly what the renderer
+                    // paints), the link target rides every fragment, and the fresh line
+                    // is stamped a wrap continuation — a collector joining continuations
+                    // restores the unbroken source value.
+                    _lines[^1].Segments.Add(new TextSegment
+                    {
+                        Text = fragment,
+                        X = _cursorX,
+                        Width = _measure(fragment, fontStyle, weight, monospace) * painted,
+                        FontStyle = fontStyle,
+                        Weight = weight,
+                        Color = color,
+                        Monospace = monospace,
+                        Decoration = decoration,
+                        Href = href,
+                    });
+
+                    core = core[cut..];
+                    EndLine();
+                    StartLine();
+                    _lines[^1].IsWrapContinuation = true;
+                    broke = true;
+                }
+
+                if (broke)
+                {
+                    // The remainder plus the trailing space ride the final fragment;
+                    // re-measure so the stamped width, the cursor and the advance agree.
+                    word = core + word[trailing..];
+                    w = _measure(word, fontStyle, weight, monospace);
+                    if (decoration is SharedCoreDecoration.Subscript or SharedCoreDecoration.Superscript)
+                    {
+                        w *= (float)_style.ScriptScale;
+                    }
+
+                    advance = w * CurrentLineScale;
+                }
             }
 
             _lines[^1].Segments.Add(new TextSegment
@@ -835,5 +915,42 @@ internal sealed class SharedCoreSink
             _cursorX += advance;
             _lineHasContent = true;
         }
+    }
+
+    /// <summary>
+    /// The longest prefix of <paramref name="text"/> whose painted width fits
+    /// <paramref name="available"/> (the measure callback's width × the run's painted
+    /// scales — the same number the fragment will be stamped with). Returns at least
+    /// one character: progress beats fit when even the first glyph exceeds the area
+    /// (a degenerate frame) — the fragment overflows by one char instead of the break
+    /// loop spinning. A split never lands between the two halves of a surrogate pair:
+    /// the index backs off one UTF-16 unit (a pair straddling the very first character
+    /// is the degenerate case above and splits anyway).
+    /// </summary>
+    private int LongestFittingPrefix(string text, float available, FontStyleType fontStyle, int weight, bool monospace, float painted)
+    {
+        var lo = 1;
+        var hi = text.Length;
+        var best = 1;
+        while (lo <= hi)
+        {
+            var mid = lo + (hi - lo) / 2;
+            if (_measure(text[..mid], fontStyle, weight, monospace) * painted <= available)
+            {
+                best = mid;
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
+        }
+
+        if (best < text.Length && char.IsHighSurrogate(text[best - 1]) && char.IsLowSurrogate(text[best]))
+        {
+            best = Math.Max(1, best - 1);
+        }
+
+        return best;
     }
 }
