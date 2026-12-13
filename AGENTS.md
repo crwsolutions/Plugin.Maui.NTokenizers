@@ -212,8 +212,9 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   so mixed-font lines stay aligned). Baseline-seated decoration reuses the same cached metrics:
   `AndroidText.GetBaseline` exposes the baseline distance in DIPs (− `fontMetrics.Top`, divided
   by the canvas scale — the cached paint is sized in the canvas's native space, so the raw − Top
-  is density-times too large) and the renderer seats the link underlines just below it — a size
-  heuristic (0.9 × em) sits above the native placement and cuts through the glyph bottoms. The canvas path is untenable for repaints: the
+  is density-times too large); the renderer seats the link underlines just below it and the
+  strikethrough at mid-x-height on it — size heuristics (0.9 × em, 0.4 × em) sit away from the
+  native baseline and cut through the glyph bands. The canvas path is untenable for repaints: the
   bounding-box `DrawString` builds a `StaticLayout` per segment, and every `canvas.Font =`
   with a new font object re-resolves the typeface per segment (an asset-font load, or a full
   assets-folder enumeration), while every pan move invalidates the whole full-height view —

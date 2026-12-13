@@ -537,14 +537,26 @@ internal sealed class MarkdownRenderer
         // A strikethrough line through the run (console: Decoration.Strikethrough).
         // The segment width includes the word's own trailing space, so consecutive
         // words' strikes connect — the console draws the decoration over the whole
-        // styled text. Uses DWrite metrics to position at mid-x-height.
+        // styled text. Positioned at mid-x-height from the platform's font metrics
+        // (DWrite on Windows; the native draw path's cached metrics on Android).
         if (seg.Decoration == SharedCoreDecoration.Strikethrough)
         {
             var family = _resolveFamily(seg.Monospace);
-            var ascent = DWriteTextMetrics.GetBaseline(family, fontSize);
+            float strikeY;
+#if ANDROID
+            // Seat the strike on the native baseline, the same cached metrics the glyphs
+            // were drawn with (GetBaseline returns the DIP baseline distance) — mirroring
+            // the link underline. The 0.4 × em fallback would sit in the upper third of
+            // the lowercase glyphs instead of through their middle.
+            var baseline = AndroidText.GetBaseline(canvas, family, fontSize,
+                _usesAndroidSystemMonospace() && seg.Monospace, seg.Weight, seg.FontStyle);
             // Strike at approximately mid-x-height: baseline - quarter of em size.
             // For most fonts, x-height is ~0.5 of em size, so mid-x ≈ baseline - 0.25*em.
-            var strikeY = ascent > 0 ? segY + ascent - fontSize * 0.25f : segY + fontSize * 0.4f;
+            strikeY = segY + baseline - fontSize * 0.25f;
+#else
+            var ascent = DWriteTextMetrics.GetBaseline(family, fontSize);
+            strikeY = ascent > 0 ? segY + ascent - fontSize * 0.25f : segY + fontSize * 0.4f;
+#endif
             canvas.StrokeColor = seg.Color;
             canvas.StrokeSize = 1;
             canvas.DrawLine(x, strikeY, x + seg.Width, strikeY);
