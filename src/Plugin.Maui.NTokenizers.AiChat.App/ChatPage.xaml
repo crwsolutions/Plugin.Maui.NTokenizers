@@ -54,8 +54,14 @@
                                FontSize="14"
                                TextColor="Black" />
                         
-                        <!-- The live stream -->
-                        <md:MarkdownView Background="Transparent" Stream="{Binding Stream}" />
+                        <!-- The live stream. The two OneWayToSource bindings are the
+                             bubble's completion wiring: when the parse ends the view
+                             hands over the captured source (or the parse error) as a
+                             plain string — the bubble consumes it, the page stays out. -->
+                        <md:MarkdownView Background="Transparent"
+                                         Stream="{Binding Stream}"
+                                         CapturedSource="{Binding ParsedSource, Mode=OneWayToSource}"
+                                         CaptureError="{Binding ParseError, Mode=OneWayToSource}" />
                     </Grid>
                 </Border>
             </Grid>

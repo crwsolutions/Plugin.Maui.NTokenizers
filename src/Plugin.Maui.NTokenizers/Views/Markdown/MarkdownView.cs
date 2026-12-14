@@ -90,18 +90,46 @@ public class MarkdownView : CoreViewBase
         set => SetValue(IsStreamingProperty, value);
     }
 
-    // The source captured by the current parse; replaced on every new Stream.
-    private Task<string> _sourceTask = Task.FromResult(string.Empty);
+    public static readonly BindableProperty CapturedSourceProperty =
+        BindableProperty.Create(
+            nameof(CapturedSource),
+            typeof(string),
+            typeof(MarkdownView),
+            null,
+            BindingMode.OneWayToSource);
 
     /// <summary>
-    /// The Markdown source of the current <see cref="Stream"/>, captured verbatim by
-    /// the parse as it reads the stream (NTokenizers' recording entry point). The task
-    /// completes with the full source when the parse reaches end of stream and cancels
-    /// with the parse when the stream is replaced. The render path never reads the
-    /// captured text: consumers that need the source itself (a chat history entry, an
-    /// export) await this instead of buffering the stream beside the control.
+    /// The Markdown source captured verbatim by the current <see cref="Stream"/>'s
+    /// parse (NTokenizers' recording entry point), handed over as a plain string when
+    /// the parse reaches end of stream. The render path never reads it: consumers that
+    /// need the source itself (a chat history entry, an export) take it through a
+    /// OneWayToSource binding — the string's arrival is the parse's completion signal,
+    /// there is nothing left to await. Null until the first parse lands.
     /// </summary>
-    public Task<string> SourceTask => _sourceTask;
+    public string? CapturedSource
+    {
+        get => (string?)GetValue(CapturedSourceProperty);
+        set => SetValue(CapturedSourceProperty, value);
+    }
+
+    public static readonly BindableProperty CaptureErrorProperty =
+        BindableProperty.Create(
+            nameof(CaptureError),
+            typeof(string),
+            typeof(MarkdownView),
+            null,
+            BindingMode.OneWayToSource);
+
+    /// <summary>
+    /// The current parse's failure message, handed over the same way as
+    /// <see cref="CapturedSource"/> when the parse faults. A cancelled parse reports
+    /// nothing — the partial answer stays as it streamed. Null while the parse runs.
+    /// </summary>
+    public string? CaptureError
+    {
+        get => (string?)GetValue(CaptureErrorProperty);
+        set => SetValue(CaptureErrorProperty, value);
+    }
 
     public static readonly BindableProperty FontProperty =
         BindableProperty.Create(
@@ -405,25 +433,39 @@ public class MarkdownView : CoreViewBase
         // The root context dispatches the root-level tokens; block sub-documents
         // recurse into child contexts (the frame stack is per-parse, never shared).
         var root = new SharedCoreContext(_queue, Style);
+        // A new parse starts from a clean slate: the previous parse's outcome (if any)
+        // must not be re-delivered.
+        CapturedSource = null;
+        CaptureError = null;
         // The parse is the recording entry point: it captures the source verbatim as
-        // it reads, surfaced through SourceTask. The task now runs to completion
-        // before IsStreaming flips (it used to be dropped, flipping immediately).
-        _sourceTask = Task.Run(async () =>
+        // it reads. The outcome is handed over as plain bindable strings when the
+        // parse ends — the string's arrival is the completion signal, there is
+        // nothing left to await. A cancelled parse reports nothing.
+        _ = Task.Run(async () =>
         {
+            string source;
             try
             {
                 var tokenizer = MarkdownTokenizer.Create();
-                return await tokenizer
+                source = await tokenizer
                     .ParseAndReturnSourceAsync(stream, Encoding.UTF8, token, root.WriteTokenAsync)
                     .ConfigureAwait(false);
             }
-            finally
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                if (!token.IsCancellationRequested)
+                Dispatcher.Dispatch(() =>
                 {
-                    Dispatcher.Dispatch(() => SetValue(IsStreamingProperty, false));
-                }
+                    CaptureError = ex.Message;
+                    SetValue(IsStreamingProperty, false);
+                });
+                return;
             }
+
+            Dispatcher.Dispatch(() =>
+            {
+                CapturedSource = source;
+                SetValue(IsStreamingProperty, false);
+            });
         }, token);
     }
 }

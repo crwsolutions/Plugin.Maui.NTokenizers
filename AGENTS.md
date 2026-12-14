@@ -32,8 +32,10 @@ This file is the architecture map for agents working in this repo.
   `Pipe` and returns it as a `Stream` once the first chunk lands; a send adds a user bubble and
   a pending assistant bubble (`ChatBubbleViewModel`), and the assistant bubble assigns the
   stream to its templated `MarkdownView` — the control renders it and captures the source,
-  whose `SourceTask` completion becomes the bubble's `Content`: the raw markdown is both the
-  rendered answer and the conversation's next-turn history (no buffer in between). Presentation
+  which it hands back as a plain bindable string (`CapturedSource`) that becomes the bubble's
+  `Content` (the template binds it `OneWayToSource`; the string's arrival is the completion
+  signal): the raw markdown is both the rendered answer and the conversation's next-turn
+  history (no buffer in between). Presentation
   policy lives in `ChatPage` (per-bubble height clamps from `ContentHeight`, follow-the-stream
   autoscroll, `BubbleTemplateSelector`, `TypingDots` placeholder); `MauiProgram` carries the
   platform handler mappings (Windows Enter/Shift+Enter send via `ChatEditor.SendRequested`,
@@ -109,10 +111,13 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
 - `Views/Markdown/MarkdownView.cs` — the public control: owns the parse `CancellationTokenSource`,
   the full write stream (`ops`), and the layout passes. The parse is NTokenizers'
   recording entry point (`ParseAndReturnSourceAsync`): it captures the source verbatim
-  and surfaces it as `SourceTask` (completes at EOF, cancels with the parse) — a
-  consumer that needs the markdown text (the AI chat's history entry) awaits that
-  instead of buffering the stream beside the control; the render path never reads
-  the captured text. `IsStreaming` flips false when the parse task completes. `Font`/`MonospaceFont` (string,
+  and hands the outcome over as plain bindable strings when the parse ends —
+  `CapturedSource` at EOF, `CaptureError` on a fault (a cancelled parse reports
+  nothing) — so a consumer that needs the markdown text (the AI chat's history entry)
+  takes it through a `OneWayToSource` binding instead of buffering the stream beside
+  the control; the string's arrival is the completion signal, nothing is awaited, and
+  the render path never reads the captured text. A new parse resets both to null.
+  `IsStreaming` flips false when the parse task completes. `Font`/`MonospaceFont` (string,
   empty = system default) resolve through `IFontRegistrar.GetFont(name)`; on Windows the
   resource is added to the process font table and resolved to the font's true DirectWrite
   family name (`Internal/WindowsFontLoader` — never broadcast `WM_FONTCHANGE` for it: a

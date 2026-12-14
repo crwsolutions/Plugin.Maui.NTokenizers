@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -11,9 +12,10 @@ namespace Plugin.Maui.NTokenizers.AiChat.App.ViewModels;
 /// soon as the model's first word lands — the client's decoded stream then rides the
 /// assistant bubble's <see cref="ChatBubbleViewModel.Stream"/> straight into its bound
 /// <see cref="MarkdownView.Stream"/>, which reads it as the model streams and captures
-/// the raw markdown itself, so no buffer is kept in between. The page reports the
-/// control's completion (<see cref="MarkdownView.SourceTask"/>) back through
-/// <see cref="CompleteAnswer"/> — the view model never references a view.
+/// the raw markdown itself, so no buffer is kept in between. The bubble consumes the
+/// control's completion itself — the assistant template binds the view's captured
+/// source into it; this view model never touches a view, it only watches the
+/// assistant bubble's status for the send gate.
 /// </summary>
 public partial class ChatPageViewModel : ObservableObject
 {
@@ -53,6 +55,7 @@ public partial class ChatPageViewModel : ObservableObject
         Bubbles.Add(ChatBubbleViewModel.User(prompt));
         var assistant = ChatBubbleViewModel.Assistant();
         Bubbles.Add(assistant);
+        assistant.PropertyChanged += OnAssistantPropertyChanged;
         IsChatStarted = true;
         SendCommand.NotifyCanExecuteChanged();
 
@@ -65,8 +68,8 @@ public partial class ChatPageViewModel : ObservableObject
         {
             // The first word landed: the assistant bubble takes the pump stream —
             // its templated MarkdownView reads it on its parse thread as bytes
-            // arrive, and the stream's end is the parse's EOF. The bubble's view
-            // reports the completion back through CompleteAnswer/FailAnswer.
+            // arrive, and the stream's end is the parse's EOF. The bubble consumes
+            // the completion itself through its captured-source binding.
             var turns = Bubbles
                 .Where(m => m.Status is MessageStatus.Completed)
                 .Select(m => new ChatMessage(m.Kind == BubbleKind.User ? "user" : "assistant", m.Content))
@@ -78,7 +81,7 @@ public partial class ChatPageViewModel : ObservableObject
         {
             // A cancelled request is the user leaving, not an error to report.
             // The "Error: " prefix is the demo's.
-            FailAnswer(assistant, $"Error: {ex.Message}");
+            assistant.Fail($"Error: {ex.Message}");
         }
     }
 
@@ -86,21 +89,15 @@ public partial class ChatPageViewModel : ObservableObject
         PromptText.Trim().Length > 0
         && (Bubbles.Count == 0 || Bubbles[^1].Status is MessageStatus.Completed or MessageStatus.Failed);
 
-    /// <summary>Reports the assistant bubble's completed parse: the markdown the
-    /// control captured while streaming becomes the bubble's content — which is also
-    /// the conversation's next-turn history (the send maps the completed bubbles to
-    /// turns), never rendered output; the model must see its own words.</summary>
-    public void CompleteAnswer(ChatBubbleViewModel assistant, string answer)
+    // The send gate re-checks whenever the assistant bubble settles — by the bubble
+    // itself (the parsed answer arrived) or by the pump's failure above.
+    private void OnAssistantPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        assistant.Complete(answer);
-        SendCommand.NotifyCanExecuteChanged();
-    }
-
-    /// <summary>Reports a failed parse (a faulted stream): the bubble shows the error.</summary>
-    public void FailAnswer(ChatBubbleViewModel assistant, string error)
-    {
-        assistant.Fail(error);
-        SendCommand.NotifyCanExecuteChanged();
+        if (e.PropertyName == nameof(ChatBubbleViewModel.Status)
+            && sender is ChatBubbleViewModel { Status: MessageStatus.Completed or MessageStatus.Failed })
+        {
+            SendCommand.NotifyCanExecuteChanged();
+        }
     }
 
     /// <summary>Cancels the in-flight request (the page's leaving cue). The bound

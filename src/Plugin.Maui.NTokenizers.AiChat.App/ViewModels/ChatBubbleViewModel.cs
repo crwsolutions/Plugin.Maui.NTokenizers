@@ -9,6 +9,10 @@ namespace Plugin.Maui.NTokenizers.AiChat.App.ViewModels;
 /// templated <see cref="MarkdownView"/> reads it and captures the raw markdown itself),
 /// and ends <see cref="MessageStatus.Completed"/> with the captured source as its
 /// <see cref="Content"/> — or <see cref="MessageStatus.Failed"/> when the turn errored.
+/// The bubble consumes that completion itself: the assistant template binds the view's
+/// captured source and parse error straight into it (OneWayToSource string bindings —
+/// the strings' arrival is the signal), so no view type crosses into the view model
+/// and the page stays out of it.
 /// </summary>
 public partial class ChatBubbleViewModel : ObservableObject
 {
@@ -38,6 +42,18 @@ public partial class ChatBubbleViewModel : ObservableObject
     [ObservableProperty]
     public partial Stream? Stream { get; set; }
 
+    /// <summary>The captured markdown the control hands over when its parse of the
+    /// stream ends (assistant bubbles only, bound OneWayToSource): a plain string
+    /// because by the time it arrives the parse is over — its arrival completes the
+    /// bubble.</summary>
+    [ObservableProperty]
+    public partial string? ParsedSource { get; set; }
+
+    /// <summary>The control's parse failure, handed over the same way: its arrival
+    /// fails the bubble.</summary>
+    [ObservableProperty]
+    public partial string? ParseError { get; set; }
+
     /// <summary>True once the turn failed — drives the assistant template's error label.</summary>
     public bool IsFailed => Status == MessageStatus.Failed;
 
@@ -49,6 +65,28 @@ public partial class ChatBubbleViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsFailed));
         OnPropertyChanged(nameof(IsPending));
+    }
+
+    // The strings' arrival is the completion signal — the control sets them only once
+    // the parse has ended, so there is nothing to wait for. The binding pushes the
+    // default (null) at attach; the status guard keeps that push (and anything after
+    // the turn settled) from touching the bubble. A user prompt has no bindings and
+    // never reaches here.
+    partial void OnParsedSourceChanged(string? value)
+    {
+        if (value is not null && Status == MessageStatus.Streaming)
+        {
+            Complete(value);
+        }
+    }
+
+    partial void OnParseErrorChanged(string? value)
+    {
+        if (value is not null && Status == MessageStatus.Streaming)
+        {
+            // The "Error: " prefix is the demo's.
+            Fail($"Error: {value}");
+        }
     }
 
     public static ChatBubbleViewModel User(string markdown) =>

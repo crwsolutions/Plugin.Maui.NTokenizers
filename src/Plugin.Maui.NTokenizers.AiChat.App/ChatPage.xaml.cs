@@ -1,14 +1,13 @@
-using System.ComponentModel;
 using Plugin.Maui.NTokenizers.AiChat.App.ViewModels;
 
 namespace Plugin.Maui.NTokenizers.AiChat.App;
 
 /// <summary>
 /// The streaming AI chat's page: presentation policy over the view model. State and
-/// orchestration live in <see cref="ChatPageViewModel"/>; this page keeps only what
-/// needs the visual tree — the bubbles' content-height clamps, the per-bubble wiring
-/// of each templated MarkdownView's completion to its message, and the follow-the-stream
-/// autoscroll.
+/// orchestration live in <see cref="ChatPageViewModel"/>, the parse-completion
+/// handling in the bubble itself (the assistant template binds the view's captured
+/// source into it); this page keeps only what needs the visual tree — the bubbles'
+/// content-height clamps and the follow-the-stream autoscroll.
 /// </summary>
 public partial class ChatPage : ContentPage
 {
@@ -39,10 +38,11 @@ public partial class ChatPage : ContentPage
             }
         };
 
-        // Every bubble's MarkdownView: clamps each view to its content height (see
-        // HeightBuffer) and — for the assistant bubbles — wires the view's completion
-        // to its message. The user bubble's white text is the template's XAML
-        // Foreground attribute, not code.
+        // Every bubble's MarkdownView: clamps the view to its content height (see
+        // HeightBuffer). The parse completion never touches the page — the
+        // assistant template binds the view's captured source into the bubble.
+        // The user bubble's white text is the template's XAML Foreground attribute,
+        // not code.
         ChatStack.DescendantAdded += OnDescendantAdded;
 
         // Follow-the-stream autoscroll: every height change scrolls to the bottom.
@@ -58,81 +58,10 @@ public partial class ChatPage : ContentPage
             return;
         }
 
-        if (FindBubbleItem(markdown) is ChatBubbleViewModel item && item.Kind != BubbleKind.User)
-        {
-            AttachStreamCompletion(markdown, item);
-        }
-
         if (markdown.Parent is Grid host)
         {
             markdown.ContentHeightChanged += () =>
                 host.HeightRequest = markdown.ContentHeight + HeightBuffer;
-        }
-    }
-
-    // Walks up to the templated bubble's root and returns its item.
-    private static ChatBubbleViewModel? FindBubbleItem(Element element)
-    {
-        while (element is not null)
-        {
-            if (element.BindingContext is ChatBubbleViewModel vm)
-            {
-                return vm;
-            }
-            element = element.Parent;
-        }
-        return null;
-    }
-
-    // Wires one templated bubble's MarkdownView completion to its message: the
-    // view model owns the message and the status, the page owns the visual tree —
-    // the view model never references a view. When the parse ends (IsStreaming flips
-    // back to false) the control's SourceTask has settled — completed with the
-    // captured markdown, faulted with the stream's failure — so it is read then and
-    // reported to the view model, which completes or fails the message.
-    private void AttachStreamCompletion(MarkdownView markdown, ChatBubbleViewModel message)
-    {
-        // IsStreaming is only true while a parse runs, and SourceTask only carries
-        // the captured markdown once one has. The view is attached before the
-        // bubble's stream lands, so the report waits for the true→false pair: a
-        // bare false (no parse started) must not complete the bubble with the
-        // empty SourceTask.
-        var parsing = markdown.IsStreaming;
-
-        void OnViewPropertyChanged(object? sender, PropertyChangedEventArgs e)
-        {
-            if (e.PropertyName != nameof(MarkdownView.IsStreaming))
-            {
-                return;
-            }
-            if (markdown.IsStreaming)
-            {
-                parsing = true;
-            }
-            else if (parsing)
-            {
-                parsing = false;
-                markdown.PropertyChanged -= OnViewPropertyChanged;
-                _ = ReportParseAsync(markdown.SourceTask);
-            }
-        }
-
-        markdown.PropertyChanged += OnViewPropertyChanged;
-
-        async Task ReportParseAsync(Task<string> parse)
-        {
-            try
-            {
-                _viewModel.CompleteAnswer(message, await parse);
-            }
-            catch (Exception ex)
-            {
-                // A cancelled request is the user leaving, not an error to report.
-                if (ex is not OperationCanceledException)
-                {
-                    _viewModel.FailAnswer(message, $"Error: {ex.Message}");
-                }
-            }
         }
     }
 
