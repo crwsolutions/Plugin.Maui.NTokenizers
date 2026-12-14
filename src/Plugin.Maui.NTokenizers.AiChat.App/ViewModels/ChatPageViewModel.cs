@@ -58,6 +58,7 @@ public partial class ChatPageViewModel : ObservableObject
         assistant.PropertyChanged += OnAssistantPropertyChanged;
         IsChatStarted = true;
         SendCommand.NotifyCanExecuteChanged();
+        ClearCommand.NotifyCanExecuteChanged();
 
         // The request token stays alive past the stream hand-over: cancelling it is
         // the page's leaving cue, and the pump still holds it mid-stream.
@@ -88,6 +89,23 @@ public partial class ChatPageViewModel : ObservableObject
     private bool CanSend() =>
         PromptText.Trim().Length > 0
         && (Bubbles.Count == 0 || Bubbles[^1].Status is MessageStatus.Completed or MessageStatus.Failed);
+
+    /// <summary>Clears the conversation (the header's bin button). Cancels the
+    /// in-flight stream first — the pump drops with the request token, like the
+    /// page's leaving cue — then empties the bubbles and resets to the welcome
+    /// state. The shrinking stack scrolls the conversation back to the top by
+    /// itself (the page's autoscroll keys on the stack's height).</summary>
+    [RelayCommand(CanExecute = nameof(CanClear))]
+    private void Clear()
+    {
+        _requestCts?.Cancel();
+        Bubbles.Clear();
+        PromptText = string.Empty;
+        IsChatStarted = false;
+        ClearCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanClear() => Bubbles.Count > 0;
 
     // The send gate re-checks whenever the assistant bubble settles — by the bubble
     // itself (the parsed answer arrived) or by the pump's failure above.

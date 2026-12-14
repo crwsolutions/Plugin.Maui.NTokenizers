@@ -76,14 +76,34 @@
         <Border Background="#2E803E"
                 StrokeThickness="0"
                 Padding="18">
-            <Label TextColor="White" FontSize="22">
-                <Label.FormattedText>
-                    <FormattedString>
-                        <Span Text="CRW" FontAttributes="Bold" />
-                        <Span Text=" | NTokenizers | AI Chat" />
-                    </FormattedString>
-                </Label.FormattedText>
-            </Label>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Label TextColor="White" FontSize="22" VerticalOptions="Center">
+                    <Label.FormattedText>
+                        <FormattedString>
+                            <Span Text="CRW" FontAttributes="Bold" />
+                            <Span Text=" | NTokenizers | AI Chat" />
+                        </FormattedString>
+                    </Label.FormattedText>
+                </Label>
+
+                <!-- Round clear-chat button: a white ring (the Border's round
+                     shape) around the recycle icon. The command's gate disables
+                     it while the chat is empty. -->
+                <!-- Clear-chat button. The ring is baked into the icon PNG (a Border
+                     around an ImageButton does not work on Windows: the Border
+                     stretches the button to the whole ring while the image paints
+                     larger than its slot and gets clipped — fragments over the ring).
+                     One flat ImageButton filling a fixed cell keeps slot, native
+                     view and painted size identical. -->
+                <ImageButton Grid.Column="1"
+                             Source="recycle.png"
+                             Command="{Binding ClearCommand}"
+                             SemanticProperties.Description="Clear conversation"
+                             WidthRequest="38"
+                             HeightRequest="38"
+                             VerticalOptions="Center"
+                             Background="Transparent" />
+            </Grid>
         </Border>
 
         <Grid Grid.Row="1">
