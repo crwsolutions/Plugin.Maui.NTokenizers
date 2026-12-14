@@ -144,18 +144,24 @@
                        HorizontalOptions="Center"
                        HorizontalTextAlignment="Center" />
 
+                <!-- The pill: one input line makes the box exactly the send
+                     button's height plus a slim even rim, so the 28 radius is half
+                     the height — a perfect capsule. Extra lines grow the box down
+                     and the radius simply reads as rounded corners. The send
+                     button end-aligns: at one line it is flush (the row is its own
+                     height), and with extra lines it sinks to the bottom-right at
+                     the same 6 gap from the bottom and right edges. -->
                 <Border x:Name="InputBar"
                         Background="White"
                         StrokeThickness="0"
-                        StrokeShape="RoundRectangle 16"
-                        Padding="16,12"
-                        Margin="12,8,12,24"
+                        StrokeShape="RoundRectangle 28"
+                        Padding="16,6,6,6"
+                        Margin="0,8,0,24"
                         Shadow="0 4 16 #33000000 0.5">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <!-- Explicit colors avoid the platform Editor defaults and
                              keep the text readable against this white input bar. -->
                         <local:ChatEditor x:Name="PromptEditor" VerticalOptions="Center"
-                                          Margin="0,8,0,0"
                                           Placeholder="Type your message..."
                                           PlaceholderColor="{StaticResource Gray400}"
                                           TextColor="Black"
@@ -165,14 +171,19 @@
                                           MaximumHeightRequest="120"
                                           VerticalTextAlignment="Start"
                                           Text="{Binding PromptText}" />
-                        <Button Grid.Column="1"
-                                Text="Send"
-                                Command="{Binding SendCommand}"
-                                BackgroundColor="#2E803E"
-                                TextColor="White"
-                                FontAttributes="Bold"
-                                CornerRadius="8"
-                                Padding="24,12" />
+                        <!-- The round send button: the green circle is baked into
+                             the icon PNG (a white arrow on transparent would vanish
+                             on the white input bar, and a Border around an
+                             ImageButton mis-sizes the image on Windows — see the
+                             header's clear-chat button). -->
+                        <ImageButton Grid.Column="1"
+                                     Source="arrow_up.png"
+                                     Command="{Binding SendCommand}"
+                                     SemanticProperties.Description="Send message"
+                                     WidthRequest="44"
+                                     HeightRequest="44"
+                                     VerticalOptions="End"
+                                     Background="Transparent" />
                     </Grid>
                 </Border>
             </VerticalStackLayout>
