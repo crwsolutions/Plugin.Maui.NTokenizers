@@ -19,8 +19,8 @@ public sealed class KotlinView : CodeViewBase
     /// this view's writer, colored from the registry style (read per token, so a restyle
     /// reaches the tokens that follow).
     /// </summary>
-    protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
-        KotlinTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
+    protected override Task RunParseAsync(Stream stream, Encoding encoding, CancellationToken cancellationToken) =>
+        KotlinTokenizer.Create().ParseAsync(stream, encoding, cancellationToken, token =>
         {
             Emit(token, CodeStyles.Kotlin, _queue);
             return Task.CompletedTask;

@@ -373,7 +373,9 @@ public class MarkdownView : CoreViewBase
         }
         else
         {
-            Stream = new MemoryStream(Encoding.UTF8.GetBytes(newText));
+            // The string convenience round-trips through UTF-8 — Encoding is the
+            // byte-stream contract, and a string carries no bytes.
+            Stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(newText));
         }
     }
 
@@ -429,6 +431,9 @@ public class MarkdownView : CoreViewBase
     {
         _parseCts = new CancellationTokenSource();
         var token = _parseCts.Token;
+        // The encoding is read once, at parse start (on the main thread, before the
+        // parse task): a change mid-parse belongs to the next parse.
+        var encoding = Encoding;
         SetValue(IsStreamingProperty, true);
         // The root context dispatches the root-level tokens; block sub-documents
         // recurse into child contexts (the frame stack is per-parse, never shared).
@@ -448,7 +453,7 @@ public class MarkdownView : CoreViewBase
             {
                 var tokenizer = MarkdownTokenizer.Create();
                 source = await tokenizer
-                    .ParseAndReturnSourceAsync(stream, Encoding.UTF8, token, root.WriteTokenAsync)
+                    .ParseAndReturnSourceAsync(stream, encoding, token, root.WriteTokenAsync)
                     .ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

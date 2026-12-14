@@ -30,8 +30,8 @@ public sealed class HtmlView : CodeViewBase
     /// view's writer through the shared token dispatcher (which drives the nested
     /// style/script sub-parses).
     /// </summary>
-    protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
-        HtmlTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
+    protected override Task RunParseAsync(Stream stream, Encoding encoding, CancellationToken cancellationToken) =>
+        HtmlTokenizer.Create().ParseAsync(stream, encoding, cancellationToken, token =>
             WriteTokenAsync(token, CodeStyles.Html, _queue));
 
     /// <summary>

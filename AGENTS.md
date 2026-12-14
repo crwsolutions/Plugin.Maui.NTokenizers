@@ -106,7 +106,10 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   code views share one host. It also carries the bindables shared by both view
   families: `WrapCode` and `Foreground` — the convenience write-through to
   `MarkdownStyle.Foreground` (a XAML `Foreground="White"` instead of a code-behind
-  `Style` assignment; captured at write time like every token color). Public only
+  `Style` assignment; captured at write time like every token color) — and
+  `Encoding` (the parse's byte-decode contract for `Stream`, UTF-8 default; read
+  once at parse start, the string conveniences `Text`/`Source` always round-trip
+  through UTF-8). Public only
   because C# does not let a public derived class extend an internal base; the
   `Internal` namespace marks it non-API.
 - `Views/Markdown/MarkdownView.cs` — the public control: owns the parse `CancellationTokenSource`,
@@ -474,7 +477,8 @@ adds a bindable `Stream` (the source of truth: the parse consumes the stream tok
 token, so a chunked pump renders live), the `Source` string convenience mapping onto it
 (the whole string; re-setting cancels the parse and re-parses, the `MarkdownView.Text`
 pattern) and a bindable `MonospaceFont` (empty = the platform monospace default; a font
-change rebuilds the layout), plus an abstract parse hook; the base closes the final
+change rebuilds the layout), plus an abstract parse hook (the stream and the view's
+`Encoding` bindable); the base closes the final
 line after the parse (and pops the frame).
 Each language's rendering knowledge is internal statics **in the view file** (second
 type in the file, the `LayoutModels.cs` pattern): the `ColorFor` mapping switch,

@@ -19,8 +19,8 @@ public sealed class CSharpView : CodeViewBase
     /// this view's writer, colored from the registry style (read per token, so a restyle
     /// reaches the tokens that follow).
     /// </summary>
-    protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
-        CSharpTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
+    protected override Task RunParseAsync(Stream stream, Encoding encoding, CancellationToken cancellationToken) =>
+        CSharpTokenizer.Create().ParseAsync(stream, encoding, cancellationToken, token =>
         {
             Emit(token, CodeStyles.CSharp, _queue);
             return Task.CompletedTask;

@@ -19,8 +19,8 @@ public sealed class YamlView : CodeViewBase
     /// this view's writer, colored from the registry style (read per token, so a restyle
     /// reaches the tokens that follow).
     /// </summary>
-    protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
-        YamlTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
+    protected override Task RunParseAsync(Stream stream, Encoding encoding, CancellationToken cancellationToken) =>
+        YamlTokenizer.Create().ParseAsync(stream, encoding, cancellationToken, token =>
         {
             Emit(token, CodeStyles.Yaml, _queue);
             return Task.CompletedTask;

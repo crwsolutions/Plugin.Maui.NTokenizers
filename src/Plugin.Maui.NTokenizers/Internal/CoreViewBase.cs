@@ -159,6 +159,29 @@ public abstract class CoreViewBase : GraphicsView
         Invalidate();
     }
 
+    public static readonly BindableProperty EncodingProperty =
+        BindableProperty.Create(
+            nameof(Encoding),
+            typeof(System.Text.Encoding),
+            typeof(CoreViewBase),
+            System.Text.Encoding.UTF8);
+
+    /// <summary>
+    /// The encoding the parse decodes the <c>Stream</c>'s bytes with (both view
+    /// families). UTF-8 (the default). Read once at parse start — the stream is
+    /// consumed with it — so a change while a parse runs takes effect on the next
+    /// parse (re-assigning <c>Stream</c>/<c>Text</c>/<c>Source</c>): streams cannot
+    /// be rewound. The string conveniences (<c>Text</c>/<c>Source</c>) carry no
+    /// bytes and always round-trip through UTF-8; this is the byte-stream
+    /// contract. XAML cannot carry an <see cref="System.Text.Encoding"/> value
+    /// (no type converter) — set it from code or bind it.
+    /// </summary>
+    public System.Text.Encoding Encoding
+    {
+        get => (System.Text.Encoding)GetValue(EncodingProperty);
+        set => SetValue(EncodingProperty, value ?? System.Text.Encoding.UTF8);
+    }
+
     protected CoreViewBase()
     {
         _renderer = new MarkdownRenderer(_style, ResolveFamily, UsesAndroidSystemMonospace);

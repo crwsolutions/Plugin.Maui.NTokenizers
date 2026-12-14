@@ -19,8 +19,8 @@ public sealed class SqlView : CodeViewBase
     /// this view's writer, colored from the registry style (read per token, so a restyle
     /// reaches the tokens that follow).
     /// </summary>
-    protected override Task RunParseAsync(Stream stream, CancellationToken cancellationToken) =>
-        SqlTokenizer.Create().ParseAsync(stream, Encoding.UTF8, cancellationToken, token =>
+    protected override Task RunParseAsync(Stream stream, Encoding encoding, CancellationToken cancellationToken) =>
+        SqlTokenizer.Create().ParseAsync(stream, encoding, cancellationToken, token =>
         {
             Emit(token, CodeStyles.Sql, _queue);
             return Task.CompletedTask;

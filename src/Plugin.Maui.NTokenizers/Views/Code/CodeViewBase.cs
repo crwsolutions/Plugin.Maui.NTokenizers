@@ -87,18 +87,21 @@ public abstract class CodeViewBase : CoreViewBase
     protected override string MonospaceFontName => MonospaceFont;
 
     /// <summary>
-    /// Parses <paramref name="stream"/> with the language tokenizer and writes the runs
-    /// to the view's shared writer (monospace runs in the registry style's role colors).
-    /// The base closes the final line after the parse completes — the last line may lack
-    /// its trailing newline.
+    /// Parses <paramref name="stream"/> — decoded with <paramref name="encoding"/>,
+    /// the view's <c>Encoding</c> bindable read once at parse start — with the language
+    /// tokenizer and writes the runs to the view's shared writer (monospace runs in the
+    /// registry style's role colors). The base closes the final line after the parse
+    /// completes — the last line may lack its trailing newline.
     /// </summary>
-    protected abstract Task RunParseAsync(Stream stream, CancellationToken cancellationToken);
+    protected abstract Task RunParseAsync(Stream stream, Encoding encoding, CancellationToken cancellationToken);
 
     private void OnSourceChanged(string? newSource)
     {
+        // The string convenience round-trips through UTF-8 — Encoding is the
+        // byte-stream contract, and a string carries no bytes.
         Stream = string.IsNullOrEmpty(newSource)
             ? null
-            : new MemoryStream(Encoding.UTF8.GetBytes(newSource));
+            : new MemoryStream(System.Text.Encoding.UTF8.GetBytes(newSource));
     }
 
     private void OnStreamChanged(Stream? newStream)
@@ -120,6 +123,9 @@ public abstract class CodeViewBase : CoreViewBase
     {
         _parseCts = new CancellationTokenSource();
         var token = _parseCts.Token;
+        // The encoding is read once, at parse start (on the main thread, before the
+        // parse task): a change mid-parse belongs to the next parse.
+        var encoding = Encoding;
 
         // The pan frame: the standalone code views own no block frame, but their
         // content is pre content like any code block — the frame stamps the pan group
@@ -133,7 +139,7 @@ public abstract class CodeViewBase : CoreViewBase
         {
             try
             {
-                await RunParseAsync(stream, token);
+                await RunParseAsync(stream, encoding, token);
             }
             catch (OperationCanceledException)
             {
