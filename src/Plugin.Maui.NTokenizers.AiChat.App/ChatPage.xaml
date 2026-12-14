@@ -29,9 +29,7 @@
                         Padding="16,10,16,20"
                         Background="#2E803E"
                         StrokeShape="RoundRectangle 20,20,20,0">
-                    <Grid>
-                        <md:MarkdownView Background="Transparent" Foreground="White" Text="{Binding Content}" />
-                    </Grid>
+                    <md:MarkdownView Background="Transparent" Foreground="White" Text="{Binding Content}" />
                 </Border>
             </Grid>
         </DataTemplate>

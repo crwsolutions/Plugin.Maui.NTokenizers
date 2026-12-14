@@ -6,17 +6,11 @@ namespace Plugin.Maui.NTokenizers.AiChat.App;
 /// The streaming AI chat's page: presentation policy over the view model. State and
 /// orchestration live in <see cref="ChatPageViewModel"/>, the parse-completion
 /// handling in the bubble itself (the assistant template binds the view's captured
-/// source into it); this page keeps only what needs the visual tree — the bubbles'
-/// content-height clamps and the follow-the-stream autoscroll.
+/// source into it); this page keeps only what needs the visual tree — the
+/// follow-the-stream autoscroll.
 /// </summary>
 public partial class ChatPage : ContentPage
 {
-    // The control keeps a 400 DIP minimum HeightRequest (a Win2D surface floor), so
-    // each bubble's MarkdownView lives in a host whose fixed height clamps the view
-    // to its actual content — otherwise every short bubble would be 400 px tall.
-    // The buffer stands in for the renderer's internal top padding (8 pt).
-    private const double HeightBuffer = 10;
-
     private readonly ChatPageViewModel _viewModel;
 
     public ChatPage(ChatPageViewModel viewModel)
@@ -38,31 +32,11 @@ public partial class ChatPage : ContentPage
             }
         };
 
-        // Every bubble's MarkdownView: clamps the view to its content height (see
-        // HeightBuffer). The parse completion never touches the page — the
-        // assistant template binds the view's captured source into the bubble.
-        // The user bubble's white text is the template's XAML Foreground attribute,
-        // not code.
-        ChatStack.DescendantAdded += OnDescendantAdded;
-
         // Follow-the-stream autoscroll: every height change scrolls to the bottom.
         // The stack resizes with every bubble — a growing answer, a landed turn, a
-        // failed turn alike.
+        // failed turn alike. The views size themselves to their content (the
+        // control's height is content-driven), so nothing else is wired here.
         ChatStack.SizeChanged += (_, _) => ScrollToBottom();
-    }
-
-    private void OnDescendantAdded(object? sender, ElementEventArgs e)
-    {
-        if (e.Element is not MarkdownView markdown)
-        {
-            return;
-        }
-
-        if (markdown.Parent is Grid host)
-        {
-            markdown.ContentHeightChanged += () =>
-                host.HeightRequest = markdown.ContentHeight + HeightBuffer;
-        }
     }
 
     // Unconditional follow-the-stream.

@@ -411,10 +411,11 @@ public abstract class CoreViewBase : GraphicsView
     {
         // Grow the view to fit its content so the parent ScrollView can scroll it.
         // Add the renderer's top padding so the scrollable range covers the full drawn
-        // extent. The minimum is 400 (matching the initial HeightRequest) so the Win2D
-        // rendering surface is never created at a near-zero size that would clip all
-        // content.
-        double newHeight = Math.Max(_sink.ContentHeight + MarkdownRenderer.TopPadding, 400);
+        // extent. The height is purely content-driven: the constructor's initial
+        // HeightRequest (400) only stands until the first content lands, and a short
+        // view shrinks to its content — the Win2D surface resizes with it, and the
+        // content always fits (the height IS the content plus padding).
+        double newHeight = _sink.ContentHeight + MarkdownRenderer.TopPadding;
         if (Math.Abs(newHeight - HeightRequest) > 0.5)
         {
             HeightRequest = newHeight;

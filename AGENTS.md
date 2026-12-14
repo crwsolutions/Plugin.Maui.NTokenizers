@@ -36,8 +36,9 @@ This file is the architecture map for agents working in this repo.
   `Content` (the template binds it `OneWayToSource`; the string's arrival is the completion
   signal): the raw markdown is both the rendered answer and the conversation's next-turn
   history (no buffer in between). Presentation
-  policy lives in `ChatPage` (per-bubble height clamps from `ContentHeight`, follow-the-stream
-  autoscroll, `BubbleTemplateSelector`, `TypingDots` placeholder); `MauiProgram` carries the
+  policy lives in `ChatPage` (follow-the-stream autoscroll, `BubbleTemplateSelector`,
+  `TypingDots` placeholder — the views size themselves to their content, no clamps);
+  `MauiProgram` carries the
   platform handler mappings (Windows Enter/Shift+Enter send via `ChatEditor.SendRequested`,
   Android focus-underline tint fix). Themed green (#2E803E) via CommunityToolkit.Maui.
 - Solution: `Plugin.Maui.NTokenizers.slnx` — the library plus both apps. The library references
