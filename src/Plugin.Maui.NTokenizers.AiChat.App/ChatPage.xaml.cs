@@ -1,3 +1,5 @@
+using System.Threading;
+using CommunityToolkit.Maui.Core.Platform;
 using Plugin.Maui.NTokenizers.AiChat.App.ViewModels;
 
 namespace Plugin.Maui.NTokenizers.AiChat.App;
@@ -7,7 +9,7 @@ namespace Plugin.Maui.NTokenizers.AiChat.App;
 /// orchestration live in <see cref="ChatPageViewModel"/>, the parse-completion
 /// handling in the bubble itself (the assistant template binds the view's captured
 /// source into it); this page keeps only what needs the visual tree — the
-/// follow-the-stream autoscroll.
+/// follow-the-stream autoscroll and the post-send keyboard dismissal.
 /// </summary>
 public partial class ChatPage : ContentPage
 {
@@ -23,12 +25,14 @@ public partial class ChatPage : ContentPage
         // inserts a newline. Other platforms send through the Send button. The
         // CanExecute check is the send gate (the last turn must be settled):
         // RelayCommand.Execute does not consult it, and SendAsync re-checks only
-        // the prompt — Enter mid-stream would stack a second pending bubble.
+        // the prompt — Enter mid-stream would stack a second pending bubble. A
+        // send that passes the gate also dismisses the soft keyboard.
         PromptEditor.SendRequested += (_, _) =>
         {
             if (_viewModel.SendCommand.CanExecute(null))
             {
                 _viewModel.SendCommand.Execute(null);
+                DismissKeyboard();
             }
         };
 
@@ -45,4 +49,19 @@ public partial class ChatPage : ContentPage
     // Unconditional follow-the-stream.
     private void ScrollToBottom() =>
         _ = ChatScroll.ScrollToAsync(0, Math.Max(0, ChatStack.Height - ChatScroll.Height), animated: false);
+
+    // The send button's Clicked fires AFTER its bound command has executed (MAUI's
+    // ButtonElement runs the command first), and the command's synchronous part
+    // has already closed the send gate — re-checking CanExecute here would always
+    // read false. The gate is enforced upstream instead: a disabled button never
+    // clicks, so a Clicked that fires means the send went through. Dismiss
+    // unconditionally.
+    private void OnSendClicked(object? sender, EventArgs e) => DismissKeyboard();
+
+    // Hide the soft keyboard after a send: the answer is read full-screen while
+    // it streams, and tapping the input brings the keyboard back. The toolkit's
+    // extension does the platform work (Android hides the IME through the window
+    // of the focused view; iOS resigns the first responder).
+    private void DismissKeyboard() =>
+        _ = PromptEditor.HideKeyboardAsync(CancellationToken.None);
 }

@@ -118,11 +118,14 @@
 
         <Grid Grid.Row="1">
             <!-- The conversation scrolls behind the single input layout. Its bottom
-                 inset keeps the latest bubble clear of the overlaid input bar. -->
+                 inset — the compact bar's single-line height plus a small gap —
+                 keeps the latest bubble clear of the overlaid input bar; a
+                 multi-line prompt grows the bar past it transiently, collapsing
+                 back on send. -->
             <ScrollView x:Name="ChatScroll"
                         IsVisible="{Binding IsChatStarted}">
                 <VerticalStackLayout x:Name="ChatStack"
-                                     Padding="12,12,12,184"
+                                     Padding="12,12,12,96"
                                      Spacing="16">
                     <VerticalStackLayout x:Name="BubbleStack"
                                          Spacing="16"
@@ -189,6 +192,7 @@
                         <ImageButton Grid.Column="1"
                                      Source="arrow_up.png"
                                      Command="{Binding SendCommand}"
+                                     Clicked="OnSendClicked"
                                      SemanticProperties.Description="Send message"
                                      WidthRequest="44"
                                      HeightRequest="44"
