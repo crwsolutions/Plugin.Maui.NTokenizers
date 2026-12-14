@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 
+<!-- SafeAreaEdges, bottom edge only: keyboard avoidance. Since .NET 10
+     ContentPage defaults to None (edge-to-edge), so the app-level
+     WindowSoftInputModeAdjust.Resize (App.xaml.cs) alone may leave the input
+     bar under the keyboard; the SoftInput bottom edge pads the page above the
+     keyboard — and only while it shows. The other three edges stay None so the
+     system-bar insets never touch the page and the green header keeps its
+     edge-to-edge look. (A uniform "SoftInput" would also pad the top edge with
+     the status-bar inset and push the header down; "All" — the value the docs
+     suggest — would inset every system bar.) -->
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
@@ -9,7 +18,8 @@
              x:Class="Plugin.Maui.NTokenizers.AiChat.App.ChatPage"
              x:DataType="vm:ChatPageViewModel"
              Title="AI Chat Showcase"
-             Background="#F6F9F5">
+             Background="#F6F9F5"
+             SafeAreaEdges="None, None, None, SoftInput">
 
     <ContentPage.Behaviors>
         <!-- Green status bar matching the icon/splash (#2E803E); white icons on the

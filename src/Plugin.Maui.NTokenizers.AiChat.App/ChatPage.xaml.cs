@@ -34,9 +34,12 @@ public partial class ChatPage : ContentPage
 
         // Follow-the-stream autoscroll: every height change scrolls to the bottom.
         // The stack resizes with every bubble — a growing answer, a landed turn, a
-        // failed turn alike. The views size themselves to their content (the
-        // control's height is content-driven), so nothing else is wired here.
+        // failed turn alike; the viewport resizes when the soft keyboard opens or
+        // closes. Either resize re-pins the latest bubble into view. The views
+        // size themselves to their content (the control's height is
+        // content-driven), so nothing else is wired here.
         ChatStack.SizeChanged += (_, _) => ScrollToBottom();
+        ChatScroll.SizeChanged += (_, _) => ScrollToBottom();
     }
 
     // Unconditional follow-the-stream.
