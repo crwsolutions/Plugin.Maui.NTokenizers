@@ -33,6 +33,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<InternalsVisibleTo Include="Plugin.Maui.NTokenizers.Tests" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<None Include="..\..\README.md" Pack="true" PackagePath="\" />
 		<None Include="..\..\assets\icon.png" Pack="true" PackagePath="assets\" />
 	</ItemGroup>

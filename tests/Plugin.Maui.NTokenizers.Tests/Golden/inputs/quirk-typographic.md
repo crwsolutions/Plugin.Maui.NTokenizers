@@ -1,0 +1,1 @@
+Copyright (c) 2026, (r) rights, (tm) trademark, (p) section and +-40 degrees.

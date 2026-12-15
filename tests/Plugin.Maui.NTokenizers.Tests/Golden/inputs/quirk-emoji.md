@@ -1,0 +1,1 @@
+Hello :alien: welcome, :avocado: stays literal.

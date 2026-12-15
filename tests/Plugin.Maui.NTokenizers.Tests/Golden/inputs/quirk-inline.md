@@ -1,0 +1,1 @@
+Inline `code` span, ~~struck~~, ==marked==, H~2~O and x^2^, ++inserted++ and a <br /> tag.

@@ -1,4 +1,3 @@
-using System.Text;
 using Microsoft.Maui.ApplicationModel;
 using NTokenizers.Markdown;
 using Plugin.Maui.NTokenizers.Internal;
@@ -238,22 +237,7 @@ public class MarkdownView : CoreViewBase
     /// </summary>
     private void CopyRenderedCode(int headerIndex)
     {
-        var lines = _sink.Lines;
-        var header = lines[headerIndex].CodeHeader!;
-        var sb = new StringBuilder();
-        for (var j = headerIndex + 1; j < lines.Count && lines[j].Bands.Count > 0; j++)
-        {
-            if (sb.Length > 0 && !lines[j].IsWrapContinuation)
-            {
-                sb.Append('\n');
-            }
-            foreach (var seg in lines[j].Segments)
-            {
-                sb.Append(seg.Text);
-            }
-        }
-
-        var text = sb.ToString();
+        var text = CodeTextCollector.Collect(_sink.Lines, headerIndex);
         if (text.Length == 0)
         {
             return;

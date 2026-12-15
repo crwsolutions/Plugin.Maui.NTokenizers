@@ -357,50 +357,13 @@ public abstract class CoreViewBase : GraphicsView
         _ops.AddRange(batch);
         foreach (var op in batch)
         {
-            Apply(op);
+            SharedCoreOps.Apply(_sink, op);
         }
         // The region family's deferred layout: one pass per batch, not per op.
         _sink.Flush();
         ClampPanOffsets();
         UpdateHeight();
         Invalidate();
-    }
-
-    private void Apply(SharedCoreWriteOp op)
-    {
-        switch (op.Op)
-        {
-            case SharedCoreOp.PushFrame:
-                _sink.PushFrame(op.Frame);
-                break;
-            case SharedCoreOp.PopFrame:
-                _sink.PopFrame();
-                break;
-            case SharedCoreOp.Write:
-                _sink.Write(op.Text, op.FontStyle, op.Weight, op.Color, op.Monospace, op.Decoration, op.Href, op.Preformatted);
-                break;
-            case SharedCoreOp.WriteIcon:
-                _sink.WriteIcon(op.Icon!.Value, op.Color, op.Href);
-                break;
-            case SharedCoreOp.WriteCodeHeader:
-                _sink.WriteCodeHeader(op.Text);
-                break;
-            case SharedCoreOp.TableEvent:
-                _sink.TableEvent(op.TableEventKind, op.Alignments);
-                break;
-            case SharedCoreOp.BlankLine:
-                _sink.BlankLine();
-                break;
-            case SharedCoreOp.HorizontalRule:
-                _sink.HorizontalRule(op.RuleMaxWidth);
-                break;
-            case SharedCoreOp.EnsureNewLine:
-                _sink.EnsureNewLine();
-                break;
-            case SharedCoreOp.FinishLine:
-                _sink.FinishLine();
-                break;
-        }
     }
 
     /// <summary>Drops the recorded write ops (a new stream supersedes the parse).</summary>
@@ -420,7 +383,7 @@ public abstract class CoreViewBase : GraphicsView
         _sink.SetWidth(_viewWidth);
         foreach (var op in _ops)
         {
-            Apply(op);
+            SharedCoreOps.Apply(_sink, op);
         }
         // The replay's open region is laid out at the new width before the height update.
         _sink.Flush();

@@ -10,4 +10,7 @@
 		<Deploy />
 	</Project>
 	<Project Path="src\Plugin.Maui.NTokenizers\Plugin.Maui.NTokenizers.csproj" />
+	<Folder Name="/tests/">
+		<Project Path="tests\Plugin.Maui.NTokenizers.Tests\Plugin.Maui.NTokenizers.Tests.csproj" />
+	</Folder>
 </Solution>

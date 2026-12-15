@@ -1,0 +1,10 @@
+0 | 0 | 18 | 0 | 0 | 0 | 0 | . | 0 | 1 | - | - | - | - | - | Prose
+1 | 18 | 18 | 0 | 0 | 0 | 0 | W | 0 | 1 | - | - | - | - | - | must
+2 | 36 | 18 | 0 | 0 | 0 | 0 | W | 0 | 1 | - | - | - | - | - | word,
+3 | 54 | 18 | 0 | 0 | 0 | 0 | . | 0 | 1 | - | - | - | - | - | -
+4 | 72 | 18 | 0 | 0 | 0 | 0 | . | 0 | 1 | - | - | - | - | - | Supercalifragilisticexpialidociousoverlongwordthatcannotfitt
+5 | 90 | 18 | 0 | 0 | 0 | 0 | W | 0 | 1 | - | - | - | - | - | hescreenevenalone.
+6 | 108 | 18 | 0 | 0 | 0 | 0 | . | 0 | 1 | - | - | - | - | - | -
+7 | 126 | 18 | 0 | 0 | 0 | 0 | . | 0 | 1 | - | - | - | - | - | Mixed
+8 | 144 | 18 | 0 | 0 | 0 | 0 | W | 0 | 1 | - | - | - | - | - | must
+9 | 162 | 18 | 0 | 0 | 0 | 0 | W | 0 | 1 | - | - | - | - | - | aaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbb
