@@ -42,7 +42,7 @@ This file is the architecture map for agents working in this repo.
   platform handler mappings (Windows Enter/Shift+Enter send via `ChatEditor.SendRequested`,
   Android focus-underline tint fix). Themed green (#2E803E) via CommunityToolkit.Maui.
 - Solution: `Plugin.Maui.NTokenizers.slnx` — the library plus both apps. The library references
-  `NTokenizers` 10.0.0-local.7 (local build — see the stream quirks below); both apps reference
+  `NTokenizers`; both apps reference
   the library project.
 - Console reference — the **source of truth for layout semantics**, do not modify:
   `C:\Users\colin\source\repos\crwsolutions\NTokenizers.Extensions.Spectre.Console`.
@@ -256,7 +256,7 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
 
 ### Token coverage
 
-Every `MarkdownTokenType` (NTokenizers 10, `Languages/Markdown/MarkdownTokenType.cs`)
+Every `MarkdownTokenType` (NTokenizers, `Languages/Markdown/MarkdownTokenType.cs`)
 in enum order, each with its handling in `SharedCoreContext.WriteTokenAsync` (dispatched,
 or intentionally left in the `default` case):
 
@@ -302,7 +302,7 @@ or intentionally left in the `default` case):
 - [x] `ParagraphBlockEnd` — paragraph state (closes it, sets the pending break)
 - [x] `IndentedCodeBlock` — pre block: monospace runs, leading spaces preserved (indented-code recipe)
 
-Quirks observed in the stream (NTokenizers 10.0.0-local.6): a fenced code block arrives
+Quirks observed in the stream: a fenced code block arrives
 as a `CodeBlock` container whose metadata streams **language token classes, not
 `MarkdownToken`** — each of the 17 languages has its own metadata type and token enum
 (`CSharpToken`: `Keyword`/`StringValue`/`Comment`/`Number`/`Identifier`/...), and an
@@ -326,8 +326,8 @@ token whose value is the bare name without the `:` markers; `:name:` inside inli
 stays `CodeInline`. `EmojiMetadata.TryGetUnicode` resolves a partial popular-shortcode
 registry (~240 names) to the emoji character — well-known names like `alien`/`ok_hand`
 resolve, `avocado` does not — so the renderer keeps the `:name:` text fallback. A list inside a blockquote is one `Blockquote` token whose sub-document carries the
-complete `ListStart … ListEnd` structure, items paragraph-wrapped like any list item, nested lists inside the item's sub-parse. (The console reference runs on the
-NTokenizers 9.0.0 stream, where this construct splits per quoted line — a blank line and a border gap per item — an old-stream artifact this renderer does not
+complete `ListStart … ListEnd` structure, items paragraph-wrapped like any list item, nested lists inside the item's sub-parse. (The console reference runs on an
+older NTokenizers stream, where this construct splits per quoted line — a blank line and a border gap per item — an old-stream artifact this renderer does not
 reproduce.)
 A footnote reference arrives as a `FootnoteReference` token inline in the paragraph,
 its value the identifier without the `[^ ]` markers (also in `FootnoteMetadata.Id`).

@@ -18,8 +18,8 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 /// Line-break policy (the console's): every block ends its content with
 /// exactly one line break (<see cref="ISharedCoreWriter.FinishLine"/>), and a block that
 /// follows a closed paragraph is preceded by exactly one blank line (the pending block
-/// break). Since the tokenizer's block-separator whitespace contract (NTokenizers
-/// 10.0.0-local.6), every input line ending reaches the stream exactly once as a
+/// break). Since the tokenizer's block-separator whitespace contract, every input
+/// line ending reaches the stream exactly once as a
 /// whitespace-only Text token — but a box renderer does not write separators: it ignores
 /// them everywhere (the contract's single consumer rule) and synthesizes the uniform
 /// separation itself, so the blank line comes from the pending break, deterministically,

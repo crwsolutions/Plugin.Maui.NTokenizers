@@ -11,19 +11,30 @@
 
 		<!-- Package -->
 		<PackageId>Plugin.Maui.NTokenizers</PackageId>
-		<Version>0.1.0</Version>
-		<Authors>Colin</Authors>
+		<Version>0.1.0-preview.1</Version>
+		<Authors>crwsolutions</Authors>
+		<Copyright>Copyright (c) 2026 crwsolutions</Copyright>
 		<Description>Streaming Markdown renderer for .NET MAUI: renders Markdown tokens as they stream in, via NTokenizers.</Description>
-		<RepositoryUrl></RepositoryUrl>
+		<PackageTags>maui markdown streaming renderer ntokenizers ai-chat</PackageTags>
+		<RepositoryUrl>https://github.com/crwsolutions/Plugin.Maui.NTokenizers</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<PackageProjectUrl>https://github.com/crwsolutions/Plugin.Maui.NTokenizers</PackageProjectUrl>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<PackageIcon>assets/icon.png</PackageIcon>
 		<IsPackable>true</IsPackable>
-		<PackageReadmeFile></PackageReadmeFile>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
 		<NoWarn>$(NoWarn);CS1591</NoWarn>
 	</PropertyGroup>
 
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.10" />
-		<PackageReference Include="NTokenizers" Version="10.0.0-local.7" />
+		<PackageReference Include="NTokenizers" Version="10.0.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="..\..\README.md" Pack="true" PackagePath="\" />
+		<None Include="..\..\assets\icon.png" Pack="true" PackagePath="assets\" />
 	</ItemGroup>
 
 </Project>

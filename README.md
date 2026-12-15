@@ -8,7 +8,7 @@ light up as the tokenizer finds the keywords. Drop it in a `ScrollView` and your
 itself in real time. No WebView, no HTML, no JavaScript bundle the size of a small country: every
 pixel is painted on a canvas.
 
-![ShowCase app rendering Markdown with MarkdownView](assets/showcase.png)
+![ShowCase app rendering Markdown with MarkdownView](https://raw.githubusercontent.com/crwsolutions/Plugin.Maui.NTokenizers/main/assets/showcase.png)
 
 *The ShowCase app on Windows: emoji glyphs, ordered lists on a fixed marker gutter, nested
 blockquotes, code inside a quote, footnotes and callout containers — all of it `MarkdownView`,

@@ -8,6 +8,8 @@
 		<RootNamespace>Plugin.Maui.NTokenizers.AiChat.App</RootNamespace>
 		<UseMaui>true</UseMaui>
 		<SingleProject>true</SingleProject>
+		<!-- Demo app: never pack; only the library ships. -->
+		<IsPackable>false</IsPackable>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 

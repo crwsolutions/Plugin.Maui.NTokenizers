@@ -5,7 +5,7 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore.Blocks;
 
 /// <summary>
 /// The footnote definition block recipe (block-recipe architecture — one file per heavy
-/// block family): since NTokenizers 10.0.0-local.6 the definition is a real container —
+/// block family): in current NTokenizers the definition is a real container —
 /// the token's value is empty and its <see cref="FootnoteDefinitionMetadata"/> streams
 /// the content as a full markdown sub-document (paragraphs, lists, inline markup),
 /// ending at a blank line, the start of the next definition, or end of stream.
