@@ -90,8 +90,8 @@
                 <Label TextColor="White" FontSize="22" VerticalOptions="Center">
                     <Label.FormattedText>
                         <FormattedString>
-                            <Span Text="CRW" FontAttributes="Bold" />
-                            <Span Text=" | NTokenizers | AI Chat" />
+                            <Span Text="NTokenizers" FontAttributes="Bold" />
+                            <Span Text=" | AI Chat" />
                         </FormattedString>
                     </Label.FormattedText>
                 </Label>
