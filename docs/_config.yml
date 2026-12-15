@@ -1,0 +1,21 @@
+title: Plugin.Maui.NTokenizers
+description: Documentation for the Plugin.Maui.NTokenizers library
+markdown: kramdown
+
+# Sidebar configuration
+sidebar:
+  nav:
+    - title: "Home"
+      url: "/Plugin.Maui.NTokenizers"
+    - title: "Markdown View"
+      url: "/Plugin.Maui.NTokenizers/markdown"
+    - title: "Code Views"
+      url: "/Plugin.Maui.NTokenizers/code-views"
+    - title: "Styling"
+      url: "/Plugin.Maui.NTokenizers/styling"
+    - title: "AI Example"
+      url: "/Plugin.Maui.NTokenizers/ai"
+
+# Breadcrumb
+breadcrumb_home_label : "Home"
+breadcrumb_separator  : ">"
