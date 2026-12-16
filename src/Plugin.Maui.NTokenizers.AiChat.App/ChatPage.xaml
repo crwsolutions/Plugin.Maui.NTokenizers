@@ -36,10 +36,24 @@
             <Grid ColumnDefinitions="0.1*,0.9*">
                 <Border Grid.Column="1"
                         StrokeThickness="0" 
-                        Padding="16,10,16,20"
+                        Padding="16,10,26,20"
                         Background="#2E803E"
                         StrokeShape="RoundRectangle 20,20,20,0">
-                    <md:MarkdownView Background="Transparent" Foreground="White" Text="{Binding Content}" />
+                    <Grid>
+                        <md:MarkdownView Background="Transparent" Foreground="White" Text="{Binding Content}" />
+                        <Image Source="copy_white.png"
+                               WidthRequest="10"
+                               HeightRequest="10"
+                               Margin="0,6,-10,0"
+                               HorizontalOptions="End"
+                               VerticalOptions="Start"
+                               IsVisible="{Binding CanCopy}"
+                               SemanticProperties.Description="Copy markdown">
+                            <Image.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnCopyTapped" />
+                            </Image.GestureRecognizers>
+                        </Image>
+                    </Grid>
                 </Border>
             </Grid>
         </DataTemplate>
@@ -47,7 +61,7 @@
         <DataTemplate x:Key="AssistantBubbleTemplate" x:DataType="vm:ChatBubbleViewModel">
             <Grid ColumnDefinitions="0.9*,0.1*">
                 <Border StrokeThickness="0"
-                        Padding="16,10"
+                        Padding="16,10,26,10"
                         Background="White"
                         StrokeShape="RoundRectangle 20,20,0,20"
                         Shadow="0 1 6 Black 0.12">
@@ -70,6 +84,24 @@
                                          Stream="{Binding Stream}"
                                          CapturedSource="{Binding ParsedSource, Mode=OneWayToSource}"
                                          CaptureError="{Binding ParseError, Mode=OneWayToSource}" />
+
+                        <!-- Copy icon: small, top-right corner of the bubble (the
+                             20 pt corner radius clears with an 8 pt margin). The
+                             bubble's 26 pt right padding reserves the gutter, so
+                             text never flows under the icon. The tint is baked
+                             into the PNG variants (MAUI cannot tint an ImageButton). -->
+                        <Image Source="copy_gray.png"
+                               WidthRequest="10"
+                               HeightRequest="10"
+                               Margin="0,6,-10,0"
+                               HorizontalOptions="End"
+                               VerticalOptions="Start"
+                               IsVisible="{Binding CanCopy}"
+                               SemanticProperties.Description="Copy markdown">
+                            <Image.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnCopyTapped" />
+                            </Image.GestureRecognizers>
+                        </Image>
                     </Grid>
                 </Border>
             </Grid>

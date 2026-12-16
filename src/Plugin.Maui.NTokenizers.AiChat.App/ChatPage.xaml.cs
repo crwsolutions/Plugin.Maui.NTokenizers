@@ -1,5 +1,6 @@
 using System.Threading;
 using CommunityToolkit.Maui.Core.Platform;
+using Microsoft.Maui.Storage;
 using Plugin.Maui.NTokenizers.AiChat.App.ViewModels;
 
 namespace Plugin.Maui.NTokenizers.AiChat.App;
@@ -57,6 +58,19 @@ public partial class ChatPage : ContentPage
     // clicks, so a Clicked that fires means the send went through. Dismiss
     // unconditionally.
     private void OnSendClicked(object? sender, EventArgs e) => DismissKeyboard();
+
+    // Copy a bubble's markdown to the clipboard. The icon is an Image (an
+    // ImageButton is clamped to a 44x44 native minimum on WinUI, so its drawn size
+    // never follows WidthRequest); the template's Image carries the bubble as its
+    // binding context. Clipboard failures stay silent — the demo convention, the
+    // same as the library's own code-block copy button.
+    private void OnCopyTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is VisualElement { BindingContext: ChatBubbleViewModel bubble })
+        {
+            _ = Clipboard.SetTextAsync(bubble.Content);
+        }
+    }
 
     // Hide the soft keyboard after a send: the answer is read full-screen while
     // it streams, and tapping the input brings the keyboard back. The toolkit's

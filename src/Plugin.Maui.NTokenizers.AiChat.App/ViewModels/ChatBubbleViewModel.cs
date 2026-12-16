@@ -61,10 +61,17 @@ public partial class ChatBubbleViewModel : ObservableObject
     /// assistant template's ellipsis placeholder.</summary>
     public bool IsPending => Status == MessageStatus.Pending;
 
+    /// <summary>True when the bubble holds settled markdown worth copying — drives
+    /// the copy icon's visibility. A pending bubble has no content, a streaming one
+    /// has not captured its source yet, and a failed one holds the error message,
+    /// not an answer.</summary>
+    public bool CanCopy => Status == MessageStatus.Completed;
+
     partial void OnStatusChanged(MessageStatus value)
     {
         OnPropertyChanged(nameof(IsFailed));
         OnPropertyChanged(nameof(IsPending));
+        OnPropertyChanged(nameof(CanCopy));
     }
 
     // The strings' arrival is the completion signal — the control sets them only once
