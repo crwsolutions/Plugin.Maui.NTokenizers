@@ -36,7 +36,7 @@ public static class MauiProgram
         // swapping in OpenAI is "https://api.openai.com/v1/" plus a real key and
         // model. Android emulator note: the host's localhost is 10.0.2.2 from inside
         // the emulator.
-        var endpoint = "http://192.168.0.140:8080/v1/"; 
+        var endpoint = "http://localhost:8080/v1/";
 		var modelId = "dummy";
 		var key = "dummy"; // llama.cpp requires one, value ignored
         Debug.WriteLine($"Requested model: {modelId}");
