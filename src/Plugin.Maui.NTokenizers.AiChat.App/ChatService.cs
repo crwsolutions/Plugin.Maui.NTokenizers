@@ -18,6 +18,15 @@ namespace Plugin.Maui.NTokenizers.AiChat.App;
 /// </summary>
 public sealed class ChatService
 {
+    // The renderer supports GitHub-flavored markdown only: no mermaid diagrams and
+    // no LaTeX math ($…$ / $$…$$) — the model is told to stay inside that dialect.
+    private const string SystemPrompt =
+        "You answer in GitHub-flavored markdown. Do not use mermaid code blocks " +
+        "and do not use LaTeX or KaTeX math notation ($...$ or $$...$$) — the " +
+        "renderer does not support them. Use plain markdown constructs instead " +
+        "(tables, lists, code blocks, inline code). The following code blocks are suported:" + 
+        " XML, JSON, HTML, YAML, TOML, Markdown, TypeScript, CSS, C#, SQL, Java, C, C++, Rust, Kotlin, Go, Swift and Python";
+
     private readonly IChatClient _chatClient;
 
     public ChatService(IChatClient chatClient)
@@ -34,11 +43,13 @@ public sealed class ChatService
         var pipe = new Pipe();
         var firstChunk = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var messages = history
-            .Select(m => new AiChatMessage(
-                m.Role == "user" ? ChatRole.User : ChatRole.Assistant,
-                m.Content))
-            .ToList();
+        var messages = new List<AiChatMessage>
+        {
+            new(ChatRole.System, SystemPrompt),
+        };
+        messages.AddRange(history.Select(m => new AiChatMessage(
+            m.Role == "user" ? ChatRole.User : ChatRole.Assistant,
+            m.Content)));
 
         // Task.Run without the token: an already-cancelled request must still run
         // the pump — its enumeration fails at once, the pipe completes with the
