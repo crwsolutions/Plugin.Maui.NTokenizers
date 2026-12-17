@@ -7,6 +7,8 @@ title: "AI Example"
 
 This page demonstrates how to use Plugin.Maui.NTokenizers with AI chat clients, particularly for handling streaming responses from language models. This is especially useful when working with AI frameworks like **Microsoft.Extensions.AI**.
 
+[▶ See it in action on YouTube](https://www.youtube.com/shorts/FJ9B4je4n3E)
+
 ## Overview
 
 NTokenizers excels at processing real-time tokenized data from AI models, enabling efficient handling of streaming responses and chat conversations without buffering entire responses. `MarkdownView` renders the answer as the model produces it — paragraphs, code blocks and tables grow while the tokens land.

@@ -7,6 +7,8 @@ title: "Home"
 
 **Markdown that types itself.**
 
+[▶ See it in action on YouTube](https://www.youtube.com/shorts/FJ9B4je4n3E)
+
 A streaming Markdown renderer for .NET MAUI. Hand `MarkdownView` a token stream and it paints the document while the text is still arriving — paragraphs grow, tables inflate row by row, code blocks light up as the tokenizer finds the keywords. Drop it in a `ScrollView` and your AI chat answers itself in real time. No WebView, no HTML, no JavaScript bundle: every pixel is painted on a canvas.
 
 ![ShowCase app rendering Markdown with MarkdownView](https://raw.githubusercontent.com/crwsolutions/Plugin.Maui.NTokenizers/main/assets/showcase.png)
