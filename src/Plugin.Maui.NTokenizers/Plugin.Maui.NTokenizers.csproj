@@ -18,7 +18,7 @@
 		<PackageTags>maui markdown streaming renderer ntokenizers ai-chat</PackageTags>
 		<RepositoryUrl>https://github.com/crwsolutions/Plugin.Maui.NTokenizers</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
-		<PackageProjectUrl>https://github.com/crwsolutions/Plugin.Maui.NTokenizers</PackageProjectUrl>
+		<PackageProjectUrl>https://crwsolutions.github.io/Plugin.Maui.NTokenizers/</PackageProjectUrl>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<PackageIcon>assets/icon.png</PackageIcon>
 		<IsPackable>true</IsPackable>
