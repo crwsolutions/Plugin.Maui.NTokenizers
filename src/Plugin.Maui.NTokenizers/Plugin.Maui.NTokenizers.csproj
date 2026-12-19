@@ -11,11 +11,12 @@
 
 		<!-- Package -->
 		<PackageId>Plugin.Maui.NTokenizers</PackageId>
-		<Version>0.1.0-preview.1</Version>
+		<Version>1.0.0</Version>
 		<Authors>crwsolutions</Authors>
 		<Copyright>Copyright (c) 2026 crwsolutions</Copyright>
-		<Description>Streaming Markdown renderer for .NET MAUI: renders Markdown tokens as they stream in, via NTokenizers.</Description>
-		<PackageTags>maui markdown streaming renderer ntokenizers ai-chat</PackageTags>
+		<Title>.NET MAUI Streaming Markdown Renderer</Title>
+		<Description>Streaming Markdown renderer for .NET MAUI: paints AI chat answers while the tokens stream in — tables grow, code highlights, links click — via NTokenizers. No WebView.</Description>
+		<PackageTags>maui dotnet-maui markdown streaming llm ai chat renderer ntokenizers</PackageTags>
 		<RepositoryUrl>https://github.com/crwsolutions/Plugin.Maui.NTokenizers</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
 		<PackageProjectUrl>https://crwsolutions.github.io/Plugin.Maui.NTokenizers/</PackageProjectUrl>
