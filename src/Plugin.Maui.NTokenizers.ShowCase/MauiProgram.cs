@@ -2,7 +2,7 @@ using Microsoft.Maui.Hosting;
 using Microsoft.Extensions.Logging;
 using Plugin.Maui.NTokenizers.ShowCase.ViewModels;
 
-#if WINDOWS
+#if WINDOWS && DEBUG
 using Microsoft.Maui.DevFlow.Agent;
 #endif
 

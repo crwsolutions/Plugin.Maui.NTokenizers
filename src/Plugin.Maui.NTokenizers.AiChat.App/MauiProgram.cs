@@ -2,14 +2,15 @@ using System.ClientModel;
 using System.Diagnostics;
 using CommunityToolkit.Maui; // UseMauiCommunityToolkit lives here; not in the global usings
 using Microsoft.Extensions.AI;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging; // AddDebug (Debug-only call) is an extension here
 using OpenAI;
 using Plugin.Maui.NTokenizers.AiChat.App.ViewModels;
 
 #if WINDOWS
 using Microsoft.Maui.Handlers;
+#if DEBUG
 using Microsoft.Maui.DevFlow.Agent;
+#endif
 #elif ANDROID
 using Microsoft.Maui.Handlers;
 #endif
