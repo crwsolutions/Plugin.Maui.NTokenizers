@@ -4,13 +4,11 @@
 		<File Path="AGENTS.md" />
 	</Folder>
 	<Project Path="src\Plugin.Maui.NTokenizers.AiChat.App\Plugin.Maui.NTokenizers.AiChat.App.csproj">
-		<Deploy Solution="Debug|*" />
+		<Deploy />
 	</Project>
 	<Project Path="src\Plugin.Maui.NTokenizers.ShowCase\Plugin.Maui.NTokenizers.ShowCase.csproj">
 		<Deploy />
 	</Project>
 	<Project Path="src\Plugin.Maui.NTokenizers\Plugin.Maui.NTokenizers.csproj" />
-	<Folder Name="/tests/">
-		<Project Path="tests\Plugin.Maui.NTokenizers.Tests\Plugin.Maui.NTokenizers.Tests.csproj" />
-	</Folder>
+	<Project Path="tests\Plugin.Maui.NTokenizers.Tests\Plugin.Maui.NTokenizers.Tests.csproj" />
 </Solution>
