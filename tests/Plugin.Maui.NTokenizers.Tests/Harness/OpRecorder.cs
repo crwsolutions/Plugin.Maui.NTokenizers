@@ -26,6 +26,9 @@ internal sealed class OpRecorder : ISharedCoreWriter
     public void WriteIcon(InlineIconKind icon, Color color, string? href = null) =>
         Ops.Add(new SharedCoreWriteOp(SharedCoreOp.WriteIcon, string.Empty, FontStyleType.Normal, 0, color, false, Href: href, Icon: icon));
 
+    public void WriteImage(string label, Color color, string href, int? width, int? height) =>
+        Ops.Add(new SharedCoreWriteOp(SharedCoreOp.WriteImage, label, FontStyleType.Normal, 0, color, false, Href: href, ImageWidth: width, ImageHeight: height));
+
     public void WriteCodeHeader(string label = "") =>
         Ops.Add(new SharedCoreWriteOp(SharedCoreOp.WriteCodeHeader, label, FontStyleType.Normal, 0, Colors.Black, false));
 

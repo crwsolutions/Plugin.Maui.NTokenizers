@@ -306,15 +306,14 @@ internal sealed class SharedCoreContext
                 break;
 
             case MarkdownTokenType.Image:
-                // The image-as-link fallback (model decision — no pixel loading yet): the
-                // token carries LinkMetadata like a link, but its value is the raw
-                // '![…](…)' source and is never displayed. It renders as a clickable link —
-                // a drawn picture-icon marker (the WriteIcon op: canvas geometry, no font
-                // glyph, never underlined) plus the label — so an image reads as a door
-                // to its URL: the label falls back alt → title → URL (the alt is null for
+                // The token carries LinkMetadata like a link, but its value is the raw
+                // '![…](…)' source and is never displayed. One WriteImage op carries the
+                // facts — the fallback label (alt → title → URL; the alt is null for
                 // '![](url)' and empty for '![ ](url)', both covered by IsNullOrEmpty),
-                // and the URL rides both segments for the existing click hit-test. An
-                // empty URL skips silently, mirroring the Link guard.
+                // the URL and the '=WxH' size hints. How the image renders (icon+label
+                // fallback, placeholder or resolved bitmap) is the backend's layout-time
+                // decision — the op stream stays parse-invariant. An empty URL skips
+                // silently, mirroring the Link guard.
                 if (token.Metadata is not LinkMetadata imageMeta || string.IsNullOrEmpty(imageMeta.Url))
                 {
                     break;
@@ -325,9 +324,8 @@ internal sealed class SharedCoreContext
                     : !string.IsNullOrEmpty(imageMeta.Title)
                         ? imageMeta.Title
                         : imageMeta.Url;
-                var (imageStyle, imageWeight, imageColor) = _style.GetStyle(MarkdownTokenType.Link);
-                _writer.WriteIcon(InlineIconKind.Picture, imageColor, imageMeta.Url);
-                _writer.Write(imageLabel, imageStyle, imageWeight, imageColor, monospace: false, href: imageMeta.Url);
+                var (_, _, imageColor) = _style.GetStyle(MarkdownTokenType.Link);
+                _writer.WriteImage(imageLabel, imageColor, imageMeta.Url, imageMeta.Width, imageMeta.Height);
                 break;
 
             case MarkdownTokenType.HtmlTag:

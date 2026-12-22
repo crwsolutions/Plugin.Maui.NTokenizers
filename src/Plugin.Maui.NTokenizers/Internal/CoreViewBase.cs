@@ -60,6 +60,10 @@ public abstract class CoreViewBase : GraphicsView
     private protected readonly SharedCoreSink _sink;
     private protected readonly SharedCoreOpQueue _queue;
 
+    // The image store (URL-keyed bitmap cache + fetch modes): owned by the host,
+    // handed to the sink so an image op's rendering is decided at layout time.
+    private protected readonly ImageStore _images;
+
     // Resolved font family strings. Lazily resolved through MAUI's font registrar
     // once the handler is attached; on Windows the resource URI is bridged to the
     // font's true DirectWrite family name (WindowsFontLoader).
@@ -185,10 +189,11 @@ public abstract class CoreViewBase : GraphicsView
     protected CoreViewBase()
     {
         _renderer = new MarkdownRenderer(_style, ResolveFamily, UsesAndroidSystemMonospace);
-        _sink = new SharedCoreSink(_style, MeasureWidth);
+        _dispatcher = Dispatcher;
+        _images = new ImageStore(_dispatcher);
+        _sink = new SharedCoreSink(_style, MeasureWidth, _images);
         _drawable = new CoreViewDrawable(this);
         Drawable = _drawable;
-        _dispatcher = Dispatcher;
         _queue = new SharedCoreOpQueue(_dispatcher, DrainAndApply);
 
         // Start with a reasonable default height so the Win2D rendering surface is
@@ -364,6 +369,7 @@ public abstract class CoreViewBase : GraphicsView
         ClampPanOffsets();
         UpdateHeight();
         Invalidate();
+        ScanForImages();
     }
 
     /// <summary>Drops the recorded write ops (a new stream supersedes the parse).</summary>
@@ -374,6 +380,9 @@ public abstract class CoreViewBase : GraphicsView
         // groups start at 0.
         _panOffsets.Clear();
         _panMaxOffsets.Clear();
+        // The image cache is per-parse too, and the generation bump drops the old
+        // parse's in-flight arrivals when they land.
+        _images.Clear();
     }
 
     /// <summary>Replays the full write stream into a clean sink (reset, resize, remeasure).</summary>
@@ -391,6 +400,47 @@ public abstract class CoreViewBase : GraphicsView
         // survive, clamped to the new geometry.
         ClampPanOffsets();
         UpdateHeight();
+        ScanForImages();
+    }
+
+    // -- Image fetch orchestration ------------------------------------------------------
+
+    /// <summary>
+    /// After every drain batch and every replay: scan the laid-out lines for image
+    /// segments the store has not resolved yet and ensure each one's URL is loading.
+    /// Inert when no fetch mode is on (the default renders the fallback and never
+    /// touches the network) — table cells never carry image segments (their content
+    /// rides the region stamp), so cell images are never fetched.
+    /// </summary>
+    private void ScanForImages()
+    {
+        if (!_images.Enabled)
+        {
+            return;
+        }
+
+        foreach (var line in _sink.Lines)
+        {
+            foreach (var seg in line.Segments)
+            {
+                if (seg.ImageUrl is { } url && seg.Image is null)
+                {
+                    _images.EnsureLoaded(url, OnImageArrived);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// A bitmap landed (dispatcher, generation-checked by the store): one full
+    /// replay re-stamps every image segment from the now-warm cache — the existing
+    /// resize machinery carries the new heights, cursor positions and the parent
+    /// ScrollView's auto-scroll (UpdateHeight ends the Rebuild).
+    /// </summary>
+    private void OnImageArrived()
+    {
+        Rebuild();
+        Invalidate();
     }
 
     protected void UpdateHeight()

@@ -9,6 +9,8 @@ sidebar:
       url: "/Plugin.Maui.NTokenizers"
     - title: "Markdown View"
       url: "/Plugin.Maui.NTokenizers/markdown"
+    - title: "Images"
+      url: "/Plugin.Maui.NTokenizers/images"
     - title: "Code Views"
       url: "/Plugin.Maui.NTokenizers/code-views"
     - title: "Styling"

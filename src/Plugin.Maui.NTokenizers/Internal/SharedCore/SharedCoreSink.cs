@@ -9,6 +9,8 @@ namespace Plugin.Maui.NTokenizers.Internal.SharedCore;
 // LayoutLine/TextSegment types.
 using LayoutLine = Plugin.Maui.NTokenizers.Internal.LayoutLine;
 using TextSegment = Plugin.Maui.NTokenizers.Internal.TextSegment;
+// Aliased: the platform implicit usings import both namespaces; the canvas draws the Graphics abstraction.
+using IImage = Microsoft.Maui.Graphics.IImage;
 
 /// <summary>
 /// The geometry sink of the shared core: a faithful port of the console renderer's
@@ -80,6 +82,7 @@ internal sealed class SharedCoreSink
 
     private readonly MarkdownStyle _style;
     private readonly MeasureWidthFunc _measure;
+    private readonly ImageStore? _images;
     private readonly List<Frame> _frames = new();
     private readonly List<LayoutLine> _lines = new();
 
@@ -144,10 +147,17 @@ internal sealed class SharedCoreSink
     /// </summary>
     private float CurrentLineHeight => LineHeight * CurrentLineScale + CurrentLineBottomMargin;
 
-    internal SharedCoreSink(MarkdownStyle style, MeasureWidthFunc measure)
+    /// <param name="style">The typographic style the recipes and lines read.</param>
+    /// <param name="measure">The text measurement callback (canvas-backed in the view).</param>
+    /// <param name="images">
+    /// The view-held image store (null = image mode off: every image renders as the
+    /// icon+label fallback). Layout-time knowledge — the ops carry facts only.
+    /// </param>
+    internal SharedCoreSink(MarkdownStyle style, MeasureWidthFunc measure, ImageStore? images = null)
     {
         _style = style;
         _measure = measure;
+        _images = images;
     }
 
     /// <summary>
@@ -519,6 +529,8 @@ internal sealed class SharedCoreSink
             return;
         }
 
+        AlignBlockImage(_lines[^1]);
+
         // The line's stamped height advances the cursor — every line is born with the
         // composed line height, except the code header strip, which carries its fixed
         // height and must not advance by the composed one.
@@ -544,6 +556,62 @@ internal sealed class SharedCoreSink
         foreach (var f in _frames)
         {
             f.FirstLineDone = true;
+        }
+    }
+
+    /// <summary>
+    /// Offsets a block image's segments inside the frame's content box
+    /// (<c>ContentX</c> to the available right edge): a line whose only content is
+    /// one resolved image (plus whitespace-only segments) aligns per the style —
+    /// single-line alignment, no float semantics (no text flows beside a block
+    /// image). Any real text, a second image or a placeholder (the decision table:
+    /// resolved only) leaves the line untouched. The segments' X offsets move; the
+    /// cursor and the hit-test ride them.
+    /// </summary>
+    private void AlignBlockImage(LayoutLine line)
+    {
+        if (_images is not { Enabled: true } || _style.ImageAlignment == MarkdownImageAlignment.Left)
+        {
+            return;
+        }
+
+        TextSegment? image = null;
+        foreach (var seg in line.Segments)
+        {
+            if (seg.ImageUrl is null)
+            {
+                if (!string.IsNullOrWhiteSpace(seg.Text))
+                {
+                    return; // real text beside the image: an inline image, never aligns
+                }
+                continue; // a whitespace-only segment rides the offset
+            }
+
+            if (seg.Image is null || image is not null)
+            {
+                return; // a placeholder or a second image: not the block-image shape
+            }
+
+            image = seg;
+        }
+
+        if (image is null)
+        {
+            return;
+        }
+
+        var available = _width - line.ContentX - RightInset;
+        var offset = _style.ImageAlignment == MarkdownImageAlignment.Center
+            ? (available - image.Width) / 2f
+            : available - image.Width;
+        if (offset <= 0f)
+        {
+            return;
+        }
+
+        foreach (var seg in line.Segments)
+        {
+            seg.X += offset;
         }
     }
 
@@ -694,6 +762,150 @@ internal sealed class SharedCoreSink
             Width = advance,
             Color = color,
             Href = href,
+        });
+        _cursorX += advance;
+        _lineHasContent = true;
+    }
+
+    /// <summary>
+    /// Writes an image (the facts the op carries — label, URL, '=WxH' hints). How it
+    /// renders is decided here at layout time from the view-held image store:
+    /// disabled (the default) — today's icon+label fallback, byte-identical; enabled
+    /// with a cache miss — one placeholder segment the view's scan fetches for;
+    /// enabled with a hit — the resolved bitmap at its display size, the line height
+    /// grown to carry it. Table cells never fetch (their content rides the region
+    /// stamp): inside an open region the image is always the fallback pair.
+    /// </summary>
+    public void WriteImage(string label, Color color, string href, int? width, int? height)
+    {
+        if (_images is not { Enabled: true } || _region is { Closed: false })
+        {
+            // The fallback: the icon marker plus the clickable label, as a link reads.
+            WriteIcon(InlineIconKind.Picture, color, href);
+            Write(label, FontStyleType.Normal, FontWeights.Normal, color, monospace: false, href: href);
+            return;
+        }
+
+        if (_images.TryGet(href, out var image) && image.Width > 0 && image.Height > 0)
+        {
+            WriteResolvedImage(color, href, image, width, height);
+        }
+        else
+        {
+            // A degenerate bitmap (zero extent) cannot be sized: the placeholder stands.
+            WritePlaceholderImage(label, color, href);
+        }
+    }
+
+    /// <summary>
+    /// Stamps a resolved image: one segment carrying the bitmap, sized by the
+    /// '=WxH' metadata rule (Offside viewer semantics) and wrapped like a word.
+    ///
+    /// Sizing: both sides — contain-fit into the W×H box, aspect preserved; one
+    /// side — that side fixed, the other follows the bitmap's aspect; none — fit
+    /// the available width, never upscale. The line's height grows to the display
+    /// height (the renderer centers the bitmap vertically in the box).
+    /// </summary>
+    private void WriteResolvedImage(Color color, string href, IImage image, int? width, int? height)
+    {
+        // The bitmap's extent in points. On Android the loader reports pixels:
+        // density-normalise so the no-upscale rule compares like units (the
+        // Offside viewer did exactly this). Neutral TFM: as reported.
+#if ANDROID
+        var density = (float)DeviceDisplay.MainDisplayInfo.Density;
+        var bw = (float)image.Width / density;
+        var bh = (float)image.Height / density;
+#else
+        var bw = (float)image.Width;
+        var bh = (float)image.Height;
+#endif
+
+        var available = MathF.Max(1f, _width - PrefixWidth - RightInset);
+        float dw, dh;
+        if (width is > 0 && height is > 0)
+        {
+            var scale = MathF.Min((float)width / bw, (float)height / bh);
+            dw = bw * scale;
+            dh = bh * scale;
+        }
+        else if (width is > 0)
+        {
+            dw = width.Value;
+            dh = dw * bh / bw;
+        }
+        else if (height is > 0)
+        {
+            dh = height.Value;
+            dw = dh * bw / bh;
+        }
+        else
+        {
+            dw = MathF.Min(bw, available);
+            dh = dw * bh / bw;
+        }
+
+        StartLine();
+
+        // The image wraps like a word — one indivisible unit (the icon's rule).
+        if (_panDepth == 0 && _lineHasContent && _cursorX + dw > _width - PrefixWidth - RightInset)
+        {
+            EndLine();
+            StartLine();
+            _lines[^1].IsWrapContinuation = true;
+        }
+
+        var line = _lines[^1];
+        line.Height = MathF.Max(line.Height, dh);
+        line.Segments.Add(new TextSegment
+        {
+            X = _cursorX,
+            Width = dw,
+            Color = color,
+            Href = href,
+            ImageUrl = href,
+            Image = image,
+            ImageHeight = dh,
+        });
+        _cursorX += dw;
+        _lineHasContent = true;
+    }
+
+    /// <summary>
+    /// Stamps a placeholder image — the store has not resolved the URL yet: one
+    /// segment carrying the image facts (URL, the fallback label, the icon kind),
+    /// which the renderer draws as today's icon+label unit and the view's scan
+    /// fetches for. It occupies the icon's advance plus the label's measured
+    /// width and wraps like the pair it stands in for.
+    /// </summary>
+    private void WritePlaceholderImage(string label, Color color, string href)
+    {
+        StartLine();
+
+        var size = (float)_style.TextSize;
+        var gap = _measure(" ", FontStyleType.Normal, 0, monospace: false);
+        var iconAdvance = (size + gap) * CurrentLineScale;
+        var labelAdvance = label.Length > 0
+            ? _measure(label, FontStyleType.Normal, 0, monospace: false) * CurrentLineScale
+            : 0f;
+        var advance = iconAdvance + labelAdvance;
+
+        if (_panDepth == 0 && _lineHasContent && _cursorX + advance > _width - PrefixWidth - RightInset)
+        {
+            EndLine();
+            StartLine();
+            _lines[^1].IsWrapContinuation = true;
+        }
+
+        _lines[^1].Segments.Add(new TextSegment
+        {
+            X = _cursorX,
+            Width = advance,
+            Color = color,
+            Href = href,
+            ImageUrl = href,
+            Icon = InlineIconKind.Picture,
+            Text = label,
+            ImageLabelOffset = iconAdvance,
         });
         _cursorX += advance;
         _lineHasContent = true;

@@ -24,6 +24,14 @@ internal enum SharedCoreOp
     /// <summary>Writes an inline vector icon at the cursor (see <see cref="SharedCoreWriteOp.Icon"/>).</summary>
     WriteIcon,
 
+    /// <summary>
+    /// Writes an image (see <see cref="SharedCoreWriteOp.Text"/> for the label and
+    /// <see cref="SharedCoreWriteOp.Href"/> for the URL): the facts the sink interprets
+    /// at layout time — the view-held image store decides between the icon+label
+    /// fallback, a placeholder and the resolved bitmap.
+    /// </summary>
+    WriteImage,
+
     /// <summary>Emits the fenced code block's header strip line (its label rides <see cref="SharedCoreWriteOp.Text"/>).</summary>
     WriteCodeHeader,
 
@@ -149,7 +157,9 @@ internal enum SharedCoreTableEventKind
 /// <see cref="Weight"/>, <see cref="Color"/>, <see cref="Monospace"/>, <see cref="Decoration"/>,
 /// <see cref="Href"/> and <see cref="Preformatted"/> carry meaning only for <see cref="SharedCoreOp.Write"/>,
 /// <see cref="Icon"/> and <see cref="Color"/>/<see cref="Href"/> for <see cref="SharedCoreOp.WriteIcon"/>,
-/// <see cref="Frame"/> for <see cref="SharedCoreOp.PushFrame"/>, <see cref="RuleMaxWidth"/>
+/// <see cref="Text"/>/<see cref="Href"/>/<see cref="Color"/>/
+/// <see cref="ImageWidth"/>/<see cref="ImageHeight"/> for
+/// <see cref="SharedCoreOp.WriteImage"/>, <see cref="Frame"/> for <see cref="SharedCoreOp.PushFrame"/>, <see cref="RuleMaxWidth"/>
 /// for <see cref="SharedCoreOp.HorizontalRule"/>, <see cref="Text"/> for
 /// <see cref="SharedCoreOp.WriteCodeHeader"/> (the strip's language label), and
 /// <see cref="TableEventKind"/>/<see cref="Alignments"/> for
@@ -169,7 +179,9 @@ internal sealed record SharedCoreWriteOp(
     InlineIconKind? Icon = null,
     SharedCoreTableEventKind TableEventKind = SharedCoreTableEventKind.Open,
     IReadOnlyList<Justify>? Alignments = null,
-    bool Preformatted = false);
+    bool Preformatted = false,
+    int? ImageWidth = null,
+    int? ImageHeight = null);
 
 /// <summary>
 /// The core's output contract. A block context (the parse thread) writes to it; a backend
@@ -202,6 +214,16 @@ internal interface ISharedCoreWriter
     /// <paramref name="href"/> makes the icon part of a link (clickable like the label).
     /// </summary>
     void WriteIcon(InlineIconKind icon, Color color, string? href = null);
+
+    /// <summary>
+    /// Writes an image: <paramref name="label"/> is the fallback label (alt → title →
+    /// URL, computed by the caller) and <paramref name="href"/> the image URL — both
+    /// ride the stamped segment for the click hit-test. <paramref name="width"/> and
+    /// <paramref name="height"/> are the <c>=WxH</c> size hints from the image
+    /// metadata (null = unspecified). The op carries facts only: the backend decides
+    /// at layout time how the image renders (fallback, placeholder or bitmap).
+    /// </summary>
+    void WriteImage(string label, Color color, string href, int? width, int? height);
 
     /// <summary>
     /// Emits the fenced code block's header strip: a fixed-height two-tone strip above

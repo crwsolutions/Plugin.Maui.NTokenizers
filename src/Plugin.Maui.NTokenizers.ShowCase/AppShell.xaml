@@ -24,6 +24,17 @@
         ContentTemplate="{DataTemplate pages:StylingPage}"
         Route="styling" />
 
+    <!-- The two image fetch modes, one page each. -->
+    <ShellContent
+        Title="Images Auto"
+        ContentTemplate="{DataTemplate pages:ImagesAutoPage}"
+        Route="images-auto" />
+
+    <ShellContent
+        Title="Images Handler"
+        ContentTemplate="{DataTemplate pages:ImagesHandlerPage}"
+        Route="images-handler" />
+
     <!-- One page per standalone code view (Views/Code). -->
     <ShellContent
         Title="C"

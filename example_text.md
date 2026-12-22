@@ -173,6 +173,10 @@ Images render as a clickable link fallback — a fixed marker plus the label, wi
 
 ![A mountain lake](https://example.com/images/lake.png)
 
+Sizes flow from the `=WxH` metadata when an image fetch mode is on — a sized inline ![a sized sunset](https://example.com/images/sunset.png =60x40) fits inside the text, and a sized block image stands on its own line below:
+
+![A sized lake](https://example.com/images/lake.png =240x120)
+
 The label falls back when the alt is empty — a missing alt ![](https://example.com/images/no-alt.png) and a whitespace-only alt ![ ](https://example.com/images/ws-alt.png) both render the URL — and the title is the next fallback: ![](https://example.com/images/titled.png "A title labels an alt-less image"). A very long URL label wraps like any link: ![](https://example.com/images/a-very-long-image-path-that-wraps/across/several/lines/the/click/target/stays/on/each/fragment.png)
 
 > A quoted image keeps the quote geometry: ![in a quote](https://example.com/images/quoted.png)

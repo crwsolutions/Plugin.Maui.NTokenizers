@@ -66,6 +66,9 @@
 
 	<ItemGroup>
 		<EmbeddedResource Include="..\..\example_text.md" LogicalName="example_text.md" />
+		<!-- The Styling page's package-resolver demo reads it as a manifest resource:
+		     the one read path that works unpackaged (no package identity on Windows). -->
+		<EmbeddedResource Include="Resources\Images\dotnet_bot.png" LogicalName="dotnet_bot.png" />
 	</ItemGroup>
 
 </Project>

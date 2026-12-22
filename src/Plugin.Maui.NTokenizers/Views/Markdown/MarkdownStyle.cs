@@ -39,6 +39,7 @@ public sealed class MarkdownStyle
         CodeBlockBackground = Color.FromRgb(0xF6, 0xF8, 0xFA); // Light gray behind code blocks (GitHub's code tint).
         CodeBlockHeaderBackground = Color.FromRgb(0xEA, 0xEE, 0xF2); // Header strip above fenced code blocks, a step darker than the band.
         WrapCode = false; // Wide pre content pans (the default); true wraps it at prose granularity instead.
+        ImageAlignment = MarkdownImageAlignment.Left; // Block images align flush with the content edge (the default).
         TableBorderColor = Color.FromRgb(0xDF, 0xE2, 0xE5);     // The table grid's 1px border (NTokenizers ToHtml's table CSS).
         TableHeaderBackground = Color.FromRgb(0xF6, 0xF8, 0xFA); // Background of the header row (ToHtml's th).
         TableZebraBackground = Color.FromRgb(0xF6, 0xF8, 0xFA); // Background of the zebra body rows (ToHtml's tr:nth-child(even)).
@@ -210,6 +211,17 @@ public sealed class MarkdownStyle
     /// floor-overflow pan are their own). Model decision — see AGENTS.md.
     /// </summary>
     public bool WrapCode { get; set; }
+
+    /// <summary>
+    /// The horizontal alignment of a block image — an image standing alone on its
+    /// line (the line's only content besides whitespace), inside the frame's content
+    /// box (<c>ContentX</c> to the available right edge). Left (the default): flush
+    /// with the content edge. Single-line alignment only — no float semantics (no
+    /// text flows beside a block image); inline images never align. Applies to
+    /// resolved bitmaps only — the placeholder keeps the flow position. Model
+    /// decision — see AGENTS.md.
+    /// </summary>
+    public MarkdownImageAlignment ImageAlignment { get; set; }
 
     /// <summary>Color of the table's 1px grid — the outer rect and the column/row
     /// separators (border-collapse: one shared line between neighbours). #DFE2E5 by

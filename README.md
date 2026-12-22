@@ -30,7 +30,9 @@ placeholder that pops in when the model finally stops talking.
   ordered and unordered lists (nested to your heart's content, markers on a fixed gutter so every
   item lines up), nested blockquotes, footnotes, callout containers (`::: tip` … `:::`), emoji,
   typographic replacements, inline HTML, clickable links, and images as honest clickable
-  placeholders — no fetch, no surprises.
+  placeholders by default — opt in and they render as real bitmaps: `DownloadImages = true`
+  fetches over HTTP(S), or inject an `ImageResolver` for package files and custom schemes. A
+  failed fetch leaves the placeholder standing; block images align Left/Center/Right.
 - **Tables that grow while they stream.** A live region: rows and cells land as tokens arrive,
   columns size to content, the header tints, body rows stripe, and the table pans only when it
   cannot fit even at its floors.
@@ -59,6 +61,10 @@ markdown.Text = "# Hello\n\n**Streaming** *markdown*, line by line.";
 
 // Clicks open links (and image placeholders) for you:
 markdown.LinkClicked += (s, e) => _ = Launcher.OpenAsync(e.Uri);
+
+// Images stay honest placeholders until you opt in — then they render as bitmaps:
+markdown.DownloadImages = true;   // fetch over HTTP(S); failures keep the placeholder
+markdown.ImageResolver = url => LoadMyImageAsync(url);  // your handler wins over the toggle
 
 // The raw markdown of the rendered document, once the parse ends:
 // bind CapturedSource OneWayToSource — the string's arrival is the completion signal.

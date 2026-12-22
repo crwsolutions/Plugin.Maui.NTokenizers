@@ -68,6 +68,7 @@ For the body text color alone, the `Foreground` bindable on the view is the shor
 | `TableZebraBackground` | #F6F8FA | Zebra body row background. |
 | `TableCellPaddingX` | 13 | Horizontal cell padding. |
 | `TableCellPaddingY` | 6 | Vertical cell padding. |
+| `ImageAlignment` | Left | Block image alignment inside the frame's content box (the view's `ImageAlignment` bindable overrides). |
 
 ## Custom containers
 

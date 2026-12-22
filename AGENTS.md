@@ -9,14 +9,18 @@ This file is the architecture map for agents working in this repo.
 - `src/Plugin.Maui.NTokenizers` — the control library (`net11.0;net11.0-android`; the Android TFM
   carries the native system-monospace path, see the layout invariants below). Public surface:
   `Views/Markdown/` (`MarkdownView`, `MarkdownStyle`, `CustomContainerPalette`,
-  `LinkClickedEventArgs`) and `Views/Code/` (`CodePalette`, `CodeStyles`,
+  `MarkdownImageAlignment`, `LinkClickedEventArgs`) and `Views/Code/` (`CodePalette`, `CodeStyles`,
   `CodeViewBase`, plus one `<Lang>/` folder per language holding the view + style,
   ×17). All namespaces stay `Plugin.Maui.NTokenizers`; the shared `GraphicsView`
   plumbing lives in `Internal/CoreViewBase.cs`.
 - `src/Plugin.Maui.NTokenizers.ShowCase` — demo app (`net11.0-android;net11.0-ios` + `net11.0-windows` on a Windows build machine): streams
   `example_text.md` (repo root, embedded resource) through a `ChunkedStream`
   (`StreamingSimulator`) to simulate AI streaming. Registers Fredoka and Fira Code
-  through `ConfigureFonts`. Home/Streaming/Styling pages, 17 per-language code pages, and
+  through `ConfigureFonts`. Home/Streaming/Styling pages, the two image-mode pages
+  (`ImagesAutoPage` — `DownloadImages` on, real HTTPS URLs, placeholder→bitmap flip;
+  `ImagesHandlerPage` — a resolver serving the embedded `dotnet_bot.png` for every URL,
+  one URL resolving to null for the silent-degradation case; both carry a Left/Center/Right
+  alignment radio row), 17 per-language code pages, and
   the C# Streaming / C# Styling demo pages (listed under C# in the flyout — `CSharpView`
   over the shared C# source sample in `CSharpSample.cs`: streamed through the chunk pump
   / rendered statically with `MonospaceFont="Fira Code"`). Every page is XAML + MVVM
@@ -98,12 +102,21 @@ Key files (all in `src/Plugin.Maui.NTokenizers`):
   offset (bands, header strips and bars stay viewport-fixed — chrome).
 - `Internal/LayoutModels.cs` — `LayoutLine`/`TextSegment`. Note: `Microsoft.Maui.Graphics`
   has its own `LayoutLine`/`TextSegment` types — alias the internal ones.
+- `Internal/ImageStore.cs` — the view-held image store: the layout-time source of truth for
+  how an image renders (disabled / placeholder / resolved). `Enabled` (resolver or
+  `DownloadImages`), the URL-keyed `IImage` cache (cleared per parse), `EnsureLoaded`
+  (one fetch per URL), the parse-generation guard (stale arrivals after a `Stream` reset
+  are dropped), and the default HTTP(S) downloader — the platform loader decodes
+  (`IImageLoadingService.FromStream`: `PlatformImageLoadingService` direct on Android,
+  runtime-resolved on the neutral TFM; best-effort — failure degrades to the placeholder).
 - `Internal/CoreViewBase.cs` — the shared `GraphicsView` plumbing (ops list, queue,
   sink, renderer, drawable, canvas-ready rebuild, measure/space-advance, font
   resolution, height tracking, `ContentHeight`, pointer-gesture arbitration — click
   hit-tests and the horizontal pan of overflowing pan groups: one view-held offset per
-  group, clamped after every flush/rebuild), extracted from `MarkdownView` so the
-  code views share one host. It also carries the bindables shared by both view
+  group, clamped after every flush/rebuild), the image fetch orchestration (after every
+  drain batch and replay: scan the lines for unresolved image segments →
+  `ImageStore.EnsureLoaded`; an arrival replays — `Rebuild()` + `Invalidate()`),
+  extracted from `MarkdownView` so the code views share one host. It also carries the bindables shared by both view
   families: `WrapCode` and `Foreground` — the convenience write-through to
   `MarkdownStyle.Foreground` (a XAML `Foreground="White"` instead of a code-behind
   `Style` assignment; captured at write time like every token color) — and
@@ -286,7 +299,7 @@ or intentionally left in the `default` case):
   region's current cell; ragged rows pad/grow, nothing is dropped
 - [x] `TableAlignments` — per-column alignment stamped on the wrapped cell lines
 - [x] `Link` — label (or the URL for an autolink) in `MarkdownStyle.LinkColor` + underline; the URL rides the segment (`TextSegment.Href`) for click hit-testing
-- [x] `Image` — link fallback: a drawn picture-icon marker + label (alt → title → URL) in the link style; the URL rides the segments (`TextSegment.Href`) like a link (see "Image rendering" below)
+- [x] `Image` — one `WriteImage` op with the facts (label fallback alt → title → URL, the URL, the `=WxH` size hints); the sink interprets them at layout time through the image store — icon+label fallback (default), placeholder or resolved bitmap (see "Image rendering" below)
 - [x] `Emoji`
 - [x] `Subscript` — smaller font (70%), positioned 2px below baseline using DWrite metrics
 - [x] `Superscript` — smaller font (70%), positioned 6px above baseline using DWrite metrics
@@ -356,7 +369,8 @@ which sets the pending separation itself). An image
 whose only inline content is the `Image`; the same inside quote/list sub-documents) carries
 `LinkMetadata`: no alt leaves `Text` null, a whitespace-only alt makes it `''`, and the
 title survives in `Title`; the token value is the raw `![…](…)` source and is never
-displayed. An unresolved reference-style image (`![alt][id]`, `![alt][]`, the shortcut
+displayed. A `=WxH` / `=Wx` / `=xH` suffix parses off the URL into `Width`/`Height`
+(int?, the size hints the sink's sizing rule reads). An unresolved reference-style image (`![alt][id]`, `![alt][]`, the shortcut
 `![alt]`) never becomes a token: the parser validates the inline-image shape with
 lookahead before consuming, so the raw source passes through verbatim as plain `Text`
 (the same treatment reference-style links get); an image
@@ -556,26 +570,66 @@ branch never compiles today; iOS has no projection — the enclosing UIScrollVie
 the pan. Reference-style links (`[text][ref]`) are not resolved by the tokenizer
 (plain `Text`).
 
-**Image rendering** (model decision beyond the console — there is no image-loading
-phase): the `Image` token renders as a **clickable link fallback** — "I see a
-picture here, here is the door to it": a **drawn picture-icon marker** plus the label, in
-the link style. The marker is the renderer's own vector geometry (a framed picture —
-`InlineIconKind.Picture`, painted by `MarkdownRenderer.DrawInlineIcon`), not a text glyph:
-it renders identically under every body font and is never underlined. Its palette is fixed
-constants in the renderer (brown frame #8B5E3C, blue sky #87CEEB, green mountains #4E8F3A,
-golden sun #FFC93C — the emoji's semantics; decoration is not styled text, so no
-`MarkdownStyle` property), and the icon sits 2 px below the line-box center (centered on
-the box it reads high against the text). It travels as its own output kind — the
-`WriteIcon` op — stamped as an icon `TextSegment` whose width is the icon square (the
-body text size, scaled with the line) plus one measured space of gap; the icon wraps
-like a word. The label falls back alt (`Text`) → title (`Title`) → URL; the URL rides
-the icon segment and every wrapped label fragment (`TextSegment.Href`) so a click opens
-it exactly like a link (`LinkClicked` →
-`Launcher.OpenAsync`, failures silent — including the opaque data-URI/local-path URLs). No
-new `MarkdownStyle` property (a fixed default; public API is forever), no fetch, no repaint.
-Real image support (pixel fetch + repaint) is deferred to the future region-family block;
-this fallback blocks nothing. The empty-URL guard (`![]()`) skips silently, mirroring the
-Link guard.
+**Image rendering** (fetch modes, sizing, alignment — model decisions beyond the console):
+the `Image` token emits **facts**, never rendering — one `WriteImage` op (the label: alt →
+title → URL fallback; the URL; the `=WxH` size hints) — and `SharedCoreSink` interprets
+them **at layout time** through the view-held `ImageStore` (the `WrapCode` precedent: the
+ops are parse-invariant). A bitmap that arrives late is a **full replay**
+(`Rebuild()` + `Invalidate()`; `UpdateHeight` inside the Rebuild carries the grown height
+and the chat auto-scroll) — no second sanctioned-refresh exception beside the table region.
+The sink branches on the store:
+
+- **Disabled (the default — neither fetch mode on)**: today's fallback pair, byte-identical
+  — the drawn picture-icon marker (the renderer's own vector geometry,
+  `InlineIconKind.Picture`; fixed palette constants in the renderer — brown frame #8B5E3C,
+  blue sky #87CEEB, green mountains #4E8F3A, golden sun #FFC93C — decoration is not styled
+  text; the icon sits 2 px below the line-box center) plus the clickable label in the link
+  style. Goldens prove the default.
+- **Enabled, cache miss**: one placeholder segment (`TextSegment.ImageUrl` set, `Image`
+  null) carrying the icon + the label — the renderer draws it as the same icon+label unit,
+  and the placeholder label keeps its underline via the draw path. The view's scan
+  (after every drain batch and replay) fetches every unresolved URL.
+- **Enabled, cache hit**: the resolved segment (`Image` + `ImageHeight` stamped): the sink
+  computes the display size (points) and grows the line height; the renderer centers the
+  bitmap vertically in the line box. Sizing (Offside viewer semantics): both `=WxH` sides —
+  contain-fit into the box, aspect preserved; one side — that side fixed, the other follows
+  the aspect; none — fit the available width, **never upscale**. The no-upscale compare
+  needs like units: on Android the loader reports pixels, so the extents are
+  density-normalised against `DeviceDisplay.MainDisplayInfo.Density` (what the Offside
+  viewer did); the neutral TFM takes them as reported.
+
+`DrawLinkUnderlines` skips image segments (a resolved bitmap is never underlined); the URL
+rides `TextSegment.Href` so the click hit-test and `LinkClicked` → `Launcher.OpenAsync`
+(failures silent — including the opaque data-URI/local-path URLs) are unchanged. The
+`ImageStore` (`Internal/ImageStore.cs`, owned by `CoreViewBase`, handed to the sink
+through an optional constructor parameter — the test harness is untouched): `Enabled`
+(resolver or toggle), the URL-keyed `IImage` cache, `EnsureLoaded` (fetch only when
+enabled, uncached, not in flight), the parse-generation guard (`ClearOps` bumps it —
+stale arrivals after a `Stream` reset are dropped), and the default downloader: HTTP(S)
+scheme guard only (`data:`/relative URLs stay the handler's job), `HttpClient` GET,
+decode via the platform loader (`IImageLoadingService.FromStream` — `PlatformImageLoadingService`
+direct under `#if ANDROID`, runtime-resolved on the neutral TFM; best-effort — an
+unavailable loader silently stops fetching, the placeholder stands).
+
+Public API (on `MarkdownView`): `ImageResolver` (`Func<string, Task<IImage?>>` — the
+app's handler: package files, auth, custom schemes; **the handler wins over the toggle**;
+a set re-interprets the recorded image ops like the toggle does — the setter replays, so a
+late set starts the fetches the new mode enables)
+and `DownloadImages` (bindable, default false — the HTTP fetch mode). Both are view/store
+policy, not style; a failed resolver or download is silent everywhere (house taste —
+Clipboard, Launcher). The cache is URL-keyed and cleared per parse (a new `Stream`
+starts clean). Images in table cells are **never fetched** — cell content rides the
+region slot, and an image inside an open region is always the fallback pair.
+
+**Block image alignment**: at `EndLine`, a line whose only content is one **resolved**
+image segment (+ whitespace-only segments) is a block image: `MarkdownStyle.ImageAlignment`
+(the new public enum `MarkdownImageAlignment`: Left/Center/Right, default Left; the
+`MarkdownView.ImageAlignment` bindable writes through to it and replays, the WrapCode
+pattern) offsets the segment inside the frame's content box (`ContentX` to the available
+right edge). Right is single-line right alignment — **no float semantics** (accepted
+limitation: no text flows beside a block image). Inline images never align; they wrap
+like the icon does. A placeholder does not align (the decision: resolved only). The
+empty-URL guard (`![]()`) skips silently, mirroring the Link guard.
 
 A document token dump is available from the probe project
 `C:\Users\colin\.alta\scratchpad\ntokenizers-probe`

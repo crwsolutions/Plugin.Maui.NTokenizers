@@ -37,6 +37,8 @@ public static class MauiProgram
         builder.Services.AddTransient<HomeViewModel>();
         builder.Services.AddTransient<StreamingViewModel>();
         builder.Services.AddTransient<StylingViewModel>();
+        builder.Services.AddTransient<ImagesAutoViewModel>();
+        builder.Services.AddTransient<ImagesHandlerViewModel>();
         builder.Services.AddTransient<CPageViewModel>();
         builder.Services.AddTransient<CppPageViewModel>();
         builder.Services.AddTransient<CSharpPageViewModel>();

@@ -40,6 +40,9 @@ internal sealed class SharedCoreOpQueue : ISharedCoreWriter
     public void WriteIcon(InlineIconKind icon, Color color, string? href = null) =>
         Enqueue(new SharedCoreWriteOp(SharedCoreOp.WriteIcon, string.Empty, FontStyleType.Normal, 0, color, false, Href: href, Icon: icon));
 
+    public void WriteImage(string label, Color color, string href, int? width, int? height) =>
+        Enqueue(new SharedCoreWriteOp(SharedCoreOp.WriteImage, label, FontStyleType.Normal, 0, color, false, Href: href, ImageWidth: width, ImageHeight: height));
+
     public void WriteCodeHeader(string label = "") =>
         Enqueue(new SharedCoreWriteOp(SharedCoreOp.WriteCodeHeader, label, FontStyleType.Normal, 0, Colors.Black, false));
 

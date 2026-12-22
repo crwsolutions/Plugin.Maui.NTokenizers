@@ -34,6 +34,9 @@ The control sizes itself to its content (`HeightRequest` tracks the laid-out hei
 | `Font` | `string` | — | Body font family name (empty = system default). |
 | `MonospaceFont` | `string` | — | Monospace family for inline code and code blocks (empty = platform default). |
 | `WrapCode` | `bool` | — | Wrap wide code at prose granularity instead of panning horizontally (default `false`). |
+| `ImageResolver` | `Func<string, Task<IImage?>>` | — | The app's image resolver: returns the bitmap for a URL (package files, auth, custom schemes). Wins over `DownloadImages`. |
+| `DownloadImages` | `bool` | TwoWay | Fetch images over HTTP(S) and render the bitmaps (default `false` — every image is a clickable placeholder). |
+| `ImageAlignment` | `MarkdownImageAlignment` | TwoWay | Block image alignment — Left/Center/Right inside the frame's content box (default `Left`). |
 | `Foreground` | `Color` | — | Convenience for `MarkdownStyle.Foreground` — set the body text color straight from XAML. |
 | `Encoding` | `Encoding` | — | Byte-decode contract for `Stream` (UTF-8 default), read once at parse start. |
 | `Style` | `MarkdownStyle` | — | The typographic style — see [Styling](/Plugin.Maui.NTokenizers/styling). |
@@ -72,6 +75,10 @@ builder.ConfigureFonts(fonts =>
 ```
 
 Fonts register lazily at the first layout that needs them. An unregistered name passes through and the platform falls back silently. Changing the font mid-stream rebuilds the layout and scrolls the parent `ScrollView` to the top.
+
+## Images
+
+By default an image renders as a clickable placeholder — a drawn picture marker plus the label — and the click opens the URL. Opt in to real bitmaps with `DownloadImages` (HTTP(S) fetch) or an `ImageResolver` (your handler — it wins over the toggle); sizing follows the `=WxH` hint, and block images align per `ImageAlignment`. Full detail: [Images](/Plugin.Maui.NTokenizers/images).
 
 ## Interactions
 

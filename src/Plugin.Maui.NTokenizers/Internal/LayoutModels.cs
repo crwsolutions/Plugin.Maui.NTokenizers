@@ -1,6 +1,8 @@
 namespace Plugin.Maui.NTokenizers.Internal;
 
 using SharedCoreDecoration = Plugin.Maui.NTokenizers.Internal.SharedCore.SharedCoreDecoration;
+// Aliased: the platform implicit usings import both namespaces; the canvas draws the Graphics abstraction.
+using IImage = Microsoft.Maui.Graphics.IImage;
 
 /// <summary>
 /// One laid-out line. <see cref="Y"/> is the distance from the top of the document;
@@ -295,4 +297,34 @@ internal sealed class TextSegment
     /// wraps carries the same target on every fragment, so a click hits on any line.
     /// </summary>
     public string? Href;
+
+    /// <summary>
+    /// The image URL stamped on an image segment (null for every other segment): the
+    /// image's identity across its lifetime — the view's scan fetches every URL whose
+    /// segment is still a placeholder (<see cref="Image"/> null), and the click
+    /// hit-test rides <see cref="Href"/> like a link's.
+    /// </summary>
+    public string? ImageUrl;
+
+    /// <summary>
+    /// The resolved bitmap of an image segment (null = the placeholder: the renderer
+    /// draws the icon+label unit as the fallback does). Stamped from the view-held
+    /// image store at layout time — a late arrival is a replay, not a mutation.
+    /// </summary>
+    public IImage? Image;
+
+    /// <summary>
+    /// The resolved bitmap's display height in points (the sink's sizing rule; the
+    /// width rides <see cref="Width"/>). The renderer centers the bitmap vertically
+    /// in the line box — the line's height grew to carry it. 0 for a placeholder.
+    /// </summary>
+    public float ImageHeight;
+
+    /// <summary>
+    /// The placeholder label's X offset from the segment's start (the icon's painted
+    /// square plus its gap, scaled with the line): the renderer draws the placeholder
+    /// as today's icon+label unit from the one stamped segment. 0 when the segment
+    /// carries no label or is resolved.
+    /// </summary>
+    public float ImageLabelOffset;
 }

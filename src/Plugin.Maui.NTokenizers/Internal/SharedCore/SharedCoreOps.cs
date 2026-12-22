@@ -24,6 +24,9 @@ internal static class SharedCoreOps
             case SharedCoreOp.WriteIcon:
                 sink.WriteIcon(op.Icon!.Value, op.Color, op.Href);
                 break;
+            case SharedCoreOp.WriteImage:
+                sink.WriteImage(op.Text, op.Color, op.Href!, op.ImageWidth, op.ImageHeight);
+                break;
             case SharedCoreOp.WriteCodeHeader:
                 sink.WriteCodeHeader(op.Text);
                 break;

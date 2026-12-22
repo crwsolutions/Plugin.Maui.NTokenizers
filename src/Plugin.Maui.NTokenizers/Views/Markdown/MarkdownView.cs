@@ -1,9 +1,14 @@
 using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.Graphics;
 using NTokenizers.Markdown;
 using Plugin.Maui.NTokenizers.Internal;
 using Plugin.Maui.NTokenizers.Internal.SharedCore;
 
 namespace Plugin.Maui.NTokenizers;
+
+// Aliased: the Android implicit usings import both namespaces; the renderer's
+// canvas draws the Graphics abstraction.
+using IImage = Microsoft.Maui.Graphics.IImage;
 
 /// <summary>
 /// Streaming Markdown control for .NET MAUI. Renders Markdown tokens as they stream
@@ -177,6 +182,87 @@ public class MarkdownView : CoreViewBase
     protected override string ProportionalFontName => Font;
 
     protected override string MonospaceFontName => MonospaceFont;
+
+    /// <summary>
+    /// The app's image resolver: given an image URL, returns the bitmap (package
+    /// files, an authenticated feed, a custom scheme — null = not resolvable). When
+    /// set, it wins over <see cref="DownloadImages"/>: an explicit instrument beats
+    /// a default toggle. Failures are silent — the icon+label placeholder stands.
+    /// </summary>
+    public Func<string, Task<IImage?>>? ImageResolver
+    {
+        get => _images.Resolver;
+        set
+        {
+            _images.Resolver = value;
+            // The resolver re-interprets the recorded image ops like the toggle does:
+            // a set after the parse (the page wires a switch) replays, and the
+            // Rebuild's scan starts the fetches the new mode enables.
+            Rebuild();
+            Invalidate();
+        }
+    }
+
+    public static readonly BindableProperty DownloadImagesProperty =
+        BindableProperty.Create(
+            nameof(DownloadImages),
+            typeof(bool),
+            typeof(MarkdownView),
+            false,
+            propertyChanged: (obj, _, newValue) => ((MarkdownView)obj).OnDownloadImagesChanged((bool)newValue));
+
+    /// <summary>
+    /// Whether images are fetched over HTTP(S) and rendered as real bitmaps. False
+    /// (the default): every image renders as the icon+label fallback and the control
+    /// never touches the network. An injected <see cref="ImageResolver"/> wins over
+    /// this toggle. Changing it is a new layout pass (the recorded ops are
+    /// parse-invariant; the mode is interpreted at layout time — the WrapCode
+    /// pattern), and a failed download leaves the placeholder standing.
+    /// </summary>
+    public bool DownloadImages
+    {
+        get => (bool)GetValue(DownloadImagesProperty);
+        set => SetValue(DownloadImagesProperty, value);
+    }
+
+    private void OnDownloadImagesChanged(bool newValue)
+    {
+        _images.DownloadImages = newValue;
+        // The toggle re-interprets the recorded image ops: replay (the Rebuild's
+        // scan starts the fetches the new mode enables).
+        Rebuild();
+        Invalidate();
+    }
+
+    public static readonly BindableProperty ImageAlignmentProperty =
+        BindableProperty.Create(
+            nameof(ImageAlignment),
+            typeof(MarkdownImageAlignment),
+            typeof(MarkdownView),
+            MarkdownImageAlignment.Left,
+            propertyChanged: (obj, _, newValue) => ((MarkdownView)obj).OnImageAlignmentChanged((MarkdownImageAlignment)newValue));
+
+    /// <summary>
+    /// The horizontal alignment of a block image — an image standing alone on its
+    /// line — inside the frame's content box. Convenience for the style's
+    /// <see cref="MarkdownStyle.ImageAlignment"/> (the WrapCode pattern): changing
+    /// it is a new layout pass. Single-line alignment only — no float semantics;
+    /// inline images never align.
+    /// </summary>
+    public MarkdownImageAlignment ImageAlignment
+    {
+        get => (MarkdownImageAlignment)GetValue(ImageAlignmentProperty);
+        set => SetValue(ImageAlignmentProperty, value);
+    }
+
+    private void OnImageAlignmentChanged(MarkdownImageAlignment newValue)
+    {
+        // The alignment is layout policy the sink reads from the style; the replay
+        // re-offsets the block images at the new alignment.
+        Style.ImageAlignment = newValue;
+        Rebuild();
+        Invalidate();
+    }
 
     // The press/release tracking (and the pan arbitration around it) lives in the
     // shared base — the click semantics ride its OnPointerClick hook.

@@ -249,8 +249,10 @@ internal sealed class MarkdownRenderer
     /// link segments. The run spans the fragments' stamped widths — trailing spaces
     /// included, which is exactly the point: the spaces between a link's words stay
     /// underlined instead of breaking the line into per-word dashes — and stops at the
-    /// last fragment's glyphs. An icon segment (null text, drawn geometry) breaks the
-    /// run and is never underlined. The line sits just below the baseline: DWrite
+    /// last fragment's glyphs. An icon segment (null text, drawn geometry) and an
+    /// image segment break the run: a resolved bitmap is never underlined, and the
+    /// placeholder's label keeps its underline via the draw path (see
+    /// <see cref="DrawImageSegment"/>). The line sits just below the baseline: DWrite
     /// metrics on Windows, and on Android the native path's own cached font metrics —
     /// the placement the glyphs are drawn with (a size heuristic sits above that
     /// baseline and cuts through the glyph bottoms).
@@ -260,14 +262,14 @@ internal sealed class MarkdownRenderer
         var i = 0;
         while (i < segs.Count)
         {
-            if (segs[i].Href is null || segs[i].Icon is not null)
+            if (segs[i].Href is null || segs[i].Icon is not null || segs[i].ImageUrl is not null)
             {
                 i++;
                 continue;
             }
 
             var start = i;
-            while (i < segs.Count && segs[i].Href is not null && segs[i].Icon is null)
+            while (i < segs.Count && segs[i].Href is not null && segs[i].Icon is null && segs[i].ImageUrl is null)
             {
                 i++;
             }
@@ -276,19 +278,7 @@ internal sealed class MarkdownRenderer
             var last = segs[i - 1];
             var family = _resolveFamily(first.Monospace);
             var segY = y + (first.Monospace ? baselineShift : 0);
-            float underlineY;
-#if ANDROID
-            // Seat the underline on the native baseline: GetBaseline returns the DIP
-            // baseline distance of the same cached font metrics the glyphs were drawn
-            // with (the paint is sized in the canvas's native space — the conversion to
-            // DIPs lives in GetBaseline). A size heuristic (0.9 × em) sits above the
-            // true baseline and cuts through the glyph bottoms.
-            underlineY = segY + AndroidText.GetBaseline(canvas, family, textSize,
-                _usesAndroidSystemMonospace() && first.Monospace, first.Weight, first.FontStyle) + 1;
-#else
-            var ascent = DWriteTextMetrics.GetBaseline(family, textSize);
-            underlineY = ascent > 0 ? segY + ascent + 1 : segY + textSize * 0.9f;
-#endif
+            var underlineY = GetUnderlineY(canvas, first, segY, textSize);
 
             var font = new GFont(family, last.Weight, last.FontStyle);
             var lastGlyphWidth = MathF.Min(last.Width, canvas.GetStringSize(last.Text, font, textSize).Width);
@@ -299,6 +289,26 @@ internal sealed class MarkdownRenderer
             canvas.StrokeSize = 1;
             canvas.DrawLine(startX, underlineY, endX, underlineY);
         }
+    }
+
+    /// <summary>
+    /// The underline's Y for a run: seated just below the baseline — DWrite metrics
+    /// on Windows, and on Android the native path's own cached font metrics — the
+    /// placement the glyphs are drawn with. A size heuristic (0.9 × em) sits above
+    /// the true baseline and cuts through the glyph bottoms; GetBaseline returns the
+    /// DIP baseline distance of the same cached metrics the glyphs were drawn with
+    /// (the paint is sized in the canvas's native space — the conversion lives there).
+    /// </summary>
+    private float GetUnderlineY(ICanvas canvas, TextSegment seg, float segY, float textSize)
+    {
+#if ANDROID
+        var family = _resolveFamily(seg.Monospace);
+        return segY + AndroidText.GetBaseline(canvas, family, textSize,
+            _usesAndroidSystemMonospace() && seg.Monospace, seg.Weight, seg.FontStyle) + 1;
+#else
+        var ascent = DWriteTextMetrics.GetBaseline(_resolveFamily(seg.Monospace), textSize);
+        return ascent > 0 ? segY + ascent + 1 : segY + textSize * 0.9f;
+#endif
     }
 
     /// <summary>
@@ -388,6 +398,52 @@ internal sealed class MarkdownRenderer
     private static readonly Color s_iconMountainColor = Color.FromArgb("#4E8F3A");
 
     /// <summary>
+    /// Draws one image segment: a resolved bitmap centered vertically in the line
+    /// box (the line's height grew to carry it), or — the placeholder — the icon
+    /// plus the fallback label drawn as today's unit, with the label's underline
+    /// seated on the baseline here (the shared underline walk skips image segments:
+    /// a resolved bitmap is never underlined, and the placeholder's single segment
+    /// is not a link run).
+    /// </summary>
+    private void DrawImageSegment(ICanvas canvas, TextSegment seg, float x, float y, float lineHeight, float textSize, float drawLimit)
+    {
+        if (seg.Image is { } bitmap)
+        {
+            canvas.DrawImage(bitmap, x, y + (lineHeight - seg.ImageHeight) / 2f, seg.Width, seg.ImageHeight);
+            return;
+        }
+
+        DrawInlineIcon(canvas, seg.Icon ?? InlineIconKind.Picture, x, y, lineHeight, textSize);
+        if (seg.Text.Length == 0)
+        {
+            return;
+        }
+
+        // The label at its stamped offset (the icon's painted square plus gap).
+        var labelX = x + seg.ImageLabelOffset;
+        var boxHeight = MathF.Max(lineHeight, textSize * 1.4f);
+        var family = _resolveFamily(false);
+        canvas.FontColor = seg.Color;
+        canvas.FontSize = textSize;
+        canvas.Font = new GFont(family, seg.Weight, seg.FontStyle);
+#if ANDROID
+        if (!AndroidText.TryDraw(canvas, seg.Text, labelX, y, textSize, family, false, seg.Weight, seg.FontStyle, seg.Color))
+        {
+            canvas.DrawString(seg.Text, labelX, y, MathF.Max(1, drawLimit - labelX), boxHeight, HorizontalAlignment.Left, VerticalAlignment.Top);
+        }
+#else
+        canvas.DrawString(seg.Text, labelX, y, MathF.Max(1, drawLimit - labelX), boxHeight, HorizontalAlignment.Left, VerticalAlignment.Top);
+#endif
+
+        // The label's underline, seated on the baseline like a link run's.
+        var glyphWidth = canvas.GetStringSize(seg.Text, new GFont(family, seg.Weight, seg.FontStyle), textSize).Width;
+        var underlineY = GetUnderlineY(canvas, seg, y, textSize);
+        canvas.StrokeColor = seg.Color;
+        canvas.StrokeSize = 1;
+        canvas.DrawLine(labelX, underlineY, labelX + glyphWidth, underlineY);
+    }
+
+    /// <summary>
     /// Draws an inline vector icon: the stamped square (the body text size, scaled with
     /// the line) in the line box, in the icon's own palette. The geometry is the
     /// renderer's own — no font, no emoji fallback — so the marker renders identically
@@ -450,6 +506,14 @@ internal sealed class MarkdownRenderer
     /// </summary>
     private void DrawTextSegment(ICanvas canvas, TextSegment seg, float x, float y, float lineHeight, float textSize, float baselineShift, float drawLimit)
     {
+        // An image segment: the resolved bitmap, or — while the store has not
+        // resolved it — today's icon+label unit as one stamped segment.
+        if (seg.ImageUrl is not null)
+        {
+            DrawImageSegment(canvas, seg, x, y, lineHeight, textSize, drawLimit);
+            return;
+        }
+
         // An icon segment: draw the vector geometry, never text or an underline.
         if (seg.Icon is { } icon)
         {

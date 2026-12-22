@@ -26,7 +26,8 @@ internal static class MarkdownPipeline
     /// width: the layout lines of the document, headless, UTF-8.
     /// </summary>
     public static async Task<IReadOnlyList<LayoutLine>> RunAsync(
-        string markdown, MarkdownStyle? style = null, float width = ViewportWidth, bool wrapCode = false)
+        string markdown, MarkdownStyle? style = null, float width = ViewportWidth, bool wrapCode = false,
+        ImageStore? images = null)
     {
         style ??= new MarkdownStyle();
         if (wrapCode)
@@ -35,7 +36,7 @@ internal static class MarkdownPipeline
         }
 
         var ops = await RecordOpsAsync(markdown, style);
-        return Replay(ops, style, width);
+        return Replay(ops, style, width, images);
     }
 
     /// <summary>Parses the markdown into its recorded op stream (the queue's stand-in).</summary>
@@ -51,9 +52,9 @@ internal static class MarkdownPipeline
     }
 
     /// <summary>Replays a recorded op stream into a fresh sink at the given width (one drain batch + flush).</summary>
-    public static IReadOnlyList<LayoutLine> Replay(IReadOnlyList<SharedCoreWriteOp> ops, MarkdownStyle style, float width)
+    public static IReadOnlyList<LayoutLine> Replay(IReadOnlyList<SharedCoreWriteOp> ops, MarkdownStyle style, float width, ImageStore? images = null)
     {
-        var sink = new SharedCoreSink(style, FakeMeasure.MeasureDelegate);
+        var sink = new SharedCoreSink(style, FakeMeasure.MeasureDelegate, images);
         sink.SetWidth(width);
         foreach (var op in ops)
         {
